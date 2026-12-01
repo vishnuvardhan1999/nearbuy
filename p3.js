@@ -155,6 +155,7 @@ async function sheet(p){if(!p)return;let full=p;
    <div class="sh-imgs">${imgs.map(i=>`<img src="${esc(i)}" alt="">`).join('')||'<img src="icon-192.png" alt="">'}</div>${imgs.length>1?`<div class="sh-n">${imgs.length} photos · swipe</div>`:''}
    <div class="sh-b"><h3>${esc(p.name)}</h3>${shop?`<div class="sh-shop">${svg('store')}Sold by <b>${esc(shop.name)}</b></div>`:''}
     <div class="sh-pr">${gbp(p.price)}${p.stock!=null?`<span class="sh-st ${p.stock?'':'out'}">${p.stock?(p.stock<=3?'Only '+p.stock+' left':'In stock'):'Out of stock'}</span>`:''}</div>
+    ${(typeof ownPriceNote==='function'?ownPriceNote():'<p class="own-price">Prices are the shop’s own, not marked up by ShopNip.</p>')}
     <p class="sh-d">${esc((full.description||'').slice(0,700))}${(full.description||'').length>700?'…':''}</p></div>
    <div class="sh-f"><div class="qty"><button data-x="dec" aria-label="Less">−</button><span id="sq">1</span><button data-x="inc" aria-label="More">+</button></div>
     <button class="btn" data-x="add" ${p.stock===0?'disabled':''}>Add to basket · <span id="stot">${gbp(p.price)}</span></button></div></div>`;
@@ -184,13 +185,14 @@ V.basket=function(){
     <button class="btn full big" data-o="checkout">Go to checkout</button></aside></div>
   <div class="bk-bar" role="region" aria-label="Basket total"><div class="bk-bar-in"><small>${n} item${n===1?'':'s'}</small><b>${gbp(tot)}</b></div><button type="button" class="btn big" data-o="checkout">Go to checkout</button></div>
 </section>`};
-const CO={f:'collect',shop:null,deliv:null,err:'',useW:true,window:'',pay:'',paying:null};
+const CO={f:'collect',shop:null,deliv:null,err:'',useW:true,window:'',pay:'',paying:null,reg:false};
 async function prepCheckout(){if(window.WAL&&A.user)await WAL.load();CO.shop=await D.shop(bShop());if(!CO.shop&&bShop())CO.shop=(S.shops||[]).find(s=>s.id===bShop())||null;const d=CO.shop?.delivery_options||{};CO.deliv=null;CO.phoneErr='';CO.window='';if(!d.delivery)CO.f='collect';
   if(A.user&&!O.loaded){try{O.mine=await D.mine();O.loaded=true;O.orderErr=false}catch(e){O.orderErr=true}}
   CO.here=null;
   if(d.delivery){if(CO.shop.lat==null)CO.deliv={ok:false,why:'This shop has not set its location yet'};else if(!S.me)CO.deliv={ok:false,why:'Set your postcode to check delivery'};else{const mi=miles(S.me,CO.shop);CO.deliv={ok:mi<=(+d.delivery_radius_miles||0),mi,why:`You're ${mi.toFixed(1)} mi away; ${esc(CO.shop.name)} delivers within ${+d.delivery_radius_miles||0} mi`}}}
   if(d.collect===false)CO.f=CO.deliv?.ok?'delivery':'collect';
-  if(!(window.NBPay&&NBPay.shopReady(CO.shop)))CO.pay='shop';else if(!CO.pay)CO.pay='card';}
+  if(!(window.NBPay&&NBPay.shopReady(CO.shop)))CO.pay='shop';else if(!CO.pay)CO.pay='card';
+  CO.reg=false;if(A.user&&CO.shop&&window.NBReg){try{CO.reg=!!await NBReg.get(CO.shop.id)}catch(_){CO.reg=false}}}
 function cardsOn(){return !!(window.NBPay&&NBPay.shopReady(CO.shop))}
 function payHold(r){const due=r.amount_due!=null?+r.amount_due:+r.total,ready=!!r.client_secret;
   return `<section class="sec narrow checkout-pad"><div class="sh"><h2>Pay by card</h2></div><div class="panel"><h3 class="ft">${esc(r.order_number||'Your order')}</h3>
@@ -220,7 +222,8 @@ V.checkout=function(){
    ${fld('c_name','Name','required autocomplete="name"',u.name||A.profile?.full_name||'')}${fld('c_phone','Mobile number <span class="req" title="required">*</span>','required type="tel" inputmode="tel" autocomplete="tel" aria-required="true" aria-describedby="phone_err"',u.phone||'')}
    <p class="${CO.phoneErr?'field-err':'hint'}" id="phone_err">${CO.phoneErr?esc(CO.phoneErr):'Required, so the shop can reach you about this order.'}</p>
    ${CO.f==='delivery'?fld('c_addr','Delivery address','required autocomplete="street-address"',u.addr||'')+fld('c_pc','Postcode','required autocomplete="postal-code" style="text-transform:uppercase"',CO.here?.pc||S.pc||'')+`<p class="hint"><button type="button" class="btn ghost" data-o="here">Use my location</button> ${CO.here?.src==='device'?'Precise location saved for this order.':''}</p>`:''}
-   <label class="fl"><span>Note for the shop (optional)</span><textarea id="c_note" rows="2" maxlength="500" placeholder="e.g. I'll collect after 5pm"></textarea></label></div>
+   <label class="fl"><span>Note for the shop (optional)</span><textarea id="c_note" rows="2" maxlength="500" placeholder="e.g. I'll collect after 5pm"></textarea></label>
+   <label class="opt"><input type="checkbox" id="c_regulars" ${CO.reg?'checked':''}><span><b>Get texts from ${esc(s.name)} about their deals and messages</b><small>Optional, and off unless you switch it on. You can change this in your account.</small></span></label></div>
   ${windowPicker()}
   ${CO.f==='delivery'&&deliveryBy(s)==='shop'?'<p class="hint">The shop will deliver your order with their own drivers.</p>':''}
   <div class="panel"><h3 class="ft">Payment</h3>${cardsOn()?`<label class="opt ${CO.pay==='card'?'on':''}"><input type="radio" name="pay" value="card" ${CO.pay==='card'?'checked':''}>${svg('tag')}<span><b>Pay by card</b><small>Card, Apple Pay or Google Pay. Taken when the shop accepts, and only the final total.</small></span></label><label class="opt ${CO.pay!=='card'?'on':''}"><input type="radio" name="pay" value="shop" ${CO.pay!=='card'?'checked':''}>${svg('bag')}<span><b>Pay at the shop</b><small>${CO.f==='delivery'?'Pay when the order is delivered.':'Pay when you collect.'}</small></span></label>`:`<div class="opt on">${svg('tag')}<span><b>Pay at the shop</b><small>${due>0?(CO.f==='delivery'?'Pay when the order is delivered.':'Pay when you collect.'):'Fully paid with your ShopNip wallet.'}</small></span></div>`}${wbal>0?`<label class="wopt"><input type="checkbox" id="usewallet" ${CO.useW?'checked':''}><span><b>Use wallet balance (${gbp(wbal)})</b><small>${CO.useW?gbp(wuse)+' from your ShopNip wallet'+(due>0?', '+gbp(due)+' left to pay':', nothing left to pay'):'Your ShopNip credit from refunds'}</small></span></label>`:''}</div>
@@ -351,7 +354,7 @@ document.addEventListener('submit',async e=>{const form=e.target&&e.target.close
   CO.err='';
   const pcRaw=v('c_pc').toUpperCase();const pin=CO.here&&CO.here.pc&&pcRaw.replace(/\s/g,'')===CO.here.pc.replace(/\s/g,'').toUpperCase()?CO.here:null;
   const wantCard=cardsOn()&&((document.querySelector('input[name=pay]:checked')||{}).value==='card'||CO.pay==='card');
-  const a={shop:bShop(),items:B().map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty})),fulfilment:CO.f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:pcRaw,note:v('c_note'),delivery_window:CO.f==='delivery'?v('c_window'):'',lat:pin?pin.lat:null,lng:pin?pin.lng:null,useWallet:!!(CO.useW&&window.WAL&&WAL.state.balance>0),pay:wantCard?'card':'shop'};
+  const a={shop:bShop(),items:B().map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty})),fulfilment:CO.f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:pcRaw,note:v('c_note'),delivery_window:CO.f==='delivery'?v('c_window'):'',lat:pin?pin.lat:null,lng:pin?pin.lng:null,useWallet:!!(CO.useW&&window.WAL&&WAL.state.balance>0),pay:wantCard?'card':'shop',regulars:!!document.getElementById('c_regulars')?.checked};
   CO.phoneErr='';if(!a.phone){CO.phoneErr='Mobile number is required.';CO.err=CO.phoneErr;return render()}
   if(!/^[0-9+\s()-]{10,16}$/.test(a.phone)){CO.phoneErr='Enter a valid UK mobile number, for example 07700 900123.';CO.err=CO.phoneErr;return render()}
   if(wantCard&&!(window.NBPay&&NBPay.shopReady(CO.shop))){CO.err='This shop is not taking cards yet. Choose Pay at the shop.';CO.pay='shop';return render()}
@@ -383,6 +386,7 @@ async function placeOrder(a){const shop=await D.shop(a.shop),d=shop?.delivery_op
   catch(_){ }
   r.delivery_window=a.delivery_window;r.status=r.status||'placed';r.payment_method=r.payment_method||(a.pay==='card'?'card':'pay_at_shop');r.created_at=r.created_at||new Date().toISOString();O.lastShop=B()[0]?.shop_name;O.lastShopId=a.shop;O.lastF=a.fulfilment;O.lastPlaced=Object.assign({shops:{name:O.lastShop}},r);O.cur=O.lastPlaced;
   const due=r.amount_due!=null?+r.amount_due:+r.total;r._needCard=a.pay==='card'&&due>0.009;
+  if(a.regulars&&window.NBReg)NBReg.set(a.shop,true).then(()=>{if(window.P2&&P2.A)P2.A.regList=null}).catch(()=>{});
   if(!r._needCard){S.basket=[];saveB()}O.loaded=false;startLive();return r}
 
 window.P3={cur:()=>O.cur,checkoutShop:()=>CO.shop,deliveryBy,deliveryWindows,orderWindow,trip,windowEnd,orders:()=>({list:O.mine,loaded:O.loaded,load:loadMine}),add:(p,q,el)=>addToBasket(p,q,el),sheet:p=>sheet(p),prep:()=>prepCheckout(),place:a=>placeOrder(a),shop:id=>D.shop(id),basketShop:()=>bShop(),subtotal:()=>sub(),welcome:()=>welcomeOn(),syncSteppers:()=>window.syncSteppers&&window.syncSteppers(),after:null,async init(){
@@ -415,4 +419,28 @@ function mountPay(){const host=document.getElementById('pay-element');if(!host||
   NBPay.mount(host,CO.paying.client_secret).catch(e=>{CO.err=e.message||String(e);const a=host.parentNode&&host.parentNode.querySelector('.alert');if(a)a.textContent=CO.err;else{const d=document.createElement('div');d.className='alert';d.textContent=CO.err;host.parentNode&&host.parentNode.insertBefore(d,host.nextSibling)}})}
 if(typeof render==='function'&&!render._pay){const _r=render;render=function(){const x=_r.apply(this,arguments);setTimeout(mountPay,0);return x};render._pay=1}
 if(typeof route==='function'&&!route._pay){const _rt=route;route=function(){const x=_rt.apply(this,arguments);setTimeout(mountPay,0);return x};route._pay=1}
+const REG_LS='nb_regular_optins';
+const regStore=()=>{try{return JSON.parse(localStorage[REG_LS]||'{}')}catch{return {}}};
+window.NBReg={
+  async get(shopId){if(!shopId||!A.user)return false;if(MOCK||!window.sb)return !!regStore()[shopId];const {data,error}=await sb.rpc('regular_optin_get',{p_shop:shopId});if(error)throw error;return !!data},
+  async set(shopId,on){if(!shopId||!A.user)throw new Error('Please log in');
+    if(MOCK||!window.sb){const s=regStore();if(on)s[shopId]=true;else delete s[shopId];try{localStorage[REG_LS]=JSON.stringify(s)}catch(_){}
+      if(A.regList){const r=A.regList.find(x=>x.shop_id===shopId);if(r)r.opted_in=!!on}return !!on}
+    const {data,error}=await sb.rpc('set_regular_optin',{p_shop:shopId,p_on:!!on});if(error)throw error;
+    if(A.regList){const r=A.regList.find(x=>x.shop_id===shopId);if(r)r.opted_in=!!on}A.regList=A.regList||null;return !!data},
+  async mine(){if(!A.user)return [];
+    if(MOCK||!window.sb){const st=regStore(),shops=(window.S&&S.shops)||[],counts={};
+      ((O&&O.mine)||[]).forEach(o=>{const id=o.shop_id||o.shops&&o.shops.id;if(id&&!['cancelled','rejected'].includes(o.status)&&o.kind!=='restock')counts[id]=(counts[id]||0)+1});
+      const ids=new Set([...Object.keys(counts),...Object.keys(st).filter(k=>st[k])]);
+      return [...ids].map(id=>{const s=shops.find(x=>x.id===id);return{shop_id:id,name:(s&&s.name)||'Shop',opted_in:!!st[id],order_count:counts[id]||0}})}
+    const {data,error}=await sb.rpc('my_regular_optins');if(error)throw error;return Array.isArray(data)?data:(data||[])}
+};
+document.addEventListener('change',async e=>{
+  if(e.target&&e.target.id==='c_regulars'){CO.reg=!!e.target.checked;return}
+  const t=e.target.closest&&e.target.closest('[data-regshop]');if(!t)return;
+  const on=t.checked;t.disabled=true;
+  try{await NBReg.set(t.dataset.regshop,on);toast(on?'You’ll get texts from this shop about their deals and messages.':'Texts from this shop are off.')}
+  catch(err){t.checked=!on;toast(err.message||'Could not save')}
+  finally{t.disabled=false}
+});
 })();

@@ -64,6 +64,7 @@ function headHTML(s){
         <div class="st-meta">${pill}${next?`<span class="st-next">${esc(next)}</span>`:close?`<span class="st-next">${esc(close)}</span>`:''}${dist!=null?`<span>${dist<0.1?'Under 0.1 miles':dist.toFixed(1)+' miles'}</span>`:''}</div>
         ${ready?`<p class="st-ready">${esc(ready)}</p>`:''}
         <div class="st-tags">${d.collect!==false?'<span>Click &amp; collect</span>':''}${deliv?`<span>${esc(deliv+fee)}</span>`:''}</div>
+        ${(typeof ownPriceNote==='function'?ownPriceNote('shop'):'<p class="own-price shop">Prices are the shop’s own, not marked up by ShopNip.</p>')}
       </div>
     </section>
     ${hs&&!hs.unknown&&!hs.open?`<div class="st-closed" role="status"><b>${esc(hs.label||'This shop is closed')}</b><p>You can still browse and place an order. It will be ready after opening.</p></div>`:''}
@@ -263,6 +264,7 @@ const st=document.createElement('style');st.id='p32css';st.textContent=`
 .st-ready{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--st)}
 .st-tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .st-tags span{background:#f0fdfa;color:#115e59;border:1px solid #ccfbf1;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+.st-id .own-price{margin:10px 0 0;max-width:36ch}
 .st-closed{background:#fff7e6;color:#92400e;border-radius:14px;padding:12px 14px;margin:12px 0 0}
 .st-closed b{display:block;font-size:14px}.st-closed p{margin:4px 0 0;font-size:13px;line-height:1.4;font-weight:500}
 .st-stick-slot{margin:14px -16px 0}.st-stick{background:rgba(247,248,250,.94);backdrop-filter:blur(12px);padding:8px 16px 10px;border-bottom:1px solid #e8eef0}.st-stick.is-fixed{position:fixed;left:0;right:0;z-index:19;margin:0;box-shadow:0 8px 18px rgba(15,23,42,.08)}

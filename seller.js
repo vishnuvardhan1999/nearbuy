@@ -20,6 +20,7 @@ const I={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="
  orders:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',box:'<path d="M3 7h18v13H3z"/><path d="M3 7l2-4h14l2 4M9 11h6"/>',tag:'<path d="M20 12 12 20l-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
  cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',mega:'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="m5 12 5 5 9-10"/>',
  store:'<path d="M3 9 5 4h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',bag:'<path d="M6 7h12l1 14H5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',pin:'<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -29,7 +30,7 @@ const I={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="
  dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]||''}</svg>`;
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(()=>t.className='',2600)};
-const keep=()=>MOCK?'mock=1'+(Q.get('as')?'&as='+encodeURIComponent(Q.get('as')):''):'';
+const keep=()=>MOCK?'mock=1'+(Q.get('as')?'&as='+encodeURIComponent(Q.get('as')):'')+(Q.get('shop')?'&shop='+encodeURIComponent(Q.get('shop')):''):'';
 const idx=q=>'index.html?'+[keep(),q].filter(Boolean).join('&');
 const regURL=()=>'#register';
 const home=()=>'/'+(MOCK?'?'+keep():'');
@@ -38,6 +39,9 @@ const hmOf=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('en-G
 const ago=t=>{const m=Math.round((Date.now()-Date.parse(t))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 const pct=(r,t)=>r>0&&t!=null?Math.round((r-t)/r*100):null;
 const LOW=3;
+const SUMAN=()=>CFG.SUMAN_BROS_SHOP_ID||'c4d4152c-ee20-4cac-a513-5a709f692b5d';
+const isSuman=()=>!!(D.shop&&(D.shop.id===SUMAN()||(MOCK&&D.shop.id==='s1')));
+const canRestock=()=>!!(D.shop&&!isSuman());
 // order status machine (same as p3.js)
 const LBL={placed:'New',accepted:'Accepted',picking:'Picking',ready:'Waiting for collection',out_for_delivery:'Out for delivery',completed:'Completed',cancelled:'Cancelled',rejected:'Rejected'};
 const STEPS={collect:['placed','accepted','ready','completed'],delivery:['placed','accepted','picking','out_for_delivery','completed']};
@@ -47,13 +51,13 @@ const OPEN=['placed','accepted','picking','ready','out_for_delivery'],DEAD=['can
 const acceptMs=()=>(window.REL&&REL.T&&REL.T.accept)||15*60000;
 function deadlineOf(o){return (window.REL&&REL.acceptDeadline)?REL.acceptDeadline(o):(Date.parse(o.created_at||0)||Date.now())+acceptMs()}
 function fmtLeft(ms){return (window.REL&&REL.mmss)?REL.mmss(ms):(function(s){s=Math.max(0,Math.ceil(s/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})(+ms||0)}
-function sellerClock(o){if(!o||o.status!=='placed')return '';const dl=deadlineOf(o),left=Math.max(0,dl-Date.now()),urgent=left>0&&left<=3*60000;
+function sellerClock(o){if(!o||o.status!=='placed'||o.kind==='restock')return '';const dl=deadlineOf(o),left=Math.max(0,dl-Date.now()),urgent=left>0&&left<=3*60000;
   return `<span class="accept-cd${urgent?' urgent':left===0?' done':''}" data-accept-clock="seller" data-deadline="${dl}">Accept within ${fmtLeft(left)} or this order will be cancelled</span>`}
 const ownDriver=()=>{const d=D.shop&&D.shop.delivery_options||{};return !!(d.delivery&&d.delivery_by!=='shopnip')};
 const mapTo=o=>o.delivery_lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${o.delivery_lat},${o.delivery_lng}`:`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([o.delivery_address,o.delivery_postcode].filter(Boolean).join(', '))}`;
 function jpegBlob(dataUrl){const bin=atob(String(dataUrl).split(',')[1]||'');const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:'image/jpeg'})}
 const chip=s=>`<span class="st ${esc(s)}">${esc(LBL[s]||s)}</span>`;
-const D={user:null,shop:null,L:[],O:[],cat:null,ui:{oq:'',of:'open',pq:'',pf:'all',pn:60,drawer:null,cat:false,newIds:new Set(),stripeErr:'',stripeBusy:false}};
+const D={user:null,shop:null,L:[],O:[],R:null,RO:[],G:null,cat:null,ui:{oq:'',of:'open',pq:'',pf:'all',pn:60,drawer:null,cat:false,newIds:new Set(),stripeErr:'',stripeBusy:false,rq:'',rf:'need',rb:{},rm:{},rful:'delivery',rbusy:false,rload:false,gmsg:'',gdeal:'',gbusy:false,gload:false}};
 const statusLabel=s=>({pending:'Pending approval',approved:'Live',rejected:'Not approved',suspended:'Suspended'}[s]||s||'');
 // ---------- data layer: Supabase (same calls/RLS as p2/p3/p5) or in-memory mock ----------
 const M={shops:[],L:[],O:[],user:null};
@@ -61,7 +65,7 @@ const API=MOCK?{
   async session(){if(M.user)return{user:M.user};if(localStorage.nb_mock_out)return null;const a=Q.get('as');if(a==='none')return null;return{user:{id:'u1',email:'owner@sumanbros.example'}}},
   async signUp(email,pw,name){delete localStorage.nb_mock_out;M.user={id:'u1',email,user_metadata:{role:'owner',full_name:name}};if(Q.get('shop')!=='none')M.shops=[];return{session:{user:M.user}}},
   async signIn(email){delete localStorage.nb_mock_out;M.user={id:'u1',email};return{session:{user:M.user}}},
-  async signOut(){M.user=null;localStorage.nb_mock_out='1'},async myShop(){return Q.get('shop')==='none'?null:M.shops.find(s=>s.owner_id==='u1')||null},
+  async signOut(){M.user=null;localStorage.nb_mock_out='1'},async myShop(){if(Q.get('shop')==='none')return null;if(Q.get('shop')==='buyer')return M.shops.find(s=>s.id==='s5')||null;return M.shops.find(s=>s.id==='s1'&&s.owner_id==='u1')||M.shops.find(s=>s.owner_id==='u1')||null},
   async listings(){return M.L.filter(l=>l.shop_id===D.shop.id)},async orders(){return M.O.filter(o=>o.shop_id===D.shop.id)},
   async updListing(id,ch){Object.assign(M.L.find(l=>l.id===id)||{},ch)},async addListing(l){l.id='l'+Math.random().toString(36).slice(2,8);l.updated_at=new Date().toISOString();M.L.unshift(l);return l},
   async createShop(r){const x={...r,id:'s'+Date.now(),owner_id:'u1',status:'pending'};M.shops.push(x);return x},
@@ -71,7 +75,25 @@ const API=MOCK?{
   async chooseItem(id,itemId,choice){const o=M.O.find(x=>x.id===id);if(!o)throw new Error('Order not found');if(window.REL&&REL.applyChoiceToOrder)REL.applyChoiceToOrder(o,itemId,choice);return o},
   async status(id,st,note,cancel){const o=M.O.find(x=>x.id===id);if(o&&o.awaiting_customer&&['ready','out_for_delivery','completed'].includes(st))throw new Error('This order is waiting for the customer to choose what happens to out-of-stock items');if(DEAD.includes(st))o.order_items.forEach(i=>{const l=M.L.find(x=>x.id===i.listing_id);if(l)l.stock+=i.qty});if(st==='completed'&&o.fulfilment==='delivery'&&!o.proof_name&&!o.proof_photo)throw new Error('Add a doorstep photo or the name of who took it before marking this delivered');o.status=st;if(note)o.reject_reason=note;if(st==='cancelled'){if(!cancel||!cancel.reason)throw new Error('Choose a cancellation reason');window.CancelBox&&CancelBox.apply(o,cancel,'seller')}o.order_events.push({status:st,at:new Date().toISOString(),note});if(window.NBPay&&(st==='accepted'||st==='rejected'||st==='cancelled'))await NBPay.settle(id,st==='accepted'?'capture':'cancel')},
   async deliver(id,{photo,name}={}){const o=M.O.find(x=>x.id===id);if(!photo&&!name)throw new Error('Add a photo or a name first');o.proof_photo=photo||null;o.proof_name=name||null;o.proof_at=new Date().toISOString();o.status='completed';o.order_events.push({status:'completed',at:o.proof_at,note:name?'Delivered to '+name:'Doorstep photo saved'})},
-  live(){}
+  live(){},
+  async restockSuggestions(q){const suman=M.L.filter(l=>l.shop_id==='s1'),mine=M.L.filter(l=>l.shop_id===D.shop.id&&l.source!=='own'),sold={},key=x=>String(x||'').trim().toUpperCase(),qq=String(q||'').trim().toLowerCase();
+    M.O.filter(o=>o.shop_id===D.shop.id&&!DEAD.includes(o.status)&&o.kind!=='restock').forEach(o=>(o.order_items||[]).forEach(i=>{sold[i.sku]=(sold[i.sku]||0)+(+i.qty||0)}));
+    if(qq.length>=2)return suman.filter(s=>s.active&&((s.name||'').toLowerCase().includes(qq)||(s.sku||'').toLowerCase().includes(qq))&&+s.trade_price>0).slice(0,40).map(s=>{const m=mine.find(x=>key(x.sku)===key(s.sku));return{listing_id:s.id,sku:s.sku,name:s.name,image:s.image||m?.image,category:s.category,shop_listing_id:m?.id||null,stock:m?m.stock:null,threshold:LOW,sold_30:sold[s.sku]||(m?sold[m.sku]:0)||0,trade_price:+(m&&m.trade_price)||+s.trade_price,reason:'search',suggested_qty:1}});
+    const rank={out:0,low:1,selling:2,usual:3},out=[];
+    for(const m of mine){const s=suman.find(x=>key(x.sku)===key(m.sku));if(!s||!(+(m.trade_price||s.trade_price)>0))continue;const st=+m.stock||0,thr=m.low_stock_threshold!=null?+m.low_stock_threshold:LOW,sold30=sold[m.sku]||0;
+      const reason=st<=0?'out':st<=thr?'low':sold30>=3?'selling':'usual',sug=Math.max(1,+(m.reorder_qty)||(st<=0?Math.max(6,sold30):st<=thr?Math.max(1,sold30,(thr*2)-st):Math.max(1,sold30)));
+      out.push({listing_id:s.id,sku:s.sku,name:m.name||s.name,image:m.image||s.image,category:m.category,shop_listing_id:m.id,stock:st,threshold:thr,sold_30:sold30,trade_price:+m.trade_price||+s.trade_price,reason,suggested_qty:sug})}
+    return out.sort((a,b)=>(rank[a.reason]-rank[b.reason])||b.sold_30-a.sold_30||a.name.localeCompare(b.name)).slice(0,80)},
+  async restockOrders(){return M.O.filter(o=>o.kind==='restock'&&o.restock_shop_id===D.shop.id).sort((a,b)=>a.created_at<b.created_at?1:-1)},
+  async placeRestock(items,ful){if(D.shop.status!=='approved')throw new Error('Your shop needs to be approved before you can place a restock order');if(!items.length)throw new Error('Add at least one product to your restock order');
+    if(ful==='delivery'&&!(D.shop.address&&D.shop.postcode))throw new Error('Add your shop address in settings so Suman Bros can deliver');if(!(D.shop.phone||'').trim())throw new Error('Add your shop phone number in settings first');
+    const lines=[];for(const it of items){const L=M.L.find(x=>x.shop_id==='s1'&&x.sku===it.sku);if(!L)throw new Error((it.sku||'Item')+' is not on the Suman Bros list');const mine=M.L.find(x=>x.shop_id===D.shop.id&&x.sku===it.sku),price=+(mine&&mine.trade_price)||+L.trade_price;if(!(price>0))throw new Error('No trade price for '+(L.name||L.sku));L.stock=Math.max(0,(+L.stock||0)-(+it.qty||1));lines.push({id:'ri'+Math.random().toString(36).slice(2,8),listing_id:L.id,sku:L.sku,name:L.name,image:L.image,unit_price:price,qty:+it.qty})}
+    const sub=lines.reduce((a,i)=>a+i.unit_price*i.qty,0),ts=new Date().toISOString(),n=1100+M.O.length,o={id:'oR'+n,order_number:'NB-'+n,shop_id:'s1',customer_id:D.user.id,customer_name:D.shop.name,customer_phone:D.shop.phone,fulfilment:ful,delivery_address:ful==='delivery'?D.shop.address:null,delivery_postcode:ful==='delivery'?D.shop.postcode:null,delivery_lat:ful==='delivery'?D.shop.lat:null,delivery_lng:ful==='delivery'?D.shop.lng:null,note:'Trade restock for '+D.shop.name+'. Pay on your Suman Bros account.',status:'placed',subtotal:sub,delivery_fee:0,total:sub,payment_method:'pay_at_shop',payment_status:'unpaid',kind:'restock',restock_shop_id:D.shop.id,created_at:ts,order_items:lines,order_events:[{status:'placed',at:ts}]};
+    M.O.unshift(o);return{id:o.id,order_number:o.order_number,total:sub,fulfilment:ful}},
+  async regulars(){const counts={};M.O.filter(o=>o.shop_id===D.shop.id&&!DEAD.includes(o.status)&&o.kind!=='restock').forEach(o=>{const n=o.customer_name||'';if(n)counts[n]=(counts[n]||0)+1});
+    const opted=M.reg||new Set();
+    return Object.entries(counts).filter(([n,c])=>c>=2&&opted.has(n)).sort((a,b)=>b[1]-a[1]).map(([n,c])=>({name:regularName(n),order_count:c}))},
+  async messageRegulars(){const list=await this.regulars();if(!list.length)throw new Error('No opted-in regulars to text');return{ok:true,mock:true,sent:list.length,skipped:0}}
 }:{
   async session(){return sb?(await sb.auth.getSession()).data.session:null},
   async signOut(){await sb.auth.signOut()},
@@ -98,7 +120,12 @@ const API=MOCK?{
   async deliver(id,{photo,name}={}){if(!photo&&!name)throw new Error('Add a photo or a name first');let path=null;
     if(photo){path=`${D.shop.id}/${id}/proof.jpg`;const {error}=await sb.storage.from('delivery-proof').upload(path,jpegBlob(photo),{upsert:true,contentType:'image/jpeg'});if(error)throw error}
     const {error}=await sb.rpc('save_delivery_proof',{p_order:id,p_path:path,p_name:name||null});if(error)throw error;mailEv(id,'completed');alertCust({id},'completed')},
-  live(shopId,cb){if(D.ch)sb.removeChannel(D.ch);D.ch=sb.channel('seller-orders-'+shopId).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'shop_id=eq.'+shopId},cb).subscribe()}
+  live(shopId,cb){if(D.ch)sb.removeChannel(D.ch);D.ch=sb.channel('seller-orders-'+shopId).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'shop_id=eq.'+shopId},cb).subscribe()},
+  async restockSuggestions(q){const {data,error}=await sb.rpc('restock_suggestions',{p_q:q||null});if(error)throw error;return Array.isArray(data)?data:(data||[])},
+  async restockOrders(){const {data,error}=await sb.from('orders').select('*,order_items(*)').eq('customer_id',D.user.id).eq('kind','restock').order('created_at',{ascending:false}).limit(50);if(error)throw error;return data||[]},
+  async placeRestock(items,ful){const {data,error}=await sb.rpc('place_restock_order',{p_items:items,p_fulfilment:ful||'delivery'});if(error)throw error;return data},
+  async regulars(){const {data,error}=await sb.rpc('shop_regulars');if(error)throw error;return Array.isArray(data)?data:(data||[])},
+  async messageRegulars(opts){if(!(window.P33&&P33.messageRegulars))throw new Error('Texts are not set up yet');const res=await P33.messageRegulars({message:opts&&opts.message,listing_id:opts&&opts.listing_id,count:(D.G||[]).length,toast:false});if(res&&res.error)throw new Error(res.error);if(res&&res.reason==='not_configured')throw new Error('Texts are not set up yet');return res||{ok:true}}
 };
 async function catalog(){if(!D.cat)D.cat=await fetch('products.json').then(r=>r.json()).catch(()=>[]);return D.cat}
 // ---------- mock seed: Suman Bros ----------
@@ -108,7 +135,8 @@ async function seed(){const c=(await catalog()).filter(p=>p.images?.length),step
     delivery_options:{collect:true,delivery:true,delivery_radius_miles:10,delivery_fee:3.99,order_alerts:{sms:true,whatsapp:true,call:false,mobile:'07700 900123'}},logo_url:null,cover_url:null,created_at:'2026-10-20T09:00:00Z',stripe_account_id:Q.get('stripe')?'acct_test':null,stripe_charges_enabled:Q.get('stripe')==='ready'},
    {id:'s2',owner_id:'u2',name:'Village Post Office Store',address:'1 Church Lane, Oadby',postcode:'LE2 5AA',status:'pending',active:false,bluepark_customer_email:'vpo@example.com',phone:'0116 271 0000',created_at:'2026-10-23T10:12:00Z'},
    {id:'s3',owner_id:'u3',name:'High Street Cards & Gifts',address:'40 Market Street, Leicester',postcode:'LE1 6DP',status:'pending',active:false,bluepark_customer_email:'cards@example.com',created_at:'2026-10-24T08:40:00Z'},
-   {id:'s4',owner_id:'u4',name:'Corner News & Stationers',address:'12 High Street, Leicester',postcode:'LE1 5YA',status:'approved',active:true,bluepark_customer_email:'orders@cornernews.example',created_at:'2026-10-18T08:40:00Z'});
+   {id:'s4',owner_id:'u4',name:'Corner News & Stationers',address:'12 High Street, Leicester',postcode:'LE1 5YA',status:'approved',active:true,bluepark_customer_email:'orders@cornernews.example',created_at:'2026-10-18T08:40:00Z'},
+   {id:'s5',owner_id:'u1',name:'Beaconsfield Post Office',address:'7 The Highway, Beaconsfield',postcode:'HP9 1QJ',lat:51.609,lng:-0.645,phone:'01494 000000',opening_hours:'Mon–Sat 8am–6pm\nSun 9am–1pm',bluepark_customer_email:'orders@beaconsfield.example',status:'approved',active:true,delivery_options:{collect:true,delivery:true,delivery_radius_miles:3,delivery_fee:2.5},created_at:'2026-10-21T09:00:00Z'});
   const stock=[25,18,2,40,0,12,6,30,1,22,15,9,3,50,8,0,14,20,5,11];
   for(let i=0,n=0;i<c.length&&n<42;i+=step,n++){const p=c[i],tp=+p.trade_price||1,rp=Math.max(.49,Math.round(tp*(n%3?1.6:1.85)*20)/20);
     M.L.push({id:'l'+n,shop_id:'s1',sku:p.sku,name:p.name,image:p.images[0],category:p.category,trade_price:tp,retail_price:rp,compare_at_price:n%7===1?Math.round(rp*130)/100:null,
@@ -127,17 +155,29 @@ async function seed(){const c=(await catalog()).filter(p=>p.images?.length),step
   mk(3,'completed','delivery',[[21,3],[22,1]],60*98,9);mk(2,'rejected','collect',[[4,2]],60*120,0);mk(1,'completed','collect',[[23,6]],60*140,1);
   if(Q.get('stripe')&&L[0]){const price=+L[0].retail_price,placed=Math.round((price*2+3.99)*100)/100,kept=Math.round((price+3.99)*100)/100;
     M.O.push({id:'ocard',order_number:'NB-1099',shop_id:'s1',customer_name:'Priya Shah',customer_phone:'07700 900222',fulfilment:'delivery',delivery_address:'18 Bushey Mill Lane, Watford',delivery_postcode:'WD24 7QS',delivery_lat:51.68,delivery_lng:-0.366,distance_miles:1.2,status:'accepted',subtotal:price,delivery_fee:3.99,total:kept,total_at_place:placed,payment_method:'card',payment_status:'paid',amount_paid:kept,amount_refunded:0,stripe_payment_intent_id:'pi_test_ocard',created_at:new Date().toISOString(),order_items:[{id:'oi-card',listing_id:L[0].id,sku:L[0].sku,name:L[0].name,image:L[0].image,unit_price:price,qty:1}],order_events:[{status:'placed',at:new Date(Date.now()-20*60000).toISOString()},{status:'accepted',at:new Date().toISOString(),note:'Accepted. One item was out of stock, so the card was captured at the lower total.'}]})}
+  const src=M.L.filter(l=>l.shop_id==='s1').slice(0,16);
+  src.forEach((l,n)=>{const stock=[0,0,1,2,2,3,8,12,0,1,20,4,0,6,15,2][n];M.L.push({...l,id:'b'+n,shop_id:'s5',stock,source:'wholesale',updated_at:new Date(Date.now()-n*36e5).toISOString()})});
+  const BL=M.L.filter(l=>l.shop_id==='s5');
+  const addBO=(n,items,mins)=>{const sub=items.reduce((t,[i,q])=>t+BL[i].retail_price*q,0),t0=Date.now()-mins*60000;
+    M.O.push({id:'ob'+n,order_number:'NB-'+(2000+n),shop_id:'s5',customer_name:'Local customer',customer_phone:'07700 900200',fulfilment:'collect',status:'completed',subtotal:sub,delivery_fee:0,total:sub,payment_method:'pay_at_shop',created_at:new Date(t0).toISOString(),
+      order_items:items.map(([i,q],ix)=>({id:'obi'+n+ix,listing_id:BL[i].id,sku:BL[i].sku,name:BL[i].name,image:BL[i].image,unit_price:BL[i].retail_price,qty:q})),order_events:[{status:'placed',at:new Date(t0).toISOString()},{status:'completed',at:new Date(t0+36e5).toISOString()}]})};
+  if(BL.length>=6){addBO(1,[[0,4],[1,3]],60*24*3);addBO(2,[[0,3],[2,5],[3,2]],60*24*8);addBO(3,[[5,6]],60*20)}
+  M.reg=new Set(['Sam Patel','Priya Shah','Local customer']);
+  const addReg=(n,name,items,mins)=>{const sub=items.reduce((t,[i,q])=>t+L[i].retail_price*q,0),t0=Date.now()-mins*60000;
+    M.O.push({id:'or'+n,order_number:'NB-'+(2100+n),shop_id:'s1',customer_name:name,fulfilment:'collect',status:'completed',subtotal:sub,delivery_fee:0,total:sub,payment_method:'pay_at_shop',created_at:new Date(t0).toISOString(),
+      order_items:items.map(([i,q],ix)=>({id:'ori'+n+ix,listing_id:L[i].id,sku:L[i].sku,name:L[i].name,image:L[i].image,unit_price:L[i].retail_price,qty:q})),order_events:[{status:'placed',at:new Date(t0).toISOString()},{status:'completed',at:new Date(t0+36e5).toISOString()}]})};
+  if(L.length>=8){addReg(1,'Sam Patel',[[0,2],[1,1]],60*24*4);addReg(2,'Sam Patel',[[2,1]],60*24*12);addReg(3,'Priya Shah',[[3,2]],60*24*5);addReg(4,'Priya Shah',[[4,1],[5,2]],60*24*15)}
   M.O.sort((a,b)=>a.created_at<b.created_at?1:-1)}
 // ---------- boot ----------
-async function load(){const s=await API.session();D.user=s?.user||null;D.shop=null;D.L=[];D.O=[];
+async function load(){const s=await API.session();D.user=s?.user||null;D.shop=null;D.L=[];D.O=[];D.R=null;D.RO=[];D.G=null;D.ui.rb={};D.ui.rm={};
   if(!D.user)return;D.shop=await API.myShop();
   if(D.shop){[D.L,D.O]=await Promise.all([API.listings(),API.orders()]);if(!MOCK)API.live(D.shop.id,onLive);if(window.REL&&REL.startClocks)REL.startClocks(()=>onExpired());else startSellerClocks();try{const r=window.REL&&REL.expireDue?await REL.expireDue():null;if(r&&r.expired){D.O=await API.orders()}}catch(_){}}}
 async function boot(){try{if(MOCK)await seed();await load()}catch(e){console.warn(e);toast(e.message||'Could not load your shop')}
   if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
   addEventListener('hashchange',()=>{D.ui.drawer=null;if(!AUTH()&&!fromAuth())D.ui.amsg='';render();scrollTo(0,0);if(page()==='overview'&&D.shop&&!MOCK)syncStripeStatus()});
   render();if(D.shop&&!MOCK)syncStripeStatus()}
-const DASH=['overview','orders','runs','products','deals','settings'];
-function page(){const h=location.hash.slice(1);if(h==='dash')return 'overview';if(h==='runs'&&!ownDriver())return 'overview';return DASH.includes(h)?h:''}
+const DASH=['overview','orders','runs','products','restock','regulars','deals','settings'];
+function page(){const h=location.hash.slice(1);if(h==='dash')return 'overview';if(h==='runs'&&!ownDriver())return 'overview';if(h==='restock'&&!canRestock())return 'overview';return DASH.includes(h)?h:''}
 const AUTH=()=>{const h=location.hash.slice(1);return h==='login'||h==='signup'?h:''};
 const fromAuth=()=>/access_token=|type=signup|type=magiclink/.test(location.hash);
 // after login / email confirmation: dashboard if there is a shop, otherwise shop registration
@@ -154,7 +194,7 @@ function authView(mode){const su=mode==='signup',brand=`<a class="brand" href="$
   const shopper='/account'+(su?'?view=signup'+(MOCK?'&'+keep():''):(MOCK?'?'+keep():''));
   return `<div class="gate sauth"><div class="card">${brand}
    <span class="ak">Seller account</span><h2>${su?'Create your seller account':'Seller sign in'}</h2>
-   <p>${su?'Put your shop on ShopNip. First month free, then £10 a month with no commission. Every shop is reviewed before it goes live.':'Manage your shop, products and incoming orders. Already shop with us? Use the same email and password.'}</p>
+   <p>${su?'Put your shop on ShopNip. There is no commission on your orders, and every shop is reviewed before it goes live. The monthly service fee is set out in the seller terms.':'Manage your shop, products and incoming orders. Already shop with us? Use the same email and password.'}</p>
    ${D.ui.amsg?`<div class="amsg ${D.ui.aok?'ok':''}" role="status">${esc(D.ui.amsg)}</div>`:''}
    <form id="authf" data-mode="${mode}" class="af">
     ${su?`<label><span>Your name</span><input name="name" autocomplete="name" required></label>`:''}
@@ -186,28 +226,28 @@ function render(){if(fromAuth()&&D.user){const su=/type=signup/.test(location.ha
   if(location.hash==='#register'){if(!D.user){location.hash='signup';return}if(D.shop){location.hash='overview';return}document.body.className='auth';document.title='Register your shop · ShopNip for sellers';$('#app').innerHTML=regView();return}
   const am=AUTH();if(am){if(D.user&&!D.ui.busy){const land=landSeller(am==='signup');if(land==='onboard'){document.body.className='auth';document.title='Register your shop · ShopNip for sellers';$('#app').innerHTML=onboard();return}if(land)return}document.body.className='auth';document.title=(am==='signup'?'Seller sign up':'Seller sign in')+' · ShopNip for sellers';$('#app').innerHTML=authView(am);return}
   const p=page();if(!p){document.body.className='land';document.title='Sell on ShopNip · Put your shop online';$('#app').innerHTML=landing();return}
-  document.body.className='dash';$('#app').innerHTML=dash(p);document.title=(TITLE[p]||'Dashboard')+' · ShopNip Seller'}
+  document.body.className='dash';$('#app').innerHTML=dash(p);document.title=(TITLE[p]||'Dashboard')+' · ShopNip Seller';if(p==='restock')ensureRestock();if(p==='regulars')ensureRegulars()}
 // =================== LANDING ===================
 const BEN=[['sync','Listed from your wholesale orders','Products you buy wholesale appear in your shop automatically after they ship, with name, category and trade price filled in.'],
  ['camoff','Snap it, list it','Catalogue products come with photos. For anything else, take a photo, the title fills in for you, then add your price.'],
  ['pin','Found by local customers','Shoppers nearby see your shop first, sorted by distance from their postcode. Your high street, online.'],
  ['bag','Click & collect or delivery','Offer collection, local delivery within the radius you choose, or both. You set the delivery fee.'],
  ['bell','Instant order alerts','New orders ping your dashboard with a sound. Accept, mark ready and complete in one tap.'],
- ['pound','Keep every penny','No commission on your orders. One simple subscription of £10 a month, and your first month is free.']];
+ ['pound','Keep every penny','No commission on your orders. Every order is yours to keep in full. The monthly service fee is set out in the seller terms.']];
 const HOW=[['Create your account','Sign up in under a minute with your email on the seller sign-up page.'],['Register your shop','Add your address, opening hours, delivery options and the email you order wholesale with.'],
  ['We approve and list you','We check every shop, usually within a working day. Your wholesale products appear automatically.'],['Set prices, take orders','Fine-tune prices and stock in your seller dashboard, then start receiving local orders.']];
-const FAQ=[['How much does it cost?','£10 a month per shop, and your first month is free. There is no commission on your orders, no setup fee and no charge per product. Cancel any time.'],
+const FAQ=[['How much does it cost?','There is no commission on your orders, no setup fee and no charge per product. The monthly service fee is set out in the ShopNip seller terms. Cancel any time.'],
  ['How do my products get on ShopNip?','When you register, you tell us the email you use for your wholesale account. Products you order with that account are added to your shop automatically after they ship, with photos and descriptions. You can also add any catalogue product by hand.'],
  ['Do I need to take photos?','Not for catalogue products: they already have photos and descriptions. To sell something of your own, take a photo with your phone. ShopNip fills in the title, and you add the price and stock.'],
  ['Can I sell alcohol or tobacco?','Yes, if you hold the right licence. Confirm your premises licence in Settings, and mark age-restricted products as 18+. Customers confirm they are 18 or over at checkout, and you check ID using Challenge 25 before handing over.'],
  ['How do customers pay?','Customers pay you directly on collection or delivery, so the money goes straight to you.'],
  ['Do I have to offer delivery?','No. Offer click & collect only, local delivery only, or both. If you deliver, you choose the radius in miles and the fee.'],
  ['How quickly should I respond to orders?','Your dashboard alerts you as soon as an order arrives. We recommend accepting or rejecting within 30 minutes during opening hours.'],
- ['Can I leave at any time?','Yes. There is no contract. Cancel your subscription in your dashboard, switch products off, or ask us to close your shop, whenever you like.'],
+ ['Can I leave at any time?','Yes. There is no long contract. Switch products off, or ask us to close your shop, whenever you like.'],
  ['Who runs ShopNip?','ShopNip is a product of Suman Bros (Wholesale) Limited, a Watford wholesaler, built to help independent shops sell online without the cost of their own website.']];
 function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>p.images?.length),sample=[cat[120],cat[640],cat[1180],cat[1730]].filter(Boolean);
   const SU='#signup',LI='#login',RG=regURL();
-  const primary=has?`<a class="btn coral lg" href="#dash">Open seller dashboard ${svg('arrow')}</a>`:signed?`<a class="btn coral lg" href="${RG}">Register your shop ${svg('arrow')}</a>`:`<a class="btn coral lg" href="${SU}">Start selling free ${svg('arrow')}</a>`;
+  const primary=has?`<a class="btn coral lg" href="#dash">Open seller dashboard ${svg('arrow')}</a>`:signed?`<a class="btn coral lg" href="${RG}">Register your shop ${svg('arrow')}</a>`:`<a class="btn coral lg" href="${SU}">Start selling ${svg('arrow')}</a>`;
   const second=signed?'':`<a class="btn line lg" href="${SU}">Create a seller account</a>`;
   const card=signed?`<div class="hcard"><span class="ak">Seller account</span><h2>Welcome back</h2><p>Signed in as <b>${esc(D.user.email||'')}</b></p><a class="btn coral lg full" href="${has?'#dash':RG}">${has?'Go to your dashboard':'Register your shop'} ${svg('arrow')}</a>${has?'':'<div class="alt">Already registered? <a class="btn line lg full" href="#" data-a="relogin">Seller sign in</a></div>'}</div>`
    :`<div class="hcard"><span class="ak">Seller account</span><h2>Seller sign in</h2><p>Manage your shop, products and orders.</p>
@@ -219,29 +259,29 @@ function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>
   return `<header class="lnav"><div class="wrap"><a class="brand" href="${home()}" aria-label="ShopNip for sellers"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Sellers</small></a>
    <nav aria-label="Seller page"><a href="#benefits" data-jump="benefits">Benefits</a><a href="#how" data-jump="how">How it works</a><a href="#fees" data-jump="fees">Pricing</a><a href="#faq" data-jump="faq">FAQ</a></nav><span class="sp"></span>
    ${has?`<a class="btn white sm" href="#dash">Seller dashboard</a>`:signed?`<a class="btn line sm" href="#" data-a="relogin">Seller sign in</a> <a class="btn white sm" href="${RG}">Register shop</a>`:`<a class="btn white sm" href="${LI}">Seller sign in</a>`}</div></header>
-  <section class="lhero"><div class="wrap"><div><span class="eyebrow"><i></i>For local shop owners · First month free · No commission</span>
+  <section class="lhero"><div class="wrap"><div><span class="eyebrow"><i></i>For local shop owners · No commission</span>
     <h1>Your shop, online in minutes. <em>Your products, already listed.</em></h1>
     <p class="lead">ShopNip puts independent shops in front of local customers. Products you buy wholesale are listed for you with photos, so you just set your prices and start taking click &amp; collect and delivery orders.</p>
     <div class="ctas">${primary}${second}</div>
-    <div class="proof"><span>${svg('check')}£10 a month, first month free</span><span>${svg('check')}No commission</span><span>${svg('check')}No setup fee</span></div></div>
+    <div class="proof"><span>${svg('check')}No commission on orders</span><span>${svg('check')}No setup fee</span><span>${svg('check')}Cancel any time</span></div></div>
    ${card}</div></section>
   <section class="lsec alt" id="benefits"><div class="wrap"><span class="kick">Why sell on ShopNip</span><h2>Everything a local shop needs to sell online</h2><p class="sub">No website to build, no catalogue to type up, no photos to take. ShopNip does the heavy lifting so you can serve customers.</p>
    <div class="ben">${BEN.map(([i,t,p])=>`<div><span class="ic">${svg(i)}</span><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
   <section class="lsec" id="how"><div class="wrap"><span class="kick">How it works</span><h2>Live in four simple steps</h2><p class="sub">Most shops are set up in about ten minutes, then approved within a working day.</p>
    <div class="steps">${HOW.map(([t,p])=>`<div><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
-  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>One simple price. No commission.</h2><p class="sub">Every order is yours to keep in full.</p>
-   <div class="fees"><div class="plan hot"><span class="badge">First month free</span><h3>ShopNip for shops</h3><div class="pr">£${+(CFG.SUBSCRIPTION_PRICE||10)} <small>/ month</small></div><small>No commission on orders · No setup fee · Cancel any time</small>
+  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>No commission on your orders.</h2><p class="sub">Every order is yours to keep in full.</p>
+   <div class="fees"><div class="plan hot"><h3>ShopNip for shops</h3><small>No commission on orders · No setup fee · Cancel any time</small>
      <ul><li>${svg('check')}Your own shop page, found by local customers</li><li>${svg('check')}Your usual wholesale products listed for you</li><li>${svg('check')}Add your own products from a photo</li><li>${svg('check')}Click &amp; collect and local delivery</li><li>${svg('check')}Order alerts by sound, text and phone call</li><li>${svg('check')}Unlimited products</li></ul></div></div>
-   <p class="fnote">Billed monthly by card. Nothing is charged during your free month, and we give 30 days' notice before any price change.</p></div></section>
+   <p class="fnote">The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>.</p></div></section>
   <section class="lsec" id="faq"><div class="wrap"><span class="kick">FAQs</span><h2>Questions from shop owners</h2><p class="sub">Can’t find your answer? Email <a href="mailto:${esc(MAIL)}">${esc(MAIL)}</a>.</p>
    <div class="faq">${FAQ.map(([q,a],i)=>`<details ${i?'':'open'}><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>
-  <section class="lsec" style="padding-top:0"><div class="wrap"><div class="lcta"><div><h2>Ready to bring your shop online?</h2><p>Your first month is free and there is no commission. It takes about ten minutes.</p></div>
-   <div class="ctas">${has?`<a class="btn white lg" href="#dash">Open seller dashboard</a>`:signed?`<a class="btn white lg" href="${RG}">Register your shop</a>`:`<a class="btn coral lg" href="${SU}">Sign up free</a><a class="btn line lg" href="${LI}">Sign in</a>`}</div></div></div></section>
+  <section class="lsec" style="padding-top:0"><div class="wrap"><div class="lcta"><div><h2>Ready to bring your shop online?</h2><p>There is no commission on your orders. It takes about ten minutes.</p></div>
+   <div class="ctas">${has?`<a class="btn white lg" href="#dash">Open seller dashboard</a>`:signed?`<a class="btn white lg" href="${RG}">Register your shop</a>`:`<a class="btn coral lg" href="${SU}">Sign up</a><a class="btn line lg" href="${LI}">Sign in</a>`}</div></div></div></section>
   ${window.NBFooter?NBFooter({seller:1}):''}
   <div class="stick">${has?`<a class="btn coral" href="#dash">Seller dashboard</a>`:signed?`<a class="btn coral" href="${RG}">Register your shop</a>`:`<a class="btn ghost" href="${LI}">Sign in</a><a class="btn coral" href="${SU}">Start selling</a>`}</div>`}
 // =================== DASHBOARD ===================
-const TITLE={overview:'Overview',orders:'Orders',runs:'Today’s deliveries',products:'Products & stock',deals:'Deals',settings:'Shop settings'};
-const navItems=()=>{const n=[['overview','grid'],['orders','orders']];if(ownDriver())n.push(['runs','pin']);n.push(['products','box'],['deals','tag'],['settings','cog']);return n};
+const TITLE={overview:'Overview',orders:'Orders',runs:'Today’s deliveries',products:'Products & stock',restock:'Restock from Suman Bros',regulars:'Regulars',deals:'Deals',settings:'Shop settings'};
+const navItems=()=>{const n=[['overview','grid'],['orders','orders']];if(ownDriver())n.push(['runs','pin']);n.push(['products','box']);if(canRestock())n.push(['restock','sync']);n.push(['regulars','users'],['deals','tag'],['settings','cog']);return n};
 const newCount=()=>D.O.filter(o=>o.status==='placed').length;
 function gate(){const brand=`<a class="brand" href="${home()}"><span class="mark">S</span><span>Shop<b>Nip</b></span></a>`;
   if(!D.user)return `<div class="gate"><div class="card">${brand}<h2>Seller sign in</h2><p>Sign in with your shop owner account to manage orders, products and your shop.</p>
@@ -258,7 +298,7 @@ function dash(p){
   const tb=`<header class="tb"><div class="in"><button class="ib menu-b" data-a="menu" aria-label="Menu">${svg('menu')}</button><h1>${TITLE[p]}</h1>
    ${s?`<a class="ib" href="#orders" aria-label="${n} new orders">${svg('bell')}${n?'<span class="dot"></span>':''}</a>`:''}<span class="av">${esc((D.user.email||'?')[0].toUpperCase())}</span><div class="who"><b>${esc(s?.name||'')}</b><small>${esc(D.user.email)}</small></div></div></header>`;
   const phone=ownDriver()?[['overview','grid','Overview'],['runs','pin','Deliveries'],['orders','orders','Orders'],['products','box','Products']]:[['overview','grid','Overview'],['orders','orders','Orders'],['products','box','Products'],['settings','cog','Settings']];
-  const bn=s?`<nav class="bnav" aria-label="Dashboard sections">${phone.map(([k,i,l])=>`<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${k==='orders'&&n?`<span class="cnt">${n}</span>`:''}${k==='runs'&&D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length?`<span class="cnt">${D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length}</span>`:''}</a>`).join('')}<a href="#" data-a="menu" class="${['deals','settings','payouts'].includes(p)?'on':''}">${svg('dots')}More</a></nav>`:'';
+  const bn=s?`<nav class="bnav" aria-label="Dashboard sections">${phone.map(([k,i,l])=>`<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${k==='orders'&&n?`<span class="cnt">${n}</span>`:''}${k==='runs'&&D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length?`<span class="cnt">${D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length}</span>`:''}</a>`).join('')}<a href="#" data-a="menu" class="${['deals','settings','payouts','restock','regulars'].includes(p)?'on':''}">${svg('dots')}More</a></nav>`:'';
   return `<div class="dl">${side}<div class="main">${tb}<div class="pg">${statusBanner(p)}${p==='overview'?getPaidCard():''}${(PAGES[p]||PAGES.overview)()}</div><footer class="dfoot">ShopNip, a Suman Bros product, built by NuvonHub</footer></div>${bn}${drawer()}${catModal()}</div>`}
 function statusBanner(p){const s=D.shop;if(!s)return '';
   if(s.status==='pending')return `<div class="bnr">${svg('clock')}<div><b>Your shop is awaiting approval</b>We review new shops within a working day. You can set prices and stock now; customers will see your shop once it’s approved.</div></div>`;
@@ -281,7 +321,7 @@ PAGES.overview=()=>{const O=D.O,L=D.L,t0=new Date();t0.setHours(0,0,0,0);const w
   const days=[...Array(7)].map((_,i)=>{const d=new Date(t0);d.setDate(d.getDate()-6+i);const e=+d+864e5;return{d,v:O.filter(o=>ok(o)&&Date.parse(o.created_at)>=+d&&Date.parse(o.created_at)<e).reduce((a,o)=>a+ +o.total,0)}}),mx=Math.max(1,...days.map(x=>x.v));
   const kpi=(c,ic,l,v,s,h,pf)=>`<a class="kpi ${c}" href="#${h}" ${pf?`data-pf="${pf}"`:''}><div class="kh">${l}<span class="ic">${svg(ic)}</span></div><b>${v}</b><small>${s}</small></a>`;
   const hi=new Date().getHours();
-  return `<div class="ph"><div><h2>Good ${hi<12?'morning':hi<18?'afternoon':'evening'}</h2><p>Here’s what’s happening at ${esc(D.shop.name)} today.</p></div><div class="acts"><a class="btn ghost sm" href="#products">${svg('box')}Manage stock</a><a class="btn sm" href="#orders">${svg('orders')}View orders</a></div></div>
+  return `<div class="ph"><div><h2>Good ${hi<12?'morning':hi<18?'afternoon':'evening'}</h2><p>Here’s what’s happening at ${esc(D.shop.name)} today.</p></div><div class="acts">${canRestock()?`<a class="btn sm" href="#restock">${svg('sync')}Restock from Suman Bros</a>`:''}<a class="btn ghost sm" href="#products">${svg('box')}Manage stock</a><a class="btn sm" href="#orders">${svg('orders')}View orders</a></div></div>
   <div class="kpis">${kpi('','orders','Orders today',today.length,today.length?gbp(today.reduce((a,o)=>a+ +o.total,0))+' order value':'No orders yet today','orders')}
    ${kpi('c','bell','Pending orders',pend,pend?'Waiting for you to accept':'All caught up','orders')}
    ${kpi('p','pound','Revenue this week',gbp0(rev),'Since Monday, excl. cancelled','orders')}
@@ -294,7 +334,7 @@ PAGES.overview=()=>{const O=D.O,L=D.L,t0=new Date();t0.setHours(0,0,0,0);const w
      ${pend?`<a class="tg" href="#orders" style="text-decoration:none"><span><b>${pend} new order${pend>1?'s':''}</b><small>Accept or reject so customers aren’t kept waiting</small></span>${svg('arrow')}</a>`:''}
      ${ownDriver()&&runs?`<a class="tg" href="#runs" style="text-decoration:none"><span><b>${runs} delivery${runs>1?'s':''} to run</b><small>Address, distance and the customer’s phone</small></span>${svg('arrow')}</a>`:''}
      ${prog?`<a class="tg" href="#orders" style="text-decoration:none"><span><b>${prog} in progress</b><small>Mark ready, out for delivery or complete</small></span>${svg('arrow')}</a>`:''}
-     ${low.length?`<a class="tg" href="#products" data-pf="low" style="text-decoration:none"><span><b>${low.length} product${low.length>1?'s':''} low on stock</b><small>${esc(low.slice(0,2).map(l=>l.name.split(/[–,]/)[0].trim()).join(', '))}${low.length>2?'…':''}</small></span>${svg('arrow')}</a>`:''}
+     ${low.length?`<a class="tg" href="#${canRestock()?'restock':'products'}" ${canRestock()?'':`data-pf="low"`} style="text-decoration:none"><span><b>${low.length} product${low.length>1?'s':''} low on stock</b><small>${esc(low.slice(0,2).map(l=>l.name.split(/[–,]/)[0].trim()).join(', '))}${low.length>2?'…':''}${canRestock()?' · Restock from Suman Bros':''}</small></span>${svg('arrow')}</a>`:''}
      ${!pend&&!prog&&!low.length?`<div class="empty" style="padding:16px">${svg('check')}<b>All clear</b>Nothing needs your attention.</div>`:''}</div></div></div></div>`};
 const FIL={open:['Open',o=>OPEN.includes(o.status)],new:['New',o=>o.status==='placed'],done:['Completed',o=>o.status==='completed'],cancelled:['Cancelled',o=>DEAD.includes(o.status)],all:['All',()=>true]};
 const nItems=o=>o.order_items.reduce((a,i)=>a+i.qty,0);
@@ -309,7 +349,7 @@ PAGES.orders=()=>{const u=D.ui,q=u.oq.toLowerCase(),L=D.O.filter(FIL[u.of][1]).f
   <div class="tools"><div class="seg">${Object.entries(FIL).map(([k,[l,f]])=>`<button data-of="${k}" class="${u.of===k?'on':''}">${l}<em>${D.O.filter(f).length}</em></button>`).join('')}</div>
    <label class="srch">${svg('search')}<input id="oq" placeholder="Search order number, customer or phone" value="${esc(u.oq)}"></label></div>
   <div class="card">${L.length?`<table class="tbl resp ordtbl"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Fulfilment</th><th>Status</th><th class="num">Total</th><th>Actions</th></tr></thead><tbody>
-   ${L.map(o=>`<tr class="click ${o.status==='placed'?'isnew':''} ${D.ui.newIds.has(o.id)?'flash':''}" data-o="${esc(o.id)}"><td><b>${esc(o.order_number)}</b><div class="mut">${when(o.created_at)}</div></td>
+   ${L.map(o=>`<tr class="click ${o.status==='placed'?'isnew':''} ${D.ui.newIds.has(o.id)?'flash':''}" data-o="${esc(o.id)}"><td><b>${esc(o.order_number)}</b>${o.kind==='restock'?' <span class="chip">Restock</span>':''}<div class="mut">${when(o.created_at)}</div></td>
     <td data-l="Customer"><b style="font-weight:600">${esc(o.customer_name)}</b><div class="mut">${esc(o.customer_phone||'')}</div></td>
     <td data-l="Items" class="mut">${nItems(o)} item${nItems(o)===1?'':'s'}</td><td data-l="Fulfilment" class="mut">${o.fulfilment==='delivery'?'Delivery':'Click & collect'}</td>
     <td data-l="Status">${chip(o.status)}${sellerClock(o)}${o.status==='rejected'&&o.reject_reason?`<div class="mut">Reason: ${esc(o.reject_reason)}</div>`:''}${o.cancel_reason&&window.CancelBox?`<div class="mut">${esc(CancelBox.label(o.cancel_reason))}${o.cancelled_role?' · '+(o.cancelled_role==='seller'?'shop':'customer'):''}</div>`:''}</td><td class="num" data-l="Total"><b>${gbp(o.total)}</b></td><td class="full"><div class="racts">${actBtns(o)||'<span class="mut">–</span>'}</div></td></tr>`).join('')}</tbody></table>`
@@ -340,7 +380,7 @@ function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.ord
   let list=steps.map((s,i)=>({s,done:end?!!ev[s]:i<=ix,cur:!end&&i===ix,at:ev[s]?.at}));if(end){list=list.filter(x=>x.done);list.push({s:o.status,done:true,cur:true,bad:true,at:ev[o.status]?.at,note:ev[o.status]?.note||o.reject_reason})}
   return `<ol class="tl">${list.map(x=>`<li class="${x.done?'d':''} ${x.cur?'c':''} ${x.bad?'bad':''}"><i></i><b>${x.s==='placed'?'Placed':LBL[x.s]}</b>${x.at?`<small>${when(x.at)}</small>`:''}${x.note?`<small>“${esc(x.note)}”</small>`:''}</li>`).join('')}</ol>`}
 function drawer(){const o=D.ui.drawer&&D.O.find(x=>x.id===D.ui.drawer);if(!o)return '';const a=actBtns(o,'');
-  return `<div class="drw on"><div class="bg" data-a="close"></div><div class="pn2" role="dialog" aria-label="Order ${esc(o.order_number)}"><div class="dh"><div style="flex:1"><h3>${esc(o.order_number)}</h3><small class="mut">${when(o.created_at)}</small>${sellerClock(o)}</div>${chip(o.status)}<button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
+  return `<div class="drw on"><div class="bg" data-a="close"></div><div class="pn2" role="dialog" aria-label="Order ${esc(o.order_number)}"><div class="dh"><div style="flex:1"><h3>${esc(o.order_number)}${o.kind==='restock'?' <span class="chip">Restock</span>':''}</h3><small class="mut">${when(o.created_at)}</small>${sellerClock(o)}</div>${chip(o.status)}<button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
    <div class="db"><div class="card"><div class="cb">${timeline(o)}${o.status==='rejected'&&o.reject_reason?`<p class="mut" style="margin:8px 0 0">Reason: ${esc(o.reject_reason)}</p>`:''}</div></div>
     <div class="card"><div class="chd"><h3>Customer</h3><a href="tel:${esc(o.customer_phone)}">Call</a></div><div class="cb"><div class="kv"><span>Name</span><b>${esc(o.customer_name)}</b></div><div class="kv"><span>Phone</span><a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></div>
      <div class="kv"><span>${o.fulfilment==='delivery'?'Deliver to':'Fulfilment'}</span><span style="color:var(--txt);text-align:right">${o.fulfilment==='delivery'?esc((o.delivery_address||'')+', '+(o.delivery_postcode||'')):'Click & collect in store'}</span></div>${o.fulfilment==='delivery'&&o.distance_miles!=null?`<div class="kv"><span>Distance</span><b>${(+o.distance_miles).toFixed(1)} mi</b></div>`:''}${o.fulfilment==='delivery'?`<div class="kv"><span>Map</span><a href="${mapTo(o)}" target="_blank" rel="noopener">Open directions</a></div>`:''}${o.promised_at?`<div class="kv"><span>Promised</span><b>${hmOf(o.promised_at)}</b></div>`:''}${o.proof_name||o.proof_photo?`<div class="kv"><span>Proof</span><span>${o.proof_name?esc(o.proof_name):'Doorstep photo'}</span></div>${o.proof_photo?`<img src="${esc(o.proof_photo)}" alt="Doorstep photo" style="width:100%;border-radius:12px;margin-top:8px">`:''}`:''}${o.fulfilment==='collect'&&o.collection_pin?`<div class="kv"><span>Collection PIN</span><b style="font-size:16px;letter-spacing:.06em">${esc(o.collection_pin)}</b></div>`:''}${o.note?`<div class="kv"><span>Note</span><span style="color:var(--txt);text-align:right">“${esc(o.note)}”</span></div>`:''}${window.CancelBox?CancelBox.html(o):''}</div></div>
@@ -352,6 +392,38 @@ function drawer(){const o=D.ui.drawer&&D.O.find(x=>x.id===D.ui.drawer);if(!o)ret
      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="mi"><i>£</i><input id="wr_amt" type="number" step="0.01" min="0.01" max="${left}" value="${left.toFixed(2)}" aria-label="Refund amount"></span><input id="wr_why" class="inp" maxlength="200" placeholder="Reason (shown to customer)" style="flex:1;min-width:160px;padding:9px 10px;border:1px solid #d7dde4;border-radius:10px;font:inherit">
      <button class="btn sm" data-a="wref" data-id="${esc(o.id)}">Refund to wallet</button></div><small class="mut">Up to ${gbp(left)}</small>`:(+o.refunded_to_wallet?'<p class="mut" style="margin:0;font-size:13px">Fully refunded.</p>':'<p class="mut" style="margin:0;font-size:13px">Nothing to refund yet: the customer hasn’t paid for this order.</p>')}`})()}</div></div>`}</div>
    ${a?`<div class="df">${a}</div>`:''}</div></div>`}
+const RF={need:['Needs restock',r=>r.reason==='out'||r.reason==='low'||r.reason==='selling'],usual:['Usual items',r=>r.reason!=='search'],all:['All',()=>true],basket:['In this order',r=>!!D.ui.rb[r.sku]]};
+const RLAB={out:'Out of stock',low:'Low stock',selling:'Selling fast',usual:'Usual item',search:'Suman Bros list'};
+function rWhy(r){const bits=[];if(r.reason==='out')bits.push('Out of stock');else if(r.reason==='low')bits.push((+r.stock||0)+' left, low stock');if(r.sold_30>0)bits.push(r.sold_30+' sold in 30 days');if(r.reason==='usual'&&!bits.length)bits.push('Your usual Suman Bros line');if(r.reason==='search'&&r.shop_listing_id)bits.push('In your shop');return bits.join(' · ')}
+async function loadRestock(force){if(!canRestock())return;if(!force&&D.R&&!D.ui.rq)return;try{const [list,orders]=await Promise.all([API.restockSuggestions(D.ui.rq||null),API.restockOrders()]);D.R=list;D.RO=orders}catch(er){if(D.R==null)D.R=[];toast(er.message||'Could not load the restock list')}}
+function ensureRestock(){if(D.ui.rload||D.R!=null)return;D.ui.rload=true;loadRestock(true).finally(()=>{D.ui.rload=false;rerender()})}
+function regularName(n){const s=String(n||'').trim();if(!s||s.includes('@'))return (s[0]||'R').toUpperCase()+'.';const first=s.split(/\s+/)[0];if(/^[A-Za-z][A-Za-z''’\\-]{1,39}$/.test(first))return first.charAt(0).toUpperCase()+first.slice(1).toLowerCase();return (s[0]||'R').toUpperCase()+'.'}
+async function loadRegulars(){if(!D.shop)return;try{D.G=await API.regulars()}catch(er){if(D.G==null)D.G=[];toast(er.message||'Could not load regulars')}}
+function ensureRegulars(){if(D.ui.gload||D.G!=null)return;D.ui.gload=true;loadRegulars().finally(()=>{D.ui.gload=false;rerender()})}
+PAGES.regulars=()=>{const u=D.ui,list=D.G,deals=D.L.filter(l=>l.active&&+l.compare_at_price>+l.retail_price).slice(0,8),n=list?list.length:0;
+  return `<div class="ph"><div><h2>Regulars</h2><p>People who have ordered more than once and asked for texts from your shop. You see their first name and how often they order, nothing else.</p></div></div>
+  <div class="card"><div class="chd"><h3>Opted-in regulars${list?` · ${n}`:''}</h3></div>${list==null?`<div class="empty">${svg('users')}<b>Loading regulars</b></div>`:!n?`<div class="empty">${svg('users')}<b>No opted-in regulars yet</b>Customers can switch this on at checkout or in their account. It stays off unless they choose it.</div>`:`<ul class="regl">${list.map(r=>`<li><b>${esc(r.name)}</b><span>${r.order_count} order${r.order_count===1?'':'s'}</span></li>`).join('')}</ul>`}</div>
+  <div class="card" style="margin-top:16px"><div class="chd"><h3>Send a deal</h3><a href="#deals">Manage deals</a></div><div class="cb">${deals.length?`<div class="dealg">${deals.map(l=>`<label class="dealc gdeal ${u.gdeal===l.id?'on':''}"><input type="radio" name="gdeal" data-gdeal="${esc(l.id)}" ${u.gdeal===l.id?'checked':''}><img src="${esc(l.image||'icon-192.png')}" alt=""><div><b>${esc(l.name)}</b><div><s class="mut">${gbp(l.compare_at_price)}</s> <b class="cor">${gbp(l.retail_price)}</b></div></div></label>`).join('')}</div>
+    <button class="btn" data-a="gdeal" ${!n||!u.gdeal||u.gbusy?'disabled':''}>${u.gbusy?'Sending…':'Text this deal to regulars'}</button>`:`<p class="mut" style="margin:0">Start a deal on the Deals page, then you can text it to opted-in regulars.</p>`}</div></div>
+  <div class="card" style="margin-top:16px"><div class="chd"><h3>Or write a message</h3></div><div class="cb"><textarea id="gmsg" rows="3" maxlength="240" placeholder="A short message from your shop">${esc(u.gmsg)}</textarea><div class="mut" style="margin:6px 0 10px;font-size:12px">${(u.gmsg||'').length}/240 · Sent as an SMS through ShopNip. A link to your shop is added for you.</div>
+   <button class="btn" data-a="gmsg" ${!n||!(u.gmsg||'').trim()||u.gbusy?'disabled':''}>${u.gbusy?'Sending…':'Text opted-in regulars'}</button></div></div>`};
+function rBasket(){const b=D.ui.rb;const items=Object.keys(b).map(sku=>{const r=(D.R||[]).find(x=>x.sku===sku)||D.ui.rm[sku];return r&&b[sku]>0?{...r,qty:b[sku]}:null}).filter(Boolean);const n=items.reduce((a,i)=>a+i.qty,0),tot=items.reduce((a,i)=>a+i.qty*(+i.trade_price||0),0);return{items,n,tot}}
+PAGES.restock=()=>{if(!canRestock())return PAGES.overview();const u=D.ui,q=u.rq,all=D.R,bask=rBasket(),fil=RF[u.rf]||RF.need;
+  const list=all==null?null:(q?all:all.filter(fil[1]));
+  const ok=D.shop.status==='approved';
+  const row=r=>{const qty=u.rb[r.sku]||0,why=rWhy(r);return `<div class="rrow${qty?' on':''}"><img class="pimg" src="${esc(r.image||'icon-192.png')}" alt="" loading="lazy" data-fb><div class="rinf"><b>${esc(r.name)}</b><small class="mut">${esc(r.sku)} · <span class="chip ${r.reason==='out'?'out':r.reason==='low'?'low':r.reason==='selling'?'deal':'ok'}">${esc(RLAB[r.reason]||r.reason)}</span>${why?' · '+esc(why):''}</small></div><div class="rpr"><b>${gbp(r.trade_price)}</b><small>trade</small></div><div class="rqty">${qty?`<button type="button" class="iq" data-rdelta="-1" data-sku="${esc(r.sku)}" aria-label="Fewer">−</button><input type="number" min="0" max="999" inputmode="numeric" data-rqty="${esc(r.sku)}" value="${qty}" aria-label="Quantity"><button type="button" class="iq" data-rdelta="1" data-sku="${esc(r.sku)}" aria-label="More">+</button>`:`<button type="button" class="btn sm" data-radd="${esc(r.sku)}">Add ${r.suggested_qty||1}</button>`}</div></div>`};
+  return `<div class="ph"><div><h2>Restock from Suman Bros</h2><p>Products running low or selling fast, plus your usual Suman Bros lines, at your trade price. Place the order and it goes to Suman Bros.</p></div></div>
+  ${ok?'':`<div class="bnr">${svg('clock')}<div><b>Your shop is awaiting approval</b>You can build the list now. You can place the order once the shop is approved.</div></div>`}
+  <div class="tools"><div class="seg">${Object.entries(RF).map(([k,[l,f]])=>`<button data-rf="${k}" class="${u.rf===k?'on':''}">${l}${all&&!q?`<em>${all.filter(f).length}</em>`:''}</button>`).join('')}</div>
+   <label class="srch">${svg('search')}<input id="rq" placeholder="Search the Suman Bros list" value="${esc(q)}"></label></div>
+  <div class="card rlist">${all==null?`<div class="empty">${svg('sync')}<b>Loading your restock list</b>Matching what you sell with Suman Bros.</div>`
+    :!list.length?`<div class="empty">${svg('box')}<b>${q?'No matches on the Suman Bros list':'Nothing needs restocking right now'}</b>${q?'Try a different search.':'Your usual lines appear here when a product is low, selling fast, or already listed from Suman Bros. Use search to add anything else.'}</div>`
+    :list.map(row).join('')}</div>
+  ${D.RO&&D.RO.length?`<div class="card" style="margin-top:16px"><div class="chd"><h3>Your restock orders</h3></div><table class="tbl resp"><thead><tr><th>Order</th><th>When</th><th>Type</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
+    ${D.RO.map(o=>`<tr><td><b>${esc(o.order_number)}</b><div class="mut">${(o.order_items||[]).length} item${(o.order_items||[]).length===1?'':'s'}</div></td><td class="mut" data-l="When">${ago(o.created_at)}</td><td class="mut" data-l="Type">${o.fulfilment==='delivery'?'Delivery to your shop':'Collect from Suman Bros'}</td><td data-l="Status">${chip(o.status)}</td><td class="num" data-l="Total"><b>${gbp(o.total)}</b></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="rbar${bask.n?' on':''}" ${bask.n?`style="display:flex"`:''}><div class="rful" role="group" aria-label="How you want the order"><button type="button" class="${u.rful==='delivery'?'on':''}" data-rful="delivery">Deliver to my shop</button><button type="button" class="${u.rful==='collect'?'on':''}" data-rful="collect">I’ll collect</button></div>
+   <div class="rsum"><b>${bask.n} item${bask.n===1?'':'s'}</b><span>${gbp(bask.tot)}</span></div>
+   <button class="btn coral" data-a="rplace" ${!bask.n||!ok||u.rbusy?'disabled':''}>${u.rbusy?'Placing…':'Place order with Suman Bros'}</button></div>`};
 const PF={all:['All',()=>true],live:['Live',l=>l.active],hidden:['Hidden',l=>!l.active],low:['Low stock',l=>l.stock>0&&l.stock<=LOW],out:['Out of stock',l=>l.stock<=0],auto:['Auto-listed',l=>!['manual','own'].includes(l.source)],own:['My own',l=>l.source==='own'],nophoto:['No photo',l=>!l.image]};
 PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]).filter(l=>!q||(l.name+' '+l.sku).toLowerCase().includes(q)),L=all.slice(0,u.pn);
   return `<div class="ph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add your own product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button></div></div>
@@ -421,7 +493,7 @@ function saveField(inp){const tr=inp.closest('[data-l-id]'),id=tr.dataset.lId,f=
   if(f==='active'&&v&&!(+l.retail_price>0)){inp.checked=false;return toast('Set a price above £0 before switching this live')}
   if(f==='compare_at_price'&&v!==null&&v<=+l.retail_price){toast('“Was” price must be higher than the retail price');inp.value=l.compare_at_price?(+l.compare_at_price).toFixed(2):'';return}
   clearTimeout(saveT[id+f]);saveT[id+f]=setTimeout(async()=>{try{await API.updListing(id,{[f]:v});l[f]=v;toast('Saved');if(f==='active'||f==='stock')rerender()}catch(e){toast(e.message||'Could not save')}},f==='active'?0:400)}
-document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[data-o],.bg');if(!t)return;const d=t.dataset;
+document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[data-o],.bg,.iq');if(!t)return;const d=t.dataset;
   if(d.jump){e.preventDefault();document.getElementById(d.jump)?.scrollIntoView({behavior:'smooth'});return}
   if(d.pf&&t.tagName==='A'){D.ui.pf=d.pf;return}
   if(d.a==='menu'){e.preventDefault();$('#side')?.classList.toggle('on');document.body.classList.toggle('sbo');return}
@@ -447,6 +519,20 @@ document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[
   if(d.a==='vclear'){e.preventDefault();D.ui.vq='';rerender();return}
   if(d.a==='shophere'){e.preventDefault();if(!navigator.geolocation)return toast('Type the postcode and we will use its centre');
     navigator.geolocation.getCurrentPosition(p=>{const i=document.querySelector('#setf [name=postcode]');if(i){i.dataset.lat=p.coords.latitude;i.dataset.lng=p.coords.longitude;i.dataset.src='device'}const ok=document.querySelector('#pcok');if(ok)ok.textContent='Precise location saved. Press Save changes.';toast('Precise location ready to save')},()=>toast('We could not get this device’s location. The postcode centre will be used.'));return}
+  if(d.rf){D.ui.rf=d.rf;rerender();return}
+  if(d.rful){D.ui.rful=d.rful;rerender();return}
+  if(d.radd){const r=(D.R||[]).find(x=>x.sku===d.radd);if(!r)return;D.ui.rm={...D.ui.rm,[r.sku]:r};D.ui.rb={...D.ui.rb,[r.sku]:r.suggested_qty||1};rerender();return}
+  if(d.rdelta){const sku=d.sku,row=(D.R||[]).find(x=>x.sku===sku);if(row)D.ui.rm={...D.ui.rm,[sku]:row};const n=Math.max(0,Math.min(999,(+D.ui.rb[sku]||0)+(+d.rdelta)));if(n)D.ui.rb={...D.ui.rb,[sku]:n};else{const b={...D.ui.rb};delete b[sku];D.ui.rb=b}rerender();return}
+  if(d.a==='rplace'){e.preventDefault();const bask=rBasket();if(!bask.n||D.ui.rbusy)return;if(!confirm('Place this order with Suman Bros for '+gbp(bask.tot)+'? You pay on your Suman Bros account.'))return;
+    D.ui.rbusy=true;rerender();try{const res=await API.placeRestock(bask.items.map(i=>({sku:i.sku,qty:i.qty})),D.ui.rful||'delivery');D.ui.rb={};D.ui.rm={};D.R=null;toast((res&&res.order_number||'Order')+' placed with Suman Bros · '+gbp(res&&res.total||bask.tot));await loadRestock(true)}catch(er){toast(er.message||'Could not place the order')}finally{D.ui.rbusy=false;rerender()}return}
+  if(d.gdeal){D.ui.gdeal=d.gdeal;rerender();return}
+  if(d.a==='gdeal'||d.a==='gmsg'){e.preventDefault();const n=(D.G||[]).length;if(!n||D.ui.gbusy)return;
+    const deal=d.a==='gdeal'&&D.L.find(x=>x.id===D.ui.gdeal);const msg=d.a==='gmsg'?(D.ui.gmsg||'').trim():'';
+    if(d.a==='gdeal'&&!deal)return toast('Choose a deal first');if(d.a==='gmsg'&&!msg)return toast('Write a short message first');
+    if(!confirm(d.a==='gdeal'?('Text this deal to '+n+' opted-in regular'+(n===1?'':'s')+'?'):('Send this text to '+n+' opted-in regular'+(n===1?'':'s')+'?')))return;
+    D.ui.gbusy=true;rerender();
+    try{const res=await API.messageRegulars(d.a==='gdeal'?{listing_id:deal.id}:{message:msg});const sent=res&&res.sent!=null?res.sent:n;toast(sent?('Text sent to '+sent+' opted-in regular'+(sent===1?'':'s')):'No opted-in regulars could be texted')}
+    catch(er){toast(er.message||'Could not send the text')}finally{D.ui.gbusy=false;rerender()}return}
   if(d.of){D.ui.of=d.of;rerender();return}if(d.pf){D.ui.pf=d.pf;D.ui.pn=60;rerender();return}
   if(d.a==='pmore'){D.ui.pn+=60;rerender();return}
   if(d.a==='addcat'){D.ui.cat=true;D.ui.cq='';rerender();catalog().then(rerender);return}
@@ -454,8 +540,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[
   if(d.deal||d.end){const id=d.deal||d.end,l=D.L.find(x=>x.id===id),ch=d.deal?{compare_at_price:l.retail_price,retail_price:Math.round(l.retail_price*90)/100}:{retail_price:+l.compare_at_price>0?+l.compare_at_price:l.retail_price,compare_at_price:null};
     try{await API.updListing(id,ch);Object.assign(l,ch);toast(d.deal?'Deal started':'Deal ended');rerender()}catch(er){toast(er.message)}return}
   if(d.o&&!e.target.closest('button,a')){D.ui.drawer=d.o;rerender()}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='oq'){D.ui.oq=t.value;rerender()}else if(t.id==='pq'){D.ui.pq=t.value;D.ui.pn=60;rerender()}else if(t.id==='cq'){D.ui.cq=t.value;rerender()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.f){saveField(t);return}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='oq'){D.ui.oq=t.value;rerender()}else if(t.id==='pq'){D.ui.pq=t.value;D.ui.pn=60;rerender()}else if(t.id==='cq'){D.ui.cq=t.value;rerender()}
+  else if(t.id==='gmsg'){D.ui.gmsg=t.value;clearTimeout(D.ui.gt);D.ui.gt=setTimeout(rerender,250)}
+  else if(t.id==='rq'){D.ui.rq=t.value;clearTimeout(D.ui.rt);D.ui.rt=setTimeout(()=>{D.R=null;loadRestock(true).then(rerender)},280)}
+  else if(t.dataset.rqty){const sku=t.dataset.rqty,n=Math.max(0,Math.min(999,+t.value||0));if(n)D.ui.rb={...D.ui.rb,[sku]:n};else{const b={...D.ui.rb};delete b[sku];D.ui.rb=b}clearTimeout(D.ui.rqto);D.ui.rqto=setTimeout(rerender,250)}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.gdeal){D.ui.gdeal=t.dataset.gdeal;rerender();return}if(t.dataset.f){saveField(t);return}
   if(t.name==='postcode'&&t.form?.id==='setf'){const pc=t.value.trim();try{const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc)).then(r=>r.json());if(r.result){t.dataset.lat=r.result.latitude;t.dataset.lng=r.result.longitude;t.dataset.src='postcode';t.value=r.result.postcode;$('#pcok').textContent='Location found from postcode ✓'}else $('#pcok').textContent='Postcode not found'}catch{}}
   if(t.dataset.up&&t.files[0]){const f=t.files[0];if(f.size>5e6)return toast('Image must be under 5MB');try{toast('Uploading…');const url=await API.upload(f,t.dataset.up),k=t.dataset.up+'_url';const s=await API.saveShop({id:D.shop.id,[k]:url});D.shop={...D.shop,...s,[k]:url};toast('Image updated');rerender()}catch(er){toast(er.message||'Upload failed')}}});
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'||f.hasAttribute('data-authf')){e.preventDefault();const F=new FormData(f),su=f.dataset.mode==='signup',b=f.querySelector('button');b.disabled=true;b.textContent='Please wait…';D.ui.busy=true;D.ui.amsg='';
@@ -466,7 +555,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
   if(f.id==='regf'){e.preventDefault();const F=new FormData(f),b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Submitting…';
    try{const pc=(F.get('postcode')||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));if(!j.result)throw new Error('We could not find that UK postcode.');
     const del=!!F.get('delivery'),col=!!F.get('collect');if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');
-    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-11'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15}};
+    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15}};
     if(!F.get('terms'))throw new Error('Tick I agree to the ShopNip seller terms to register your shop.');
     const tryCreate=async()=>{try{return await API.createShop(r)}catch(er){const m=er.message||'';if(/terms_/.test(m)&&('terms_accepted_at' in r)){delete r.terms_accepted_at;delete r.terms_version;return tryCreate()}if(/location_source|location_set_at/.test(m)){delete r.location_source;delete r.location_set_at;return tryCreate()}if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}throw er}};
     const x=await tryCreate();
@@ -486,7 +575,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(D.ui.drawer||D.ui.cat)){D.ui.drawer=null;D.ui.cat=false;rerender()}});
 const _local=location.hostname==='127.0.0.1'||location.hostname==='localhost'||location.hostname==='::1';
 if('serviceWorker' in navigator&&!MOCK&&!_local)navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.NBSeller={D,API,render,rerender,PAGES,TITLE,DASH,I,M,MOCK,sb,catalog,svg,esc,gbp,gbp0,toast,keep,LOW,DEAD,OPEN,LBL,chip,nexts,actBtns,when,ago};
+window.NBSeller={D,API,render,rerender,PAGES,TITLE,DASH,I,M,MOCK,sb,catalog,svg,esc,gbp,gbp0,toast,keep,LOW,DEAD,OPEN,LBL,chip,nexts,actBtns,when,ago,canRestock,SUMAN};
 if(!MOCK)catalog().then(()=>{if(!page())rerender()});else catalog();
 boot();
 })();

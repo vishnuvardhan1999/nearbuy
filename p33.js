@@ -108,5 +108,21 @@ async function notifyCustomer(order,event){
   }catch(e){return {error:String(e&&e.message||e)}}
 }
 
-window.P33={prefs,toE164,isMobile,validUKMobile:isMobile,message,notifyShop,channelsOn,escalate,notifyCustomer};
+async function messageRegulars(opts){
+  try{
+    const message=String(opts&&opts.message||'').trim();
+    const listingId=opts&&opts.listing_id||null;
+    if(!message&&!listingId)return {skipped:'no message'};
+    if(isMock()||!(client()&&client().functions)){
+      const n=(opts&&opts.count)||0;
+      if(onSeller()||(opts&&opts.toast))toast(n?('Text queued for '+n+' opted-in regular'+(n===1?'':'s')):'No opted-in regulars to text');
+      return {ok:true,mock:true,sent:n};
+    }
+    const {data,error}=await client().functions.invoke('order-alert',{body:{event:'regulars_message',message:message||null,listing_id:listingId}});
+    if(error)throw error;
+    return data||{ok:true};
+  }catch(e){return {error:String(e&&e.message||e)}}
+}
+window.P33={prefs,toE164,isMobile,validUKMobile:isMobile,message,notifyShop,channelsOn,escalate,notifyCustomer,messageRegulars};
 })();
+

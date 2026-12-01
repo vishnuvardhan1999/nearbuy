@@ -84,8 +84,10 @@ function qtyBtn(p){const lid=p.listing_id||'',sku=p.sku||'',q=basketLine(lid,sku
 function syncSteppers(){document.querySelectorAll('.pc[data-psku],.pc[data-lid]').forEach(card=>{const pf=card.querySelector('.pf');if(!pf)return;const cur=pf.querySelector('.step,.add');if(!cur)return;const lid=card.dataset.lid||cur.dataset.lid||'',sku=card.dataset.psku||cur.dataset.sku||'',q=basketLine(lid,sku)?.qty||0;
   if(q>0&&cur.classList.contains('step')){const n=cur.querySelector('.step-q');if(n&&n.textContent!==String(q))n.textContent=q;if(cur.dataset.lid!==lid)cur.dataset.lid=lid;return}
   if(q===0&&cur.classList.contains('add'))return;cur.outerHTML=qtyBtn({listing_id:lid,sku})})}
+const OWN_PRICE='Prices are the shop’s own, not marked up by ShopNip.';
+const ownPriceNote=(cls='')=>`<p class="own-price${cls?' '+cls:''}">${OWN_PRICE}</p>`;
 const pcard=p=>window.P4?P4.card(p):`<div class="pc" data-psku="${esc(p.sku)}" data-lid="${esc(p.listing_id||'')}"><div class="pim"><img loading="lazy" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fb></div>
-<div class="pb"><div class="pn">${esc(p.name)}</div><div class="pf"><span class="pr">${gbp(p.price)}</span>${qtyBtn(p)}</div></div></div>`;
+<div class="pb"><div class="pn">${esc(p.name)}</div><div class="pf"><span class="pr">${gbp(p.price)}</span>${qtyBtn(p)}</div>${ownPriceNote()}</div></div>`;
 const grads=['linear-gradient(135deg,#134e4a,#14b8a6)','linear-gradient(135deg,#ff6b4a,#f43f5e)','linear-gradient(135deg,#4d7c0f,#84cc16)'];
 function scard(s,i){const imgs=s.cover_url?'':pick(()=>true,3,i*11+2).map(p=>`<img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt="">`).join('');const d=s.dist!=null?s.dist.toFixed(1)+' mi':'';
  const st=s._st||shopStatus(s);const cls=st.unknown?'unknown':st.open?(st.closingSoon?'soon':''):(st.openingSoon?'soon':'closed');
