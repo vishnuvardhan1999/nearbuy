@@ -11,6 +11,8 @@ window.APP_CONFIG = {
   // £10/month shop subscription (no commission). Billing stays off until this and the server flag are both on.
   SHOP_SUBSCRIPTION: false,
   SUBSCRIPTION_PRICE: 10,
+  // Monthly service fee by UK Direct Debit (Stripe Bacs). Stays off until this and the server secret DIRECT_DEBIT_ENABLED are both on.
+  DIRECT_DEBIT: false,
   // Version of the seller terms a shop accepts. Bump when the seller terms change.
   SELLER_TERMS_VERSION: "2026-12",
   SITE_URL: "https://www.shopnip.co.uk",
