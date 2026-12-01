@@ -73,9 +73,38 @@ const STOP=/^(and|with|the|pads?|sets?|books?)$/i;
   const r=new RegExp('\\b('+(w.length?w:[n]).join('|')+')','i');/* exact membership from subcats.json (the wholesaler's own category pages); keyword match only until it loads */
   SUBCATS.push({l:n,r,t:p=>window.SUBTAG?(SUBTAG[p.sku]||[]).includes(n):r.test((p.name||'')+' '+(p.category||''))})}));
 (window.DEPTS||[]).forEach(d=>{const k=SUBCATS.findIndex(c=>c.l===d.d);if(k>=0)SUBCATS.splice(k,1);const subs=d.s.map(([n])=>SUBCATS.find(c=>c.l===n)).filter(Boolean);SUBCATS.push({l:d.d,t:p=>subs.some(c=>c.t(p))})});
-function cats(){const want=['Packaging & Mailing','Gifts & Cards','Stationery','Art & Craft'];const on=typeof stockedNames==='function'?stockedNames():null;
-  let D=want.map(n=>(window.DEPTS||[]).find(d=>d.d===n&&d.s.length)).filter(Boolean);if(on)D=D.map(d=>({...d,s:d.s.filter(([n])=>on.has(n))})).filter(d=>d.s.length);if(!D.length)return '';
-  return `<section class="hm-departments" aria-label="Shop by category"><h2>Shop by category</h2><div class="hm-dept-grid">${D.map(d=>{const du='/products?cat='+encodeURIComponent(d.d);const subs=d.s.slice(0,4).map(([n,src])=>{const u='/products?cat='+encodeURIComponent(n);return `<a class="hm-dsub" href="${u}" data-go="${u}"><span><img loading="lazy" src="${esc(String(src).replace(/ /g,'%20'))}" alt="" data-fb></span><small>${esc(n)}</small></a>`}).join('');return `<article class="hm-dept"><div class="hm-dept-h"><h3>${esc(d.d)}</h3><a class="hm-dept-more" href="${du}" data-go="${du}">See more</a></div><div class="hm-dept-subs">${subs}</div></article>`}).join('')}</div></section>`}
+/* v94: category tile grid and lazy product stripes. All data is the live listings the app already loaded (S.products). */
+const near10=()=>new Set(listShops().filter(s=>s.dist!=null&&s.dist<=10).map(s=>s.id));
+const avail=()=>{const ids=S.me?near10():null;return live().filter(p=>p.stock>0&&(!ids||sids(p).some(id=>ids.has(id))))};
+const minPrice=L=>L.reduce((m,p)=>p.price<m?p.price:m,Infinity);
+const catOf=n=>SUBCATS.find(c=>c.l===n);
+/* one tile per stocked sub-category (names and photos from depts.js), interleaved across departments so one department can't fill the grid */
+function tiles(L,max=12){const seen=new Set(),D=(window.DEPTS||[]).map(d=>d.s.map(([n,src])=>{if(seen.has(n))return null;const c=catOf(n),m=c?L.filter(c.t):[];if(!m.length)return null;seen.add(n);return {n,src,min:minPrice(m)}}).filter(Boolean)),out=[];
+  for(let i=0;out.length<max&&D.some(a=>a[i]);i++)D.forEach(a=>{if(a[i]&&out.length<max)out.push(a[i])});return out}
+function catGrid(L){const T=tiles(L);if(T.length<3)return '';
+  return `<section class="hm-sec hg-sec hg-cats" id="categories" aria-label="Shop by category"><div class="hg-h"><div><h2>Shop by category</h2></div><a href="/products" class="hm-more" data-t="products">See all${svg('arrow')}</a></div>
+   <div class="hg-grid">${T.map(t=>{const u='/products?cat='+encodeURIComponent(t.n);return `<a class="hg-tile" href="${u}" data-go="${u}"><span class="hg-ti"><img loading="lazy" decoding="async" width="160" height="160" src="${esc(String(t.src).replace(/ /g,'%20'))}" alt="" data-fb></span><b>${esc(t.n)}</b><small>from ${gbp(t.min)}</small></a>`}).join('')}</div></section>`}
+
+/* stripes: the header is rendered now, the cards only when the section nears the screen (IntersectionObserver), so the first paint stays light */
+const arr=dir=>`<button type="button" class="hg-nav ${dir}" data-hgnav="${dir}" aria-label="${dir==='next'?'Scroll right':'Scroll left'}">${svg('arrow')}</button>`;
+function stripeSec(key,id,title,sub,more){return `<section class="hm-sec hg-sec hg-stripe hg-lazy" id="${id}" data-hg="${esc(key)}"><div class="hg-h"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${more}</div>
+   <div class="hg-rw">${arr('prev')}<div class="hg-row" aria-busy="true"><i class="hg-sk"></i><i class="hg-sk"></i><i class="hg-sk"></i><i class="hg-sk"></i></div>${arr('next')}</div></section>`}
+function stripes(L){
+  if(!L.length)return `<section class="hm-sec hm-popular"><div class="hm-h"><div><p class="hm-eye">From local shelves</p><h2>Popular near you</h2></div></div><div class="hm-empty"><b>${S.me?'No in-stock products nearby yet':'Find what’s in stock near you'}</b><p>${S.me?'Browse the nearest shops above for their latest availability.':'Enter your postcode above to explore local shops and available products.'}</p><a href="#shops">Explore local shops</a></div></section>`;
+  const out=[],D=dealItems(),from=new Set(L.flatMap(sids).filter(Boolean)).size;
+  if(D.length)out.push(stripeSec('deals','deals','Today’s deals','End-of-day offers and price drops from local shops',`<a href="#" class="hm-more" data-t="deals">See all${svg('arrow')}</a>`));
+  out.push(stripeSec('pop','popular','Popular near you',`In stock at ${plural(from,'local shop')}`,`<a href="/products" class="hm-more" data-t="products">See all ${L.length}${svg('arrow')}</a>`));
+  (window.DEPTS||[]).map(d=>{const c=catOf(d.d),m=c?L.filter(c.t):[];return m.length?{d:d.d,n:m.length,min:minPrice(m)}:null}).filter(Boolean).sort((a,b)=>b.n-a.n).slice(0,4)
+   .forEach(x=>{const u='/products?cat='+encodeURIComponent(x.d);out.push(stripeSec('d:'+x.d,'dept-'+x.d.toLowerCase().replace(/[^a-z0-9]+/g,'-'),esc(x.d),`From ${gbp(x.min)}`,`<a href="${u}" class="hm-more" data-go="${u}">See all${svg('arrow')}</a>`))});
+  return out.join('')+ownPriceNote('hg-own')}
+function fillStripe(sec){if(sec.dataset.done)return;sec.dataset.done=1;const k=sec.dataset.hg,row=sec.querySelector('.hg-row');let h='';
+  if(k==='deals')h=dealItems().slice(0,12).map(dealCard).join('');
+  else{const L=avail(),c=k==='pop'?null:catOf(k.slice(2));h=(k==='pop'?mixCats(L,12):c?mixCats(L.filter(c.t),12):[]).map(pcard).join('')}
+  if(!h){sec.remove();return}
+  row.innerHTML=h;row.removeAttribute('aria-busy');if(window.syncSteppers)syncSteppers()}
+const stripeIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){stripeIO.unobserve(e.target);fillStripe(e.target)}}),{rootMargin:'300px 0px'}):null;
+function armStripes(){document.querySelectorAll('.hg-lazy:not([data-armed])').forEach(s=>{s.dataset.armed=1;stripeIO?stripeIO.observe(s):fillStripe(s)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hgnav]');if(!b)return;const row=b.parentElement.querySelector('.hg-row');if(row)row.scrollBy({left:(b.dataset.hgnav==='next'?1:-1)*row.clientWidth*.85,behavior:'smooth'})});
 
 const varied=(L,n)=>{const out=CATS.map(([,t])=>L.find(t)).filter((p,i,a)=>p&&a.indexOf(p)===i);return out.concat(L.filter(p=>!out.includes(p))).slice(0,n)};
 function shopCard(s){const L=live().filter(p=>sids(p).includes(s.id)),st=s._st,d=s.delivery_options||{},rb=readyBy(s);
@@ -108,12 +137,6 @@ function shopsSec(){const list=listShops();
 
 function mixCats(L,n){const by={};L.forEach(p=>(by[p.category]=by[p.category]||[]).push(p));const g=Object.values(by).sort((a,b)=>b.length-a.length),out=[];
   for(let i=0;out.length<n&&g.some(x=>x[i]);i++)g.forEach(x=>{if(x[i]&&out.length<n)out.push(x[i])});return out}
-function prodSec(){const ids=new Set(listShops().filter(s=>s.dist!=null&&s.dist<=10).map(s=>s.id));
-  const L=live().filter(p=>p.stock>0&&(!S.me||sids(p).some(id=>ids.has(id))));const items=mixCats(L,12);
-  if(!items.length)return `<section class="hm-sec hm-popular"><div class="hm-h"><div><p class="hm-eye">From local shelves</p><h2>Popular near you</h2></div></div><div class="hm-empty"><b>${S.me?'No in-stock products nearby yet':'Find what’s in stock near you'}</b><p>${S.me?'Browse the nearest shops above for their latest availability.':'Enter your postcode above to explore local shops and available products.'}</p><a href="#shops">Explore local shops</a></div></section>`;
-  const from=new Set(L.flatMap(sids).filter(Boolean)).size;
-  return `<section class="hm-sec"><div class="hm-h"><div><p class="hm-eye">In stock now</p><h2>Popular near you</h2><p>In stock at ${plural(from,'local shop')}</p></div>
-   <a href="/products" class="hm-more" data-t="products">See all ${L.length}${svg('arrow')}</a></div><div class="grid hm-grid">${items.map(pcard).join('')}</div></section>`}
 
 /* Today's deals: shops' end-of-day offers (shop_offers via social.js) plus products with a was-price (compare_at_price). */
 const left=u=>{const ms=new Date(u)-Date.now();if(!(ms>0))return '';const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h>=24?`Ends ${new Date(u).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'})}`:h?`${h}h ${m}m left`:`${m}m left`};
@@ -127,8 +150,6 @@ function dealCard(d){if(d.k==='offer'){const o=d.o,t=left(o.valid_until);
   const p=d.p,pct=Math.round((1-p.price/p.cmp)*100);
   return `<button type="button" class="hm-dc" data-hmp="${esc(p.sku)}"><span class="hm-db">${pct}% off</span><div class="hm-dim"><img loading="lazy" src="${esc(p.images[0])}" alt="" data-fb></div>
    <b class="hm-dn">${esc(short(p.name))}</b><span class="hm-dp">${gbp(p.price)} <s>${gbp(p.cmp)}</s></span>${d.shop?`<small class="hm-ds">${esc(d.shop)}</small>`:''}</button>`}
-function dealsSec(){const D=dealItems();if(!D.length)return '';
-  return `<section class="hm-sec" id="deals"><div class="hm-h"><div><p class="hm-eye">Deals</p><h2>Today’s deals</h2><p>End-of-day offers and price drops from local shops</p></div>${D.length>6?`<a href="#" class="hm-more" data-t="deals">See all ${D.length}${svg('arrow')}</a>`:''}</div><div class="hm-dg">${D.slice(0,6).map(dealCard).join('')}</div></section>`}
 V.deals=function(){const D=dealItems();return `<div class="hm"><section class="hm-sec"><div class="hm-h"><div><h1 style="margin:0">Today’s deals</h1><p>End-of-day offers and price drops from local shops</p></div></div>
   ${D.length?`<div class="hm-dg">${D.map(dealCard).join('')}</div>`:`<div class="hm-empty">${svg('tag')}<b>No deals right now</b><p>Shops post end-of-day offers and price drops here. Check back later.</p><button type="button" class="btn" data-t="products">Browse products</button></div>`}</section></div>${foot()}`};
 /* header "Deals" link -> deals view */
@@ -216,7 +237,7 @@ const news=()=>`<section class="hm-news"><div><p class="hm-eye">Stay in the loop
   <form class="nwf" id="nwf"><div class="hm-nwi"><input type="email" id="nw_e" required placeholder="you@example.com" aria-label="Email address" autocomplete="email"><input id="nw_p" placeholder="Postcode" aria-label="Postcode (optional)" value="${esc(S.pc||'')}" maxlength="8"><button class="btn" type="submit">Sign up</button></div>
   <small>See our <a href="/privacy">Privacy Policy</a>.</small><div class="nwok" id="nwok"></div></form></section>`;
 
-V.home=function(){return `<div class="hm hm-v2"><h1 class="sr">ShopNip: your local shops, delivered or ready to collect</h1>${hero()}${welcome()}${trust()}${how()}${shopsSec()}${cats()}${dealsSec()}${prodSec()}${reassure()}${ctaBand()}${news()}</div>${foot()}`};
+V.home=function(){const L=avail();return `<div class="hm hm-v2"><h1 class="sr">ShopNip: your local shops, delivered or ready to collect</h1>${hero()}${welcome()}${trust()}${catGrid(L)}${shopsSec()}${stripes(L)}${how()}${reassure()}${ctaBand()}${news()}</div>${foot()}`};
 
 addEventListener('click',e=>{const t=e.target.closest('[data-hmloc],[data-hmall]');if(!t)return;e.preventDefault();e.stopImmediatePropagation();
   if(t.hasAttribute('data-hmloc'))return askPostcode();
@@ -445,6 +466,45 @@ const css=`.nx-empty{padding:28px 16px 8px}.nx-h{font-size:18px;margin:24px 0 12
   .hm-app{padding:22px 18px;border-radius:22px}
   .hm-play{width:100%}
 }
+/* v94: homepage grids and stripes */
+.hg-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
+.hg-h h2{margin:0;font-size:clamp(21px,5.6vw,28px);letter-spacing:-.02em;line-height:1.2;color:#0b2b29}
+.hg-h h2:after{content:"";display:block;width:28px;height:3px;border-radius:2px;background:#ff6b4a;margin-top:7px}
+.hg-h p{margin:6px 0 0;color:var(--mut);font-size:14px}
+.hg-h .hm-more{flex:none}
+.hg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hg-tile{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:#102038;background:#fff;border:1px solid var(--line);border-radius:16px;padding:7px 7px 11px;text-align:center;transition:transform .2s,box-shadow .2s,border-color .2s}
+.hg-tile:hover{border-color:#ff6b4a;box-shadow:0 8px 22px rgba(16,32,56,.1);transform:translateY(-2px)}
+.hg-ti{aspect-ratio:1;display:grid;place-items:center;background:#f5f7f6;border-radius:11px;overflow:hidden;margin-bottom:8px}
+.hg-ti img{width:86%;height:86%;object-fit:contain;mix-blend-mode:multiply}
+.hg-tile b{font-size:12.5px;line-height:1.25;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em;padding:0 2px}
+.hg-tile small{font-size:12px;font-weight:800;color:#c8401f}
+.hg-rw{position:relative}
+.hg-row{--hg-w:150px;display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:4px 16px 14px;scroll-snap-type:x proximity;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.hg-row::-webkit-scrollbar{display:none}
+.hm .hg-row>.pc,.hm .hg-row>.hm-dc,.hg-sk{flex:0 0 var(--hg-w);width:var(--hg-w);min-width:0;scroll-snap-align:start}
+.hm .hg-row>.hm-dc{align-self:stretch}
+.hg-row .own-price{display:none}
+.hg-sk{display:block;height:236px;border-radius:20px;background:linear-gradient(90deg,#eceff0 25%,#f6f8f7 50%,#eceff0 75%);background-size:200% 100%;animation:hgsk 1.3s linear infinite}
+@keyframes hgsk{to{background-position:-200% 0}}
+.hg-own{margin:14px 0 0;text-align:center;font-size:13px;color:var(--mut)}
+.hg-nav{display:none}
+@media(min-width:600px){.hg-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.hg-row{--hg-w:176px;margin:0;padding-left:0;padding-right:0;scroll-padding:0}}
+@media(min-width:1000px){.hg-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.hg-row{--hg-w:192px}.hg-tile b{font-size:13.5px}}
+@media(min-width:900px) and (hover:hover){.hg-nav{display:grid;place-items:center;position:absolute;top:calc(50% - 27px);width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff;color:#0f766e;box-shadow:0 4px 14px rgba(16,32,56,.16);cursor:pointer;z-index:3;opacity:0;transition:opacity .2s}
+ .hg-nav svg{width:18px;height:18px}.hg-nav.prev{left:-16px}.hg-nav.prev svg{transform:scaleX(-1)}.hg-nav.next{right:-16px}
+ .hg-rw:hover .hg-nav,.hg-nav:focus-visible{opacity:1}}
+@media(max-width:767px){
+ .nb-hero{background:linear-gradient(165deg,#0f766e 0%,#115e59 55%,#134e4a 100%);padding-bottom:26px}
+ .nb-hero:before{background:rgba(255,255,255,.12)}
+ .nb-hero:after{background:linear-gradient(200deg,rgba(255,255,255,.24),rgba(255,255,255,.04))}
+ .nb-hero h2{color:#fff}.nb-hero-sub{color:#d5efea}
+ .hm .hm-truststrip ul{grid-template-columns:1fr 1fr;gap:2px}
+ .hm .hm-truststrip li{padding:10px 8px;gap:8px;align-items:center}
+ .hm .hm-truststrip li span{font-size:13px;line-height:1.3}
+ .hm .hm-truststrip li svg{width:20px;height:20px;margin:0}
+}
+@media(prefers-reduced-motion:reduce){.hg-sk{animation:none}.hg-tile{transition:none}.hg-tile:hover{transform:none}}
 @media(prefers-reduced-motion:reduce){.nb-hero-cut img{animation:none}}
 
 `;
@@ -453,8 +513,8 @@ function armFacts(){const el=document.querySelector('.hm-facts:not([data-armed])
   const go=()=>{spin(true);clearInterval(window.__nbFactsOd);if(!matchMedia('(prefers-reduced-motion:reduce)').matches)window.__nbFactsOd=setInterval(()=>spin(false),3400)};
   if(matchMedia('(prefers-reduced-motion:reduce)').matches||!('IntersectionObserver' in window)){go();return}
   const io=new IntersectionObserver(ents=>{if(ents.some(e=>e.isIntersecting)){go();io.disconnect()}},{threshold:.4,rootMargin:'0px 0px -8% 0px'});io.observe(el)}
-new MutationObserver(()=>{armFacts();document.querySelectorAll('.sh-d:not([data-cl])').forEach(d=>{d.dataset.cl=1;if(d.textContent.length>320){d.classList.add('clamp');const b=document.createElement('button');b.type='button';b.className='sh-more';b.textContent='Read more';b.onclick=()=>{const o=d.classList.toggle('clamp');b.textContent=o?'Read more':'Show less'};d.after(b)}})}).observe(document.documentElement,{childList:true,subtree:true});
-armFacts();
+new MutationObserver(()=>{armFacts();armStripes();document.querySelectorAll('.sh-d:not([data-cl])').forEach(d=>{d.dataset.cl=1;if(d.textContent.length>320){d.classList.add('clamp');const b=document.createElement('button');b.type='button';b.className='sh-more';b.textContent='Read more';b.onclick=()=>{const o=d.classList.toggle('clamp');b.textContent=o?'Read more':'Show less'};d.after(b)}})}).observe(document.documentElement,{childList:true,subtree:true});
+armFacts();armStripes();
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 if(cur&&cur[0]==='home')render();
 })();
