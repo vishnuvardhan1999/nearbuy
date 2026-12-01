@@ -44,9 +44,9 @@ const M={shops:[],L:[],O:[],promos:[],subs:[],wo:[],customers:0};
 function seed(){const now=Date.now(),H=36e5,D=24*H,iso=t=>new Date(t).toISOString();
   const S=(id,name,addr,pc,email,status,daysAgo,extra={})=>M.shops.push({id,owner_id:'u_'+id,name,address:addr,postcode:pc,bluepark_customer_email:email,status,active:status==='approved',phone:'01923 '+(100000+id.length*7919%899999),opening_hours:'Mon–Sat 9am–6pm',
     delivery_options:{collect:true,delivery:status==='approved',delivery_by:'shopnip',delivery_radius_miles:5,delivery_fee:2.99},created_at:iso(now-daysAgo*D),approved_at:status==='approved'?iso(now-(daysAgo-1)*D):null,status_reason:null,...extra});
-  S('s1','Suman Bros','Crown House, Otterspool Way, Watford','WD25 8HL','vishnuvardhan.kesavarapu@outlook.com','approved',30,{opening_hours:'Mon–Fri 9am–5pm',delivery_options:{collect:true,delivery:true,delivery_by:'shop',delivery_radius_miles:10,delivery_fee:3.99}});
-  S('s4','Corner News & Stationers','12 High Street, Leicester','LE1 5YA','orders@cornernews.example','approved',21);
-  S('s5','Oadby Party Shop','3 The Parade, Oadby','LE2 5BB','party@oadby.example','approved',14);
+  S('s1','Suman Bros','Crown House, Otterspool Way, Watford','WD25 8HL','vishnuvardhan.kesavarapu@outlook.com','approved',30,{opening_hours:'Mon–Fri 9am–5pm',delivery_options:{collect:true,delivery:true,delivery_by:'shop',delivery_radius_miles:10,delivery_fee:3.99},dd_status:'active',dd_last_paid_at:iso(now-3*D)});
+  S('s4','Corner News & Stationers','12 High Street, Leicester','LE1 5YA','orders@cornernews.example','approved',21,{dd_status:'pending'});
+  S('s5','Oadby Party Shop','3 The Parade, Oadby','LE2 5BB','party@oadby.example','approved',14,{dd_status:'failed',dd_failed_at:iso(now-1*D)});
   S('s2','Village Post Office Store','1 Church Lane, Oadby','LE2 5AA','vpo@example.com','pending',1.2);
   S('s3','High Street Cards & Gifts','40 Market Street, Leicester','LE1 6DP','cards@example.com','pending',0.3);
   S('s6','Bushey Mill Newsagent','88 Bushey Mill Lane, Watford','WD24 7QS','bmnews@example.com','pending',3);
@@ -244,16 +244,18 @@ function actBtns(s,sm){const c=sm?'btn sm':'btn',id=esc(s.id);
    s.status==='approved'?`<button class="${c} ghost danger" data-dec="suspended" data-id="${id}">Suspend</button>`:''].join('')}
 
 // ---------- shops ----------
+const DDL={none:['Not set up','p-off'],pending:['Pending','p-warn'],active:['Active','p-ok'],failed:['Failed','p-bad']};
+const ddChip=s=>{if(s.status!=='approved'&&!s.dd_status)return '<span class="mut">·</span>';const k=DDL[s.dd_status]?s.dd_status:'none',t=k==='active'&&s.dd_last_paid_at?'Last paid '+fmtD(s.dd_last_paid_at):k==='failed'&&s.dd_failed_at?'Failed '+fmtD(s.dd_failed_at):'';return `<span title="${esc(t)}">${pill(DDL,k)}</span>`};
 V.shops=()=>{const q=ST.ui.sq.toLowerCase(),f=ST.ui.sf,cnt={},oc={},sl={},m30=Date.now()-30*864e5;
   ST.ls.forEach(l=>{if(l.active)cnt[l.shop_id]=(cnt[l.shop_id]||0)+1});ST.orders.forEach(o=>{oc[o.shop_id]=(oc[o.shop_id]||0)+1;if(alive(o)&&Date.parse(o.created_at)>=m30)sl[o.shop_id]=(sl[o.shop_id]||0)+ +o.total});
   const A=ST.shops.filter(s=>(f==='all'||s.status===f)&&(!q||[s.name,s.postcode,s.address,s.bluepark_customer_email].join(' ').toLowerCase().includes(q)));
   return `${errBox('shops')}<div class="ph"><div><h2>Shops</h2><p>${ST.shops.length} shops on ShopNip.</p></div><div class="acts"><button class="btn ghost" data-a="csv-shops">${svg('dl')}Export CSV</button></div></div>
   <div class="tools"><select class="sel" id="sf" aria-label="Status">${['all','approved','pending','rejected','suspended'].map(k=>`<option value="${k}" ${f===k?'selected':''}>${k==='all'?'All statuses':SST[k][0]}</option>`).join('')}</select>
    <label class="srch">${svg('search')}<input id="sq" placeholder="Search shops" value="${esc(ST.ui.sq)}"></label></div>
-  <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Shop</th><th>Status</th><th class="num">Live listings</th><th class="num">Orders</th><th class="num">Sales 30d</th><th>Delivery</th><th>Joined</th></tr></thead><tbody>${A.map(s=>{const d=s.delivery_options||{};return `<tr class="click" data-shop="${esc(s.id)}">
+  <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Shop</th><th>Status</th><th class="num">Live listings</th><th class="num">Orders</th><th class="num">Sales 30d</th><th>Delivery</th><th>Direct Debit</th><th>Joined</th></tr></thead><tbody>${A.map(s=>{const d=s.delivery_options||{};return `<tr class="click" data-shop="${esc(s.id)}">
    <td class="first"><div class="sh"><span class="lg">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>${esc(s.name)}</b><div class="mut">${esc(s.postcode||'')} · ${esc(s.bluepark_customer_email||'no wholesale email')}</div></div></div></td>
    <td data-l="Status">${pill(SST,s.status)}</td><td data-l="Live listings" class="num">${cnt[s.id]||0}</td><td data-l="Orders" class="num">${oc[s.id]||0}</td><td data-l="Sales 30d" class="num">${gbp0(sl[s.id]||0)}</td>
-   <td data-l="Delivery" class="mut">${deliveryLabel(s)}</td><td data-l="Joined" class="mut nowrap">${fmtD(s.created_at)}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${svg('store')}<b>No shops found</b></div>`}</div>`};
+   <td data-l="Delivery" class="mut">${deliveryLabel(s)}</td><td data-l="Direct Debit">${ddChip(s)}</td><td data-l="Joined" class="mut nowrap">${fmtD(s.created_at)}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${svg('store')}<b>No shops found</b></div>`}</div>`};
 
 // ---------- orders ----------
 function filteredOrders(){const u=ST.ui,q=u.oq.toLowerCase(),from=u.orng==='all'?0:u.orng==='today'?+day0():Date.now()-(+u.orng)*864e5;
@@ -460,7 +462,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],inp
   if(a==='reload'){ST.loaded=false;render();await loadAll();render();toast('Data refreshed');return}
   if(a==='newpromo'){ST.ui.promo={type:'banner',placement:'hero',theme:'teal',active:true,priority:0,start_at:new Date().toISOString()};render();return}
   if(a==='csv-orders')return csv('shopnip-orders',[['order','shop','customer','email','phone','fulfilment','postcode','status','subtotal','delivery_fee','total','created_at'],...filteredOrders().map(o=>[o.order_number,shopById(o.shop_id)?.name,o.customer_name,o.customer_email,o.customer_phone,o.fulfilment,o.delivery_postcode,o.status,o.subtotal,o.delivery_fee,o.total,o.created_at])]);
-  if(a==='csv-shops')return csv('shopnip-shops',[['id','name','status','wholesale_email','address','postcode','phone','created_at','approved_at'],...ST.shops.map(s=>[s.id,s.name,s.status,s.bluepark_customer_email,s.address,s.postcode,s.phone,s.created_at,s.approved_at])]);
+  if(a==='csv-shops')return csv('shopnip-shops',[['id','name','status','wholesale_email','address','postcode','phone','created_at','approved_at','direct_debit'],...ST.shops.map(s=>[s.id,s.name,s.status,s.bluepark_customer_email,s.address,s.postcode,s.phone,s.created_at,s.approved_at,s.dd_status||'none'])]);
   if(a==='csv-subs')return csv('shopnip-subscribers',[['email','postcode','source','created_at'],...ST.subs.map(s=>[s.email,s.postcode,s.source,s.created_at])])});
 document.addEventListener('input',e=>{const t=e.target,m={aq:'aq',sq:'sq',oq:'oq',pq:'pq',subq:'subq'};if(m[t.id]){ST.ui[m[t.id]]=t.value;clearTimeout(render._t);render._t=setTimeout(render,120)}});
 document.addEventListener('change',async e=>{const t=e.target;if(['sf','orng','os','osh','ofu'].includes(t.id)){ST.ui[t.id]=t.value;render()}

@@ -56,16 +56,27 @@ function termsBanner(){if(!D.shop||termsOk())return '';
    <label class="lp-agree"><input type="checkbox" id="lp_tick"> <span>I agree to the <a href="/seller-terms#agree" target="_blank" rel="noopener">ShopNip seller terms</a></span></label><button class="btn sm" data-a="lp-terms">Agree and continue</button></div></div>`}
 /* --- 11. Your plan: no commission; monthly service fee is in the seller terms --- */
 TITLE.plan='Your plan';
-PAGES.plan=()=>{const s=D.shop||{},on=CFG.SHOP_SUBSCRIPTION===true,st=s.sub_status||'none';
+const DDQ=MOCK?new URLSearchParams(location.search).get('dd'):null,DDON=CFG.DIRECT_DEBIT===true||(MOCK&&!!DDQ);
+PAGES.plan=()=>{const s=D.shop||{},on=CFG.SHOP_SUBSCRIPTION===true,st=s.sub_status||'none',dd=DDON?(DDQ&&MOCK?DDQ:(s.dd_status||'none')):null;
   const list=`<ul><li>No commission on any order</li><li>Unlimited products, your usual wholesale products listed for you</li><li>Add your own products from a photo</li><li>Click &amp; collect and local delivery</li><li>Order alerts by sound, text and phone call</li><li>Cancel any time</li></ul>`;
   let state;
-  if(!on)state=`<p class="mut" style="margin:0">You're not being charged. The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>, and we'll contact you before collection starts.</p>`;
+  if(DDON){const bank=`Your bank details are entered on Stripe's secure page. ShopNip never sees them.`,ok=s.status==='approved'||MOCK,tk=!!s.terms_accepted_at||MOCK;
+    if(dd==='active')state=`<p style="margin:0 0 6px"><span class="chip ok">Direct Debit active</span></p><p style="margin:0 0 10px">${s.dd_last_paid_at||MOCK?`Last payment received ${day(s.dd_last_paid_at||new Date())}. `:''}Your monthly service fee is collected by Direct Debit, as set out in the seller terms.</p><button class="btn ghost" data-a="lp-ddmanage">Manage Direct Debit</button>`;
+    else if(dd==='pending')state=`<p style="margin:0 0 6px"><span class="chip low">Direct Debit pending</span></p><p style="margin:0 0 10px">Your Direct Debit is set up. Your bank takes a few working days to confirm the first payment, and this page updates by itself.</p><button class="btn ghost" data-a="lp-ddmanage">Manage Direct Debit</button>`;
+    else if(dd==='failed')state=`<div class="alert" role="alert" style="margin:0 0 10px">Your last Direct Debit payment didn't go through. Please set up Direct Debit again, or contact us if you need help.</div><button class="btn" data-a="lp-dd">Set up Direct Debit again</button>`;
+    else state=`<p style="margin:0 0 6px"><span class="chip">Direct Debit not set up</span></p><p style="margin:0 0 10px">Your monthly service fee is collected by UK Direct Debit from your business bank account, as set out in the <a href="/seller-terms" target="_blank" rel="noopener">seller terms</a>. ${bank}</p>${!ok?`<p class="mut" style="margin:0">You can set this up once your shop is approved.</p>`:!tk?`<p class="mut" style="margin:0">Accept the seller terms first. It's at the top of the Products page.</p>`:`<button class="btn coral" data-a="lp-dd">Set up Direct Debit</button>`}`}
+  else if(!on)state=`<p class="mut" style="margin:0">You're not being charged. The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>, and we'll contact you before collection starts.</p>`;
   else if(st==='trialing')state=`<p style="margin:0 0 10px"><b>Current period</b> until ${day(s.sub_trial_ends_at)}. The monthly service fee is set out in the seller terms.</p><button class="btn ghost" data-a="lp-portal">Manage billing</button>`;
   else if(st==='active')state=`<p style="margin:0 0 10px"><b>Active.</b> Next payment ${day(s.sub_current_period_end)}.</p><button class="btn ghost" data-a="lp-portal">Manage billing</button>`;
   else if(st==='past_due'||st==='unpaid')state=`<div class="alert" role="alert" style="margin:0 0 10px">Your last payment didn't go through. Update your details to keep your shop live.</div><button class="btn" data-a="lp-portal">Update payment</button>`;
   else state=`<p style="margin:0 0 10px">${s.sub_trial_ends_at?'Restart your plan to keep your shop live.':'Set up billing when you are ready. The monthly service fee is set out in the seller terms.'}</p><button class="btn coral" data-a="lp-sub">${s.sub_trial_ends_at?'Restart my plan':'Set up billing'}</button>`;
   return `<div class="ph"><div><h2>Your plan</h2><p>No commission on your orders. Every order is yours to keep in full.</p></div></div>
   <div class="card"><div class="cb lp-plan"><p class="mut" style="margin:4px 0 0">No commission · No setup fee · The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">seller terms</a></p>${list}${state}</div></div>`};
+async function ddCall(body){if(MOCK)return toast('Direct Debit opens on Stripe\u2019s secure page on the live site');
+  const {data,error}=await sb.functions.invoke('shop-direct-debit',{body});if(error)throw error;if(data&&data.error)throw new Error(data.error);
+  if(data&&data.url){location.href=data.url;return}if(data&&data.enabled===false)return toast('Direct Debit isn\u2019t switched on yet');toast('Your Direct Debit is already set up')}
+if(!MOCK&&/[?&]dd=(done|cancel|back)/.test(location.search)){const r=(location.search.match(/dd=(\w+)/)||[])[1];history.replaceState(null,'',location.pathname+location.hash);
+  setTimeout(async()=>{try{const x=await API.myShop();if(x){D.shop=x;rr()}}catch(_){}if(r==='done')toast('Thanks. Your Direct Debit is being set up.')},1500)}
 async function subCall(body){if(MOCK)return toast('Billing opens in Stripe on the live site');
   const {data,error}=await sb.functions.invoke('shop-subscription',{body});if(error)throw error;if(data&&data.error)throw new Error(data.error);
   if(data&&data.url){location.href=data.url;return}if(data&&data.enabled===false)return toast('Billing isn’t switched on for your shop yet');toast('Your plan is already active')}
@@ -180,6 +191,8 @@ addEventListener('click',async e=>{const t=e.target.closest('[data-a],[data-lp-a
       await saveShop({alcohol_licence_number:no,alcohol_licence_confirmed_at:new Date().toISOString()});toast('Premises licence confirmed');rr();return}
     if(a==='lp-unlic'){if(!confirm('Your alcohol products will be switched off. Continue?'))return;await saveShop({alcohol_licence_confirmed_at:null});D.L=await API.listings();toast('Licence removed. Alcohol products are switched off.');rr();return}
     if(a==='lp-sub'){t.disabled=true;await subCall({});t.disabled=false;return}
+    if(a==='lp-dd'){t.disabled=true;await ddCall({});t.disabled=false;return}
+    if(a==='lp-ddmanage'){t.disabled=true;await ddCall({portal:true});t.disabled=false;return}
     if(a==='lp-portal'){t.disabled=true;await subCall({portal:true});t.disabled=false;return}
   }catch(er){t.disabled=false;toast(missingCol(er)?'This needs the latest database update.':(er.message||'Something went wrong'))}},true);
 addEventListener('change',e=>{const t=e.target;
