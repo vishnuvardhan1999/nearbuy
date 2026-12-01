@@ -34,7 +34,7 @@ function card(p){const o=p.offers||[],soon=p.demo&&!p.listing_id,s=!soon&&shopOf
   const price=soon?'':o.length>1?`<span class="pr"><small>From</small> ${gbp(p.price)}</span>`:`<span class="pr">${gbp(p.price)}</span>`;
   const btn=soon?`<button class="ntf ${on?'on':''}" data-ntf="${esc(p.sku)}">${on?svg('check')+'Notified':'Notify me'}</button>`:qtyBtn(p);
   return `<div class="pc ${soon?'soon':''}" data-psku="${esc(p.sku)}" data-lid="${esc(p.listing_id||'')}"><div class="pim"><img loading="lazy" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fb></div>
-<div class="pb"><div class="pn">${esc(p.name)}</div>${meta}<div class="pf">${price}${btn}</div></div></div>`}
+<div class="pb"><div class="pn">${esc(p.name)}</div>${meta}<div class="pf">${price}${btn}</div>${soon?'':(typeof ownPriceNote==='function'?ownPriceNote():'<p class="own-price">Prices are the shop’s own, not marked up by ShopNip.</p>')}</div></div>`}
 
 function notify(sku){const n=NT(),i=n.indexOf(sku);i<0?n.push(sku):n.splice(i,1);localStorage.nb_notify=JSON.stringify(n);
   toast(i<0?"Saved. We'll flag it here when a shop near you lists it":'Removed from your notify list');

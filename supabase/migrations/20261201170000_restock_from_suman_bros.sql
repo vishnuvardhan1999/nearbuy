@@ -367,3 +367,186 @@ comment on function public.restock_suggestions(text) is
   'Seller restock list: low or fast-selling products, plus usual Suman Bros lines, at trade price.';
 comment on function public.place_restock_order(jsonb, text) is
   'Places a trade restock order with Suman Bros at the calling shop''s trade prices.';
+
+-- 6. Shop-owned regulars (opt-in texts, off by default) ------------------------------------------
+-- Sellers only see a first name or initial and an order count. Phone numbers stay on the server
+-- and are used only by the order-alert SMS path when the customer has opted in.
+
+create or replace function public.regular_display_name(p_name text)
+returns text
+language sql
+immutable
+as $$
+  select case
+    when n is null then 'Regular'
+    when n ~ '@' then upper(left(n, 1)) || '.'
+    when split[1] ~ '^[A-Za-z][A-Za-z''’\-]{1,39}$' then initcap(split[1])
+    else upper(left(n, 1)) || '.'
+  end
+  from (
+    select n, regexp_split_to_array(n, '\s+') as split
+    from (select nullif(btrim(p_name), '') as n) x
+  ) y
+$$;
+
+create table if not exists public.shop_regular_optins (
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  customer_id uuid not null references auth.users(id) on delete cascade,
+  opted_in boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (shop_id, customer_id)
+);
+alter table public.shop_regular_optins enable row level security;
+drop policy if exists "regular optin own" on public.shop_regular_optins;
+create policy "regular optin own" on public.shop_regular_optins
+  for all using (customer_id = auth.uid()) with check (customer_id = auth.uid());
+
+create table if not exists public.shop_regular_sends (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  recipient_count integer not null default 0,
+  kind text not null check (kind in ('message','deal')),
+  listing_id uuid
+);
+alter table public.shop_regular_sends enable row level security;
+drop policy if exists "regular sends owner read" on public.shop_regular_sends;
+create policy "regular sends owner read" on public.shop_regular_sends
+  for select using (exists (select 1 from public.shops s where s.id = shop_id and s.owner_id = auth.uid()) or is_admin());
+create index if not exists shop_regular_sends_shop_idx
+  on public.shop_regular_sends (shop_id, created_at desc);
+
+grant select, insert, update, delete on public.shop_regular_optins to authenticated;
+grant select on public.shop_regular_sends to authenticated;
+
+-- Customer: switch texts from a shop on or off (off unless they opt in).
+create or replace function public.set_regular_optin(p_shop uuid, p_on boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_shop shops%rowtype;
+begin
+  if v_uid is null then raise exception 'Please log in'; end if;
+  if p_shop is null then raise exception 'Choose a shop'; end if;
+  if p_on is null then raise exception 'Choose on or off'; end if;
+  select * into v_shop from shops where id = p_shop;
+  if not found or not v_shop.active or v_shop.status is distinct from 'approved' then
+    raise exception 'That shop is not available'; end if;
+  if v_shop.owner_id = v_uid then raise exception 'You cannot opt in to texts from your own shop'; end if;
+  insert into shop_regular_optins(shop_id, customer_id, opted_in, updated_at)
+  values (p_shop, v_uid, p_on, now())
+  on conflict (shop_id, customer_id) do update
+    set opted_in = excluded.opted_in, updated_at = now();
+  return p_on;
+end $$;
+
+revoke all on function public.set_regular_optin(uuid, boolean) from public, anon;
+grant execute on function public.set_regular_optin(uuid, boolean) to authenticated;
+
+create or replace function public.regular_optin_get(p_shop uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_on boolean;
+begin
+  if v_uid is null or p_shop is null then return false; end if;
+  select opted_in into v_on from shop_regular_optins
+   where shop_id = p_shop and customer_id = v_uid;
+  return coalesce(v_on, false);
+end $$;
+
+revoke all on function public.regular_optin_get(uuid) from public, anon;
+grant execute on function public.regular_optin_get(uuid) to authenticated;
+
+-- Shops the signed-in customer has ordered from, with their opt-in (false if never switched on).
+create or replace function public.my_regular_optins()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Please log in'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'shop_id', s.id,
+      'name', s.name,
+      'opted_in', coalesce(o.opted_in, false),
+      'order_count', c.n
+    ) order by s.name)
+    from (
+      select shop_id, count(*)::int as n
+        from orders
+       where customer_id = v_uid
+         and status not in ('cancelled','rejected')
+         and kind is distinct from 'restock'
+       group by shop_id
+    ) c
+    join shops s on s.id = c.shop_id
+    left join shop_regular_optins o on o.shop_id = s.id and o.customer_id = v_uid
+  ), '[]'::jsonb);
+end $$;
+
+revoke all on function public.my_regular_optins() from public, anon;
+grant execute on function public.my_regular_optins() to authenticated;
+
+-- Seller list: first name or initial and order count only. No email or phone.
+create or replace function public.shop_regulars()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_shop shops%rowtype;
+begin
+  if v_uid is null then raise exception 'Please log in'; end if;
+  select * into v_shop from shops where owner_id = v_uid;
+  if not found then raise exception 'No shop is linked to this account'; end if;
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'name', public.regular_display_name(c.nm),
+      'order_count', c.n
+    ) order by c.n desc, c.last_at desc)
+    from (
+      select o.customer_id,
+             count(*)::int as n,
+             max(o.created_at) as last_at,
+             (array_agg(o.customer_name order by o.created_at desc))[1] as nm
+        from orders o
+        join shop_regular_optins opt
+          on opt.shop_id = o.shop_id
+         and opt.customer_id = o.customer_id
+         and opt.opted_in
+       where o.shop_id = v_shop.id
+         and o.customer_id is not null
+         and o.status not in ('cancelled','rejected')
+         and o.kind is distinct from 'restock'
+       group by o.customer_id
+      having count(*) >= 2
+    ) c
+  ), '[]'::jsonb);
+end $$;
+
+revoke all on function public.shop_regulars() from public, anon;
+grant execute on function public.shop_regulars() to authenticated;
+
+comment on function public.shop_regulars() is
+  'Opted-in repeat customers for the signed-in shop owner: first name or initial and order count only.';
+comment on function public.set_regular_optin(uuid, boolean) is
+  'Customer opt-in for texts from a shop about that shop’s deals and messages. Off unless switched on.';

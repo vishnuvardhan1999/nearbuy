@@ -57,7 +57,7 @@ const DB=MOCK?{
   async backfill(id){const {data}=await sb.rpc('backfill_shop_listings',{p_shop:id});return data||0}
 };
 async function refresh(){
-  const s=await DB.session();A.user=s?.user||null;A.profile=null;A.shop=null;A.listings=[];
+  const s=await DB.session();A.user=s?.user||null;A.profile=null;A.shop=null;A.listings=[];A.regList=null;
   if(!A.user)return;
   try{A.profile=await DB.profile();A.shop=await DB.myShop();if(A.shop)A.listings=await DB.listings()}catch(e){console.warn(e);A.msg=e.message}
 }
@@ -76,6 +76,13 @@ async function seedMock(){
 // ---------- views ----------
 const field=(id,label,attrs='',val='')=>`<label class="fl"><span>${label}</span><input id="${id}" ${attrs} value="${esc(val)}"></label>`;
 const msg=()=>A.msg?`<div class="alert">${esc(A.msg)}</div>`:'';
+function regularsAccountHTML(){
+  if(!A.user)return '';
+  if(A.regList==null&&!A.regLoad){A.regLoad=true;(window.NBReg?NBReg.mine():Promise.resolve([])).then(list=>{A.regList=list||[]}).catch(()=>{A.regList=[]}).finally(()=>{A.regLoad=false;if(typeof route==='function'&&/^#?account/.test(location.hash||''))route('account')})}
+  if(A.regList==null)return `<div class="panel pa-reg"><h3 class="ft">Texts from your shops</h3><p class="hint">Loading…</p></div>`;
+  if(!A.regList.length)return `<div class="panel pa-reg"><h3 class="ft">Texts from your shops</h3><p class="hint">When you order, you can choose to get texts from that shop about their own deals and messages. It stays off unless you switch it on.</p></div>`;
+  return `<div class="panel pa-reg"><h3 class="ft">Texts from your shops</h3><p class="hint">Optional, and off unless you switch it on. The shop’s Regulars list shows only your first name and how often you order.</p>
+   ${A.regList.map(s=>`<label class="tog"><input type="checkbox" data-regshop="${esc(s.shop_id)}" ${s.opted_in?'checked':''}><span><b>${esc(s.name)}</b><small>${s.order_count} order${s.order_count===1?'':'s'}</small></span></label>`).join('')}</div>`}
 V.account=function(){
   if(!LIVE&&!MOCK)return `<section class="sec"><div class="sh"><h2>Account</h2></div><div class="panel">Accounts need Supabase configured in config.js.</div></section>`;
   if(!A.user){const su=A.tab==='signup';
@@ -116,6 +123,7 @@ V.account=function(){
    ${A.editDet?`<form class="panel form cdf" data-form="contact"><h3 class="ft">Saved details</h3>
     ${field('cd_name','Name','autocomplete="name"',ck.name||nm)}${field('cd_phone','Phone','type="tel" autocomplete="tel"',ck.phone)}${field('cd_addr','Delivery address','autocomplete="street-address"',ck.addr)}
     <div class="two"><button class="btn">Save details</button><button type="button" class="btn ghost" data-act="details">Cancel</button></div></form>`:''}
+   ${regularsAccountHTML()}
    ${owner?`<div class="shopc"><div><b>Your shop</b><small>${A.shop?esc(A.shop.name)+' · '+statusLabel(A.shop.status):'Manage your shop on ShopNip'}</small></div><a class="btn" href="${dash}">Go to my shop dashboard</a></div>`:''}
    <button class="btn ghost full" data-act="logout" style="margin-top:16px">Log out</button>
    <p class="foot"><a href="/delete-account.html">Delete your account</a> — this cannot be undone</p>
@@ -189,6 +197,7 @@ V.shop=function(id){const s=A.view;if(!s||s.id!==id){loadShop(id);return '<div c
   <section class="sinfo"><div class="dash-logo big">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="${esc(s.name)} logo">`:esc(s.name[0])}</div><h1>${esc(s.name)}</h1>
    <div class="meta">${dist?`<span>${dist}</span><span class="dot"></span>`:''}<span>${esc(s.postcode||'')}</span></div>
    <div class="tags">${d.collect!==false?'<span class="tg">Click & collect</span>':''}${d.delivery?`<span class="tg">Delivery ${+d.delivery_radius_miles?'within '+(+d.delivery_radius_miles)+' mi':''}${d.delivery_fee!=null?' · '+gbp(d.delivery_fee):''}</span>`:''}</div>
+   ${(typeof ownPriceNote==='function'?ownPriceNote('shop'):'<p class="own-price shop">Prices are the shop’s own, not marked up by ShopNip.</p>')}
    ${note}
    <div class="panel"><div class="line"><span>Address</span><span>${esc(s.address||'')}</span></div>${weekLine(s.opening_hours)}${s.phone?`<div class="line"><span>Phone</span><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></div>`:''}</div></section>
   <section class="sec"><div class="sh"><h2>${A.viewL.length} products</h2></div><div class="grid">${A.viewL.map(l=>pcard({listing_id:l.id,sku:l.sku,name:l.name,images:[l.image||'icon-192.png'],price:l.retail_price,shop_id:s.id})).join('')||'<div class="empty">No products yet</div>'}</div></section>`};
@@ -244,7 +253,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     navigator.geolocation.getCurrentPosition(p=>{const i=document.querySelector('#s_pc');if(i){i.dataset.lat=p.coords.latitude;i.dataset.lng=p.coords.longitude;i.dataset.src='device'}const ok=document.querySelector('#s_hereok');if(ok)ok.textContent='Precise location saved. Submit the form to keep it.';toast('Precise location ready to save')},()=>toast('We could not get this device’s location. The postcode centre will be used.'));return}
   if(a==='tab'){A.tab=val;A.msg='';return route('account')}
   if(a==='go')return go(val);
-  if(a==='logout'){await DB.signOut();A.user=null;A.shop=null;A.profile=null;A.editDet=false;toast('Logged out');return route('account')}
+  if(a==='logout'){await DB.signOut();A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;toast('Logged out');return route('account')}
   if(a==='viewshop'){location.hash='shop='+A.shop.id;return route('shop',A.shop.id)}
   if(a==='margin'){$('#marginbox').classList.toggle('hidden');return mprev()}
   if(a==='applymargin')return busy(el,async()=>{const r=marginRows();await DB.bulk(r.map(x=>x.l.id),r.map(x=>({retail_price:x.p})));r.forEach(x=>x.l.retail_price=x.p);toast(`Updated ${r.length} prices`);render()});

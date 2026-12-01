@@ -102,12 +102,14 @@ V.privacy=()=>page('privacy','Privacy Policy','What personal data ShopNip collec
 <tr><td>Keeping ShopNip secure and preventing misuse</td><td>Legitimate interests</td></tr>
 <tr><td>Keeping records we are legally required to keep</td><td>Legal obligation</td></tr>
 <tr><td>Sending deal emails, only if you sign up for them</td><td>Consent (you can unsubscribe at any time)</td></tr>
+<tr><td>Sending texts from a shop about their deals and messages, only if you switch this on</td><td>Consent (you can turn it off in your account at any time)</td></tr>
 <tr><td>When you pay by card, processing the payment through Stripe. Your card details are handled by Stripe, not stored by ShopNip</td><td>Contract, and legal obligation for payment records</td></tr>
 </tbody></table>
 <p>We don't sell your data and we don't use it for advertising.</p>
 <h2>4. Who we share it with</h2>
 <ul>
 <li><b>The shop you order from</b> gets your name, phone, order details and, for delivery, your address.</li>
+<li>If you switch on texts from a shop, that shop can send you SMS about their deals and messages through our processor, Twilio. In their Regulars list they only see your first name or initial and how often you have ordered, not your email or phone. You can turn this off in your account.</li>
 <li><b>Supabase</b> is our processor for the database, login and file storage (including proof-of-delivery photos). Its project for ShopNip is configured in the London (UK) region.</li>
 <li><b>Vercel</b> hosts the website.</li>
 <li><b>Twilio</b> sends order alerts by SMS or phone call, mainly to shops.</li>
@@ -186,7 +188,7 @@ V['seller-terms']=()=>page('seller-terms','Seller Terms','The rules for shops th
 <li>We will give you at least 30 days' notice by email before we change the fee.</li>
 </ul>
 <h2>9. Customer data</h2>
-<p>You receive customer details (name, phone, and address for delivery) only to fulfil their order. You may also receive proof-of-delivery photos for deliveries you or ShopNip make. Use this information only for that order, keep it secure, and don't use it for marketing unless the customer has agreed separately. You are responsible for your own compliance with UK data protection law.</p>
+<p>You receive customer details (name, phone, and address for delivery) only to fulfil their order. You may also receive proof-of-delivery photos for deliveries you or ShopNip make. Use this information only for that order, keep it secure, and don't use it for marketing unless the customer has agreed separately. If a customer opts in to texts from your shop, you may send them deals or messages by SMS through ShopNip. Your Regulars list shows only their first name or initial and how often they have ordered. You are responsible for your own compliance with UK data protection law.</p>
 <p>Order alerts may be sent to you by SMS, WhatsApp or phone call through our processor, Twilio. Keep the contact number on your shop profile up to date.</p>
 <h2>10. Suspension and removal</h2>
 <p>We may hide listings, or suspend or remove a shop, if it breaks these terms, receives repeated complaints, gives inaccurate information, or puts customers at risk. Where we reasonably can, we will tell you why and give you a chance to fix things first. You can close your shop at any time by contacting us.</p>

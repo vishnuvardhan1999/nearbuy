@@ -243,3 +243,12 @@ tr.flash td{animation:flash 1.2s 3}
 .pg:has(.rbar.on){padding-bottom:88px}
 @media(min-width:900px){.rbar{left:calc(260px + 28px);right:28px;bottom:20px;flex-wrap:nowrap}.rrow{grid-template-columns:44px 1fr auto auto}.pg:has(.rbar.on){padding-bottom:40px}}
 @media(max-width:699px){.rrow{grid-template-columns:44px 1fr auto;grid-template-areas:"img inf pr" "img inf qty";align-items:start}.rrow .pimg{grid-area:img}.rinf{grid-area:inf}.rpr{grid-area:pr}.rqty{grid-area:qty;justify-content:flex-start;margin-top:8px}.rbar{flex-direction:column;align-items:stretch}.rsum{margin-left:0;flex-direction:row;justify-content:space-between;align-items:center}.rful{width:100%}.rful button{flex:1}}
+
+/* Shop regulars */
+.regl{list-style:none;margin:0;padding:4px 0}
+.regl li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.regl li:last-child{border-bottom:0}
+.regl span{color:var(--mut);font-weight:600;font-size:13px;white-space:nowrap}
+.dealc.gdeal{cursor:pointer}.dealc.gdeal input{accent-color:var(--t);flex:none}
+.dealc.gdeal.on{border-color:var(--t);background:#f4fbf9}
+#gmsg{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;resize:vertical;min-height:4.5em}
