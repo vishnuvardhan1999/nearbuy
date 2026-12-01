@@ -14,4 +14,6 @@ window.APP_CONFIG = {
   // Version of the seller terms a shop accepts. Bump when the seller terms change.
   SELLER_TERMS_VERSION: "2026-12",
   SITE_URL: "https://www.shopnip.co.uk",
+  // Suman Bros shop on ShopNip. Restock orders are placed with this shop at trade price.
+  SUMAN_BROS_SHOP_ID: "c4d4152c-ee20-4cac-a513-5a709f692b5d",
 };
