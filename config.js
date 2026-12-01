@@ -12,6 +12,6 @@ window.APP_CONFIG = {
   SHOP_SUBSCRIPTION: false,
   SUBSCRIPTION_PRICE: 10,
   // Version of the seller terms a shop accepts. Bump when the seller terms change.
-  SELLER_TERMS_VERSION: "2026-11",
+  SELLER_TERMS_VERSION: "2026-12",
   SITE_URL: "https://www.shopnip.co.uk",
 };

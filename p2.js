@@ -230,7 +230,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
       delivery_options:{...(A.shop?.delivery_options||{}),collect:$('#s_col').checked,delivery:$('#s_del').checked,delivery_radius_miles:+v('s_rad')||0,delivery_fee:+v('s_fee')||0,prep_minutes:Math.min(90,Math.max(5,+v('s_prep')||15))}};
     if(!rec.delivery_options.collect&&!rec.delivery_options.delivery)throw new Error('Choose click & collect, delivery or both.');
     const tk=$('#s_terms');if(!A.shop&&!(tk&&tk.checked))throw new Error('Tick I agree to the ShopNip seller terms to register your shop.');
-    if(tk&&tk.checked){rec.terms_accepted_at=new Date().toISOString();rec.terms_version=(window.APP_CONFIG||{}).SELLER_TERMS_VERSION||'2026-11'}
+    if(tk&&tk.checked){rec.terms_accepted_at=new Date().toISOString();rec.terms_version=(window.APP_CONFIG||{}).SELLER_TERMS_VERSION||'2026-12'}
     if(A.shop?.id)rec.id=A.shop.id;
     for(const k of ['logo','cover']){const file=$('#s_'+k).files[0];if(file){if(file.size>5e6)throw new Error('Images must be under 5 MB.');rec[k+'_url']=await DB.upload(file,k)}}
     const isNew=!A.shop;const save=async()=>{try{return await DB.saveShop(rec)}catch(er){if(/location_source|location_set_at/.test(er.message||'')){delete rec.location_source;delete rec.location_set_at;return DB.saveShop(rec)}if(/requested_products/.test(er.message||'')){delete rec.requested_products;return DB.saveShop(rec)}if(/terms_/.test(er.message||'')&&('terms_accepted_at' in rec)){delete rec.terms_accepted_at;delete rec.terms_version;return DB.saveShop(rec)}throw er}};

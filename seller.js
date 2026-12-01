@@ -154,7 +154,7 @@ function authView(mode){const su=mode==='signup',brand=`<a class="brand" href="$
   const shopper='/account'+(su?'?view=signup'+(MOCK?'&'+keep():''):(MOCK?'?'+keep():''));
   return `<div class="gate sauth"><div class="card">${brand}
    <span class="ak">Seller account</span><h2>${su?'Create your seller account':'Seller sign in'}</h2>
-   <p>${su?'Put your shop on ShopNip. First month free, then £10 a month with no commission. Every shop is reviewed before it goes live.':'Manage your shop, products and incoming orders. Already shop with us? Use the same email and password.'}</p>
+   <p>${su?'Put your shop on ShopNip. There is no commission on your orders, and every shop is reviewed before it goes live. The monthly service fee is set out in the seller terms.':'Manage your shop, products and incoming orders. Already shop with us? Use the same email and password.'}</p>
    ${D.ui.amsg?`<div class="amsg ${D.ui.aok?'ok':''}" role="status">${esc(D.ui.amsg)}</div>`:''}
    <form id="authf" data-mode="${mode}" class="af">
     ${su?`<label><span>Your name</span><input name="name" autocomplete="name" required></label>`:''}
@@ -193,21 +193,21 @@ const BEN=[['sync','Listed from your wholesale orders','Products you buy wholesa
  ['pin','Found by local customers','Shoppers nearby see your shop first, sorted by distance from their postcode. Your high street, online.'],
  ['bag','Click & collect or delivery','Offer collection, local delivery within the radius you choose, or both. You set the delivery fee.'],
  ['bell','Instant order alerts','New orders ping your dashboard with a sound. Accept, mark ready and complete in one tap.'],
- ['pound','Keep every penny','No commission on your orders. One simple subscription of £10 a month, and your first month is free.']];
+ ['pound','Keep every penny','No commission on your orders. Every order is yours to keep in full. The monthly service fee is set out in the seller terms.']];
 const HOW=[['Create your account','Sign up in under a minute with your email on the seller sign-up page.'],['Register your shop','Add your address, opening hours, delivery options and the email you order wholesale with.'],
  ['We approve and list you','We check every shop, usually within a working day. Your wholesale products appear automatically.'],['Set prices, take orders','Fine-tune prices and stock in your seller dashboard, then start receiving local orders.']];
-const FAQ=[['How much does it cost?','£10 a month per shop, and your first month is free. There is no commission on your orders, no setup fee and no charge per product. Cancel any time.'],
+const FAQ=[['How much does it cost?','There is no commission on your orders, no setup fee and no charge per product. The monthly service fee is set out in the ShopNip seller terms. Cancel any time.'],
  ['How do my products get on ShopNip?','When you register, you tell us the email you use for your wholesale account. Products you order with that account are added to your shop automatically after they ship, with photos and descriptions. You can also add any catalogue product by hand.'],
  ['Do I need to take photos?','Not for catalogue products: they already have photos and descriptions. To sell something of your own, take a photo with your phone. ShopNip fills in the title, and you add the price and stock.'],
  ['Can I sell alcohol or tobacco?','Yes, if you hold the right licence. Confirm your premises licence in Settings, and mark age-restricted products as 18+. Customers confirm they are 18 or over at checkout, and you check ID using Challenge 25 before handing over.'],
  ['How do customers pay?','Customers pay you directly on collection or delivery, so the money goes straight to you.'],
  ['Do I have to offer delivery?','No. Offer click & collect only, local delivery only, or both. If you deliver, you choose the radius in miles and the fee.'],
  ['How quickly should I respond to orders?','Your dashboard alerts you as soon as an order arrives. We recommend accepting or rejecting within 30 minutes during opening hours.'],
- ['Can I leave at any time?','Yes. There is no contract. Cancel your subscription in your dashboard, switch products off, or ask us to close your shop, whenever you like.'],
+ ['Can I leave at any time?','Yes. There is no long contract. Switch products off, or ask us to close your shop, whenever you like.'],
  ['Who runs ShopNip?','ShopNip is a product of Suman Bros (Wholesale) Limited, a Watford wholesaler, built to help independent shops sell online without the cost of their own website.']];
 function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>p.images?.length),sample=[cat[120],cat[640],cat[1180],cat[1730]].filter(Boolean);
   const SU='#signup',LI='#login',RG=regURL();
-  const primary=has?`<a class="btn coral lg" href="#dash">Open seller dashboard ${svg('arrow')}</a>`:signed?`<a class="btn coral lg" href="${RG}">Register your shop ${svg('arrow')}</a>`:`<a class="btn coral lg" href="${SU}">Start selling free ${svg('arrow')}</a>`;
+  const primary=has?`<a class="btn coral lg" href="#dash">Open seller dashboard ${svg('arrow')}</a>`:signed?`<a class="btn coral lg" href="${RG}">Register your shop ${svg('arrow')}</a>`:`<a class="btn coral lg" href="${SU}">Start selling ${svg('arrow')}</a>`;
   const second=signed?'':`<a class="btn line lg" href="${SU}">Create a seller account</a>`;
   const card=signed?`<div class="hcard"><span class="ak">Seller account</span><h2>Welcome back</h2><p>Signed in as <b>${esc(D.user.email||'')}</b></p><a class="btn coral lg full" href="${has?'#dash':RG}">${has?'Go to your dashboard':'Register your shop'} ${svg('arrow')}</a>${has?'':'<div class="alt">Already registered? <a class="btn line lg full" href="#" data-a="relogin">Seller sign in</a></div>'}</div>`
    :`<div class="hcard"><span class="ak">Seller account</span><h2>Seller sign in</h2><p>Manage your shop, products and orders.</p>
@@ -219,24 +219,24 @@ function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>
   return `<header class="lnav"><div class="wrap"><a class="brand" href="${home()}" aria-label="ShopNip for sellers"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Sellers</small></a>
    <nav aria-label="Seller page"><a href="#benefits" data-jump="benefits">Benefits</a><a href="#how" data-jump="how">How it works</a><a href="#fees" data-jump="fees">Pricing</a><a href="#faq" data-jump="faq">FAQ</a></nav><span class="sp"></span>
    ${has?`<a class="btn white sm" href="#dash">Seller dashboard</a>`:signed?`<a class="btn line sm" href="#" data-a="relogin">Seller sign in</a> <a class="btn white sm" href="${RG}">Register shop</a>`:`<a class="btn white sm" href="${LI}">Seller sign in</a>`}</div></header>
-  <section class="lhero"><div class="wrap"><div><span class="eyebrow"><i></i>For local shop owners · First month free · No commission</span>
+  <section class="lhero"><div class="wrap"><div><span class="eyebrow"><i></i>For local shop owners · No commission</span>
     <h1>Your shop, online in minutes. <em>Your products, already listed.</em></h1>
     <p class="lead">ShopNip puts independent shops in front of local customers. Products you buy wholesale are listed for you with photos, so you just set your prices and start taking click &amp; collect and delivery orders.</p>
     <div class="ctas">${primary}${second}</div>
-    <div class="proof"><span>${svg('check')}£10 a month, first month free</span><span>${svg('check')}No commission</span><span>${svg('check')}No setup fee</span></div></div>
+    <div class="proof"><span>${svg('check')}No commission on orders</span><span>${svg('check')}No setup fee</span><span>${svg('check')}Cancel any time</span></div></div>
    ${card}</div></section>
   <section class="lsec alt" id="benefits"><div class="wrap"><span class="kick">Why sell on ShopNip</span><h2>Everything a local shop needs to sell online</h2><p class="sub">No website to build, no catalogue to type up, no photos to take. ShopNip does the heavy lifting so you can serve customers.</p>
    <div class="ben">${BEN.map(([i,t,p])=>`<div><span class="ic">${svg(i)}</span><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
   <section class="lsec" id="how"><div class="wrap"><span class="kick">How it works</span><h2>Live in four simple steps</h2><p class="sub">Most shops are set up in about ten minutes, then approved within a working day.</p>
    <div class="steps">${HOW.map(([t,p])=>`<div><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
-  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>One simple price. No commission.</h2><p class="sub">Every order is yours to keep in full.</p>
-   <div class="fees"><div class="plan hot"><span class="badge">First month free</span><h3>ShopNip for shops</h3><div class="pr">£${+(CFG.SUBSCRIPTION_PRICE||10)} <small>/ month</small></div><small>No commission on orders · No setup fee · Cancel any time</small>
+  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>No commission on your orders.</h2><p class="sub">Every order is yours to keep in full.</p>
+   <div class="fees"><div class="plan hot"><h3>ShopNip for shops</h3><small>No commission on orders · No setup fee · Cancel any time</small>
      <ul><li>${svg('check')}Your own shop page, found by local customers</li><li>${svg('check')}Your usual wholesale products listed for you</li><li>${svg('check')}Add your own products from a photo</li><li>${svg('check')}Click &amp; collect and local delivery</li><li>${svg('check')}Order alerts by sound, text and phone call</li><li>${svg('check')}Unlimited products</li></ul></div></div>
-   <p class="fnote">Billed monthly by card. Nothing is charged during your free month, and we give 30 days' notice before any price change.</p></div></section>
+   <p class="fnote">The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>.</p></div></section>
   <section class="lsec" id="faq"><div class="wrap"><span class="kick">FAQs</span><h2>Questions from shop owners</h2><p class="sub">Can’t find your answer? Email <a href="mailto:${esc(MAIL)}">${esc(MAIL)}</a>.</p>
    <div class="faq">${FAQ.map(([q,a],i)=>`<details ${i?'':'open'}><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>
-  <section class="lsec" style="padding-top:0"><div class="wrap"><div class="lcta"><div><h2>Ready to bring your shop online?</h2><p>Your first month is free and there is no commission. It takes about ten minutes.</p></div>
-   <div class="ctas">${has?`<a class="btn white lg" href="#dash">Open seller dashboard</a>`:signed?`<a class="btn white lg" href="${RG}">Register your shop</a>`:`<a class="btn coral lg" href="${SU}">Sign up free</a><a class="btn line lg" href="${LI}">Sign in</a>`}</div></div></div></section>
+  <section class="lsec" style="padding-top:0"><div class="wrap"><div class="lcta"><div><h2>Ready to bring your shop online?</h2><p>There is no commission on your orders. It takes about ten minutes.</p></div>
+   <div class="ctas">${has?`<a class="btn white lg" href="#dash">Open seller dashboard</a>`:signed?`<a class="btn white lg" href="${RG}">Register your shop</a>`:`<a class="btn coral lg" href="${SU}">Sign up</a><a class="btn line lg" href="${LI}">Sign in</a>`}</div></div></div></section>
   ${window.NBFooter?NBFooter({seller:1}):''}
   <div class="stick">${has?`<a class="btn coral" href="#dash">Seller dashboard</a>`:signed?`<a class="btn coral" href="${RG}">Register your shop</a>`:`<a class="btn ghost" href="${LI}">Sign in</a><a class="btn coral" href="${SU}">Start selling</a>`}</div>`}
 // =================== DASHBOARD ===================
@@ -466,7 +466,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
   if(f.id==='regf'){e.preventDefault();const F=new FormData(f),b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Submitting…';
    try{const pc=(F.get('postcode')||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));if(!j.result)throw new Error('We could not find that UK postcode.');
     const del=!!F.get('delivery'),col=!!F.get('collect');if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');
-    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-11'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15}};
+    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15}};
     if(!F.get('terms'))throw new Error('Tick I agree to the ShopNip seller terms to register your shop.');
     const tryCreate=async()=>{try{return await API.createShop(r)}catch(er){const m=er.message||'';if(/terms_/.test(m)&&('terms_accepted_at' in r)){delete r.terms_accepted_at;delete r.terms_version;return tryCreate()}if(/location_source|location_set_at/.test(m)){delete r.location_source;delete r.location_set_at;return tryCreate()}if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}throw er}};
     const x=await tryCreate();

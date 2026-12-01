@@ -1,10 +1,10 @@
 // ShopNip · lp.js: launch pack. Loaded last on seller.html (after seller.js, p27, p31) and on index.html (after p3).
 // Seller: seller terms gate · Add your own product from a photo · add or change any listing photo · 18+ flag ·
-//         premises licence · Challenge 25 ID check before handover · Your plan (£10 a month, no commission).
+//         premises licence · Challenge 25 ID check before handover · Your plan (no commission; fee in seller terms).
 // Customer: 18+ badge on products, Challenge 25 notice and "I am 18 or over" tick at checkout.
 // The database enforces the same rules (migration 20261121200000_launch_pack.sql); this file gives the friendly UI.
 (()=>{
-const CFG=window.APP_CONFIG||{},TV=CFG.SELLER_TERMS_VERSION||'2026-11',PRICE=+(CFG.SUBSCRIPTION_PRICE||10);
+const CFG=window.APP_CONFIG||{},TV=CFG.SELLER_TERMS_VERSION||'2026-12',PRICE=+(CFG.SUBSCRIPTION_PRICE||10);
 const KIND={alcohol:'Alcohol',tobacco:'Tobacco',vape:'Vapes and nicotine',knife:'Blades and lighter refills',energy:'Energy drink',other:'Other 18+'};
 const LAW=['alcohol','tobacco','vape'];
 const CATS=['Soft drinks','Energy drinks','Water','Beer & cider','Wine','Spirits','Crisps & snacks','Confectionery','Biscuits & cakes','Bakery','Dairy & eggs','Chilled','Frozen','Tins & jars','Rice, pasta & noodles','Cooking & baking','Breakfast','World foods','Fruit & veg','Meat & fish','Tea & coffee','Household','Toiletries & health','Baby','Pet','Tobacco & vapes','Stationery','Cards & gifts','Party & balloons','Other'];
@@ -54,18 +54,18 @@ const missingCol=e=>/age_restricted|age_kind|barcode|terms_|alcohol_licence|sub_
 function termsBanner(){if(!D.shop||termsOk())return '';
   return `<div class="bnr lp-terms" id="lpterms">${svg('alert')}<div style="flex:1"><b>Accept the seller terms to switch products live</b>Please read the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>. You can set prices and stock now, but products can't go live until you agree.
    <label class="lp-agree"><input type="checkbox" id="lp_tick"> <span>I agree to the <a href="/seller-terms#agree" target="_blank" rel="noopener">ShopNip seller terms</a></span></label><button class="btn sm" data-a="lp-terms">Agree and continue</button></div></div>`}
-/* --- 11. Your plan: £10 a month, first month free, no commission --- */
+/* --- 11. Your plan: no commission; monthly service fee is in the seller terms --- */
 TITLE.plan='Your plan';
 PAGES.plan=()=>{const s=D.shop||{},on=CFG.SHOP_SUBSCRIPTION===true,st=s.sub_status||'none';
   const list=`<ul><li>No commission on any order</li><li>Unlimited products, your usual wholesale products listed for you</li><li>Add your own products from a photo</li><li>Click &amp; collect and local delivery</li><li>Order alerts by sound, text and phone call</li><li>Cancel any time</li></ul>`;
   let state;
-  if(!on)state=`<p class="mut" style="margin:0">You're not being charged. We'll email you before billing starts for your shop, and you'll add a card here. Your first month will be free.</p>`;
-  else if(st==='trialing')state=`<p style="margin:0 0 10px"><b>Free month</b> until ${day(s.sub_trial_ends_at)}. Then £${PRICE} a month.</p><button class="btn ghost" data-a="lp-portal">Manage billing</button>`;
+  if(!on)state=`<p class="mut" style="margin:0">You're not being charged. The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>, and we'll contact you before collection starts.</p>`;
+  else if(st==='trialing')state=`<p style="margin:0 0 10px"><b>Current period</b> until ${day(s.sub_trial_ends_at)}. The monthly service fee is set out in the seller terms.</p><button class="btn ghost" data-a="lp-portal">Manage billing</button>`;
   else if(st==='active')state=`<p style="margin:0 0 10px"><b>Active.</b> Next payment ${day(s.sub_current_period_end)}.</p><button class="btn ghost" data-a="lp-portal">Manage billing</button>`;
-  else if(st==='past_due'||st==='unpaid')state=`<div class="alert" role="alert" style="margin:0 0 10px">Your last payment didn't go through. Update your card to keep your shop live.</div><button class="btn" data-a="lp-portal">Update card</button>`;
-  else state=`<p style="margin:0 0 10px">${s.sub_trial_ends_at?'Restart your plan to keep your shop live.':'Add a card to start. Nothing is charged for your first month.'}</p><button class="btn coral" data-a="lp-sub">${s.sub_trial_ends_at?'Restart my plan':'Start my free month'}</button>`;
-  return `<div class="ph"><div><h2>Your plan</h2><p>One simple price. Every order is yours to keep in full.</p></div></div>
-  <div class="card"><div class="cb lp-plan"><div class="pr">£${PRICE} <small>/ month</small></div><p class="mut" style="margin:4px 0 0">First month free · No commission · No setup fee</p>${list}${state}</div></div>`};
+  else if(st==='past_due'||st==='unpaid')state=`<div class="alert" role="alert" style="margin:0 0 10px">Your last payment didn't go through. Update your details to keep your shop live.</div><button class="btn" data-a="lp-portal">Update payment</button>`;
+  else state=`<p style="margin:0 0 10px">${s.sub_trial_ends_at?'Restart your plan to keep your shop live.':'Set up billing when you are ready. The monthly service fee is set out in the seller terms.'}</p><button class="btn coral" data-a="lp-sub">${s.sub_trial_ends_at?'Restart my plan':'Set up billing'}</button>`;
+  return `<div class="ph"><div><h2>Your plan</h2><p>No commission on your orders. Every order is yours to keep in full.</p></div></div>
+  <div class="card"><div class="cb lp-plan"><p class="mut" style="margin:4px 0 0">No commission · No setup fee · The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">seller terms</a></p>${list}${state}</div></div>`};
 async function subCall(body){if(MOCK)return toast('Billing opens in Stripe on the live site');
   const {data,error}=await sb.functions.invoke('shop-subscription',{body});if(error)throw error;if(data&&data.error)throw new Error(data.error);
   if(data&&data.url){location.href=data.url;return}if(data&&data.enabled===false)return toast('Billing isn’t switched on for your shop yet');toast('Your plan is already active')}

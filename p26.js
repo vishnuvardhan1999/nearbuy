@@ -176,13 +176,14 @@ V['seller-terms']=()=>page('seller-terms','Seller Terms','The rules for shops th
 <p>Each order has a collection PIN. <b>Before handing over an order, ask for the PIN and check it matches</b> the one shown in your order inbox. If the PIN doesn't match, don't hand the order over. ShopNip is not responsible for orders handed over without a matching PIN.</p>
 <h2>7. Customer payments</h2>
 <p><b>Customers pay you directly, at the shop or on delivery.</b> ShopNip does not hold money for you. If card payment through ShopNip is switched on for your shop, card payments are paid out to your bank account weekly, in full, with no commission taken. You are responsible for taking payment, giving receipts and handling refunds. Refunds processed through ShopNip are given as ShopNip wallet credit to the customer, using Refund to wallet on the order, and must never exceed what the customer paid.</p>
-<h2>8. Your ShopNip subscription</h2>
+<h2>8. Your ShopNip service fee</h2>
 <ul>
-<li><b>ShopNip costs £10 a month per shop, and your first month is free.</b> There is no commission on your orders, no setup fee and no charge per listing.</li>
-<li>Your subscription is billed monthly in advance by card through our payment provider, Stripe. You will not be charged until you have added a card in your seller dashboard, and your free month ends.</li>
-<li>You can cancel at any time in your seller dashboard. Cancelling stops the next payment, and your shop stays live until the end of the month you have paid for. We don't refund part months.</li>
-<li>If a payment fails, we will tell you and may hide your shop until it is paid.</li>
-<li>We will give you at least 30 days' notice by email before we change the price.</li>
+<li><b>ShopNip is a product of Suman Bros (Wholesale) Limited.</b></li>
+<li><b>There is a flat service fee of £10 per month</b>, payable to Suman Bros (Wholesale) Limited. There is no commission on your orders, no setup fee and no charge per listing.</li>
+<li>The fee is collected monthly by Direct Debit from the shop's nominated bank account.</li>
+<li>You can cancel at any time by contacting us. Cancelling stops the next Direct Debit, and your shop stays live until the end of the month you have paid for. We don't refund part months.</li>
+<li>If a Direct Debit payment fails, we will tell you and may hide your shop until it is paid.</li>
+<li>We will give you at least 30 days' notice by email before we change the fee.</li>
 </ul>
 <h2>9. Customer data</h2>
 <p>You receive customer details (name, phone, and address for delivery) only to fulfil their order. You may also receive proof-of-delivery photos for deliveries you or ShopNip make. Use this information only for that order, keep it secure, and don't use it for marketing unless the customer has agreed separately. You are responsible for your own compliance with UK data protection law.</p>
@@ -194,7 +195,7 @@ V['seller-terms']=()=>page('seller-terms','Seller Terms','The rules for shops th
 <h2>12. Changes and law</h2>
 <p>We may update these terms and will tell you about important changes. The law of England and Wales applies.</p>
 <h2 id="agree">13. Accepting these terms</h2>
-<p>You accept these terms when you tick <b>I agree to the ShopNip seller terms</b> while registering your shop, or in your seller dashboard. We record the date and the version you accepted (version ${(window.APP_CONFIG&&APP_CONFIG.SELLER_TERMS_VERSION)||'2026-11'}). You can't switch products live until you have accepted them.</p>`);
+<p>You accept these terms when you tick <b>I agree to the ShopNip seller terms</b> while registering your shop, or in your seller dashboard. We record the date and the version you accepted (version ${(window.APP_CONFIG&&APP_CONFIG.SELLER_TERMS_VERSION)||'2026-12'}). You can't switch products live until you have accepted them.</p>`);
 
 V.cookies=()=>{const rows=[
  ['nb_basket','Your basket (items, quantities and shop)','Until you check out or clear it'],
