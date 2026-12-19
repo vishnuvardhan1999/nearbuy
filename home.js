@@ -95,7 +95,7 @@ function featured(){
   if(!L.length)return '';
   return `<section class="sn-sec" id="featured" aria-label="Featured products">
     <div class="sn-h"><h2>Featured products</h2></div>
-    <div class="sn-grid">${L.map(p=>pcardHome(p)).join('')}</div>
+    <div class="sn-grid">${L.map(p=>pcardHome(p,{eager:true})).join('')}</div>
   </section>`;
 }
 
