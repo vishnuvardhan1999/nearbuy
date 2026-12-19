@@ -230,7 +230,7 @@ const _foot=foot;window.foot=foot=function(){return _foot().replace('<a href="#"
 // ---------- Use my location: high accuracy -> postcodes.io -> confirm/edit ----------
 let pending=null;
 const normPc=s=>String(s||'').toUpperCase().replace(/\s+/g,'');
-async function revGeo(lat,lng){for(const r of [100,500,2000]){try{const j=await (await fetch(`https://api.postcodes.io/postcodes?lon=${lng}&lat=${lat}&limit=1&radius=${r}`)).json();if(j.result&&j.result[0])return j.result[0].postcode}catch(e){return null}}return null}
+async function revGeo(lat,lng){for(const r of [100,500,2000]){try{const j=await (await fetch(`https://api.postcodes.io/postcodes?lon=${lng}&lat=${lat}&limit=10&radius=${r}`)).json();if(j.result&&j.result.length){const best=j.result.find(x=>!/99$/.test(x.outcode||''))||j.result[0];return best.postcode}}catch(e){return null}}return null}
 function geoDetect(){if(!$('#locm'))askPostcode();const st=()=>$('#loc_st'),btn=document.querySelector('[data-lgeo]'),err=$('#loc_err');
   if(!$('#loc_st'))err.insertAdjacentHTML('afterend','<div class="lst" id="loc_st" role="status" aria-live="polite"></div>');
   const say=(h,cls='')=>{const s=st();if(s){s.className='lst '+cls;s.innerHTML=h}};err.textContent='';

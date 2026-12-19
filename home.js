@@ -78,8 +78,10 @@ function locStrip(){
       <div class="sn-hero-card">
         <form class="sn-pcf" id="sn-pcf" autocomplete="on">
           <label class="vh" for="sn-pc">UK postcode</label>
-          <span class="sn-pc-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
-          <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Enter postcode, e.g. WD18 0QF" maxlength="8" value="${esc(S.pc||'')}">
+          <div class="sn-pc-wrap">
+            <span class="sn-pc-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+            <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Enter postcode, e.g. WD18 0QF" maxlength="8" value="${esc(S.pc||'')}">
+          </div>
           <button type="submit">${set?'Update Postcode':'Search Local Shops'}</button>
         </form>
         <div class="sn-hero-act">
@@ -701,7 +703,7 @@ body.sn-home-top header.top #sf.search input{color:#0f172a!important}
 body.sn-home-top header.top #sf.search input::placeholder{color:#64748b!important}
 body.sn-home-top header.top .loc,body.sn-home-top header.top .hbtn,body.sn-home-top header.top .acct,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav),body.sn-home-top header.top .top-in a:not(.brand){background:#f3f6f8!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid #dce5ea!important;color:#0f172a!important;box-shadow:none!important}
 body.sn-home-top header.top .loc:hover,body.sn-home-top header.top .hbtn:hover,body.sn-home-top header.top .acct:hover{background:#e8f5f3!important;border-color:#99d5cc!important}
-body.sn-home-top header.top .loc svg,body.sn-home-top header.top .hbtn svg,body.sn-home-top header.top .acct svg{stroke:#0f766e!important;color:#0f766e!important}
+body.sn-home-top header.top .loc svg,body.sn-home-top header.top .hbtn svg,body.sn-home-top header.top .acct svg,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav) svg,body.sn-home-top header.top .top-in a:not(.brand) svg{stroke:#0f766e!important;color:#0f766e!important}
 body.sn-home-top header.top .loc b{color:#0f172a!important}
 body.sn-home-top .sn-catbar{background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:1px solid #eef2f5!important;border-bottom:1px solid #e6edf0!important}
 body.sn-home-top .sn-pill{color:#1e293b!important}
@@ -714,10 +716,11 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-hero-in{padding:36px 20px 40px!important;gap:14px!important;max-width:700px!important}
 .sn-hero-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);color:#ecfdf5;font:700 12.5px/1.1 inherit;letter-spacing:.01em}
 .sn-hero-t{font-size:clamp(28px,4.8vw,46px)!important;color:#ffffff!important;text-shadow:none!important;margin:2px 0 0!important}
-.sn-hero-t u{text-decoration-color:#ff6b4a!important;text-underline-offset:5px!important}
+.sn-hero-t u{text-decoration-color:#ff6b4a!important;text-underline-offset:5px!important;white-space:nowrap}
 .sn-hero-sub{margin:0;max-width:540px;color:rgba(236,253,245,.92);font-size:15px;line-height:1.45}
 .sn-hero-card{margin-top:6px;width:100%;max-width:580px;background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:18px!important;padding:12px!important;box-shadow:0 16px 38px rgba(7,46,43,.28)!important;color:#0f172a!important}
 .sn-pcf{display:flex;align-items:center;gap:8px;margin:0!important}
+.sn-pc-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:0;width:100%}
 .sn-pc-ic{display:inline-flex;align-items:center;justify-content:center;color:#0f766e;padding-left:8px;flex:none}
 .sn-pcf input{flex:1;min-width:0;height:48px;border:0!important;background:transparent!important;color:#0f172a!important;font:600 15.5px/1.2 inherit!important;padding:0 6px!important;box-shadow:none!important;outline:none!important}
 .sn-pcf input::placeholder{color:#64748b!important;font-weight:500}
