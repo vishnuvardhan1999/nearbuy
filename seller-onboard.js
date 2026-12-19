@@ -53,6 +53,7 @@ function currentStep(){const w=wanted();if(!w)return 0;
   if(w==='onboarding')return 4;
   if(w==='register'&&D.shop.status==='pending'&&!D.shop.stripe_account_id)return 4;
   return 0}
+function timeOpts(val){const v=val||'';let o='';let has=false;for(let h=6;h<24;h++){for(const m of [0,30]){const k=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');const ap=h>=12?'pm':'am',h12=h%12||12,lbl=h12+':'+String(m).padStart(2,'0')+' '+ap;if(k===v)has=true;o+='<option value="'+k+'"'+(k===v?' selected':'')+'>'+lbl+'</option>'}}if(v&&!has)o='<option value="'+esc(v)+'" selected>'+esc(v)+'</option>'+o;return o}
 function steps(n){const L=['Account','Shop & delivery','Terms & £'+FEE+' fee','Bank & Direct Debit'];
   return `<ol class="wz-steps" aria-label="Sign-up progress">${L.map((l,i)=>{const k=i+1;return `<li class="${k<n?'done':k===n?'on':''}" ${k===n?'aria-current="step"':''}><i>${k<n?'✓':k}</i><span>${k}. ${esc(l)}</span></li>`}).join('')}</ol>`}
 const msg=()=>W.msg?`<div class="amsg" role="alert">${esc(W.msg)}</div>`:'';
@@ -72,7 +73,7 @@ function step1(){let want='';try{want=localStorage.nb_want||''}catch(_){}
 
 function step2(){const d=loadDraft(),HP=window.HoursPicker,v=(k,f='')=>esc(d[k]??f),ck=(k,def)=>((k in d)?!!d[k]:def)?'checked':'';
   let want=d.want;if(want==null){try{want=localStorage.nb_want||''}catch(_){want=''}}
-  const del=!!d.delivery;
+  const del=!!(d.delivery||d.own_driver_delivery);
   return `<span class="ak">Signed in as ${esc(D.user.email||'')}</span><h2>Your shop &amp; delivery</h2>
   <p>Step 2 of 4. Tell us about your shop and how customers get their orders.</p>${msg()}
   <form id="wiz2" class="af">
@@ -82,13 +83,14 @@ function step2(){const d=loadDraft(),HP=window.HoursPicker,v=(k,f='')=>esc(d[k]?
    <label><span>Phone</span><input name="phone" type="tel" autocomplete="tel" value="${v('phone')}"></label></div>
    <div class="fl"><span>Opening hours</span>${HP?HP.html('r_hours',d.opening_hours||''):`<input name="opening_hours" placeholder="Mon–Sat 9am–6pm" value="${v('opening_hours')}">`}</div>
    <label class="wz-ck"><input type="checkbox" name="collect" ${ck('collect',true)}> <span>Click &amp; collect</span></label>
+   <label class="wz-ck"><input type="checkbox" name="own_driver_delivery" data-wiz-del ${ck('own_driver_delivery',false)}> <span>Delivery — if you have your own driver</span></label>
    <label class="wz-ck"><input type="checkbox" name="delivery" data-wiz-del ${ck('delivery',false)}> <span>Local delivery</span></label>
    <div id="wiz-del" class="wz-del" style="display:${del?'grid':'none'}">
      <div class="wz-grid2"><label><span>Delivery radius (miles)</span><input name="delivery_radius_miles" type="number" min="0.5" max="30" step="0.5" value="${v('delivery_radius_miles','3')}"></label>
      <label><span>Delivery fee (£)</span><input name="delivery_fee" type="number" min="0" max="50" step="0.01" value="${v('delivery_fee','2.50')}"></label></div>
-     <label><span>Take same-day orders until (cut-off time)</span><input name="order_cutoff" type="time" value="${v('order_cutoff','14:00')}"></label>
-     <div class="wz-grid2"><label><span>Deliver between (from)</span><input name="delivery_start" type="time" value="${v('delivery_start','15:00')}"></label>
-     <label><span>and (to)</span><input name="delivery_end" type="time" value="${v('delivery_end','19:00')}"></label></div>
+     <label><span>Take same-day orders until (cut-off time)</span><select name="order_cutoff">${timeOpts(v('order_cutoff','14:00'))}</select></label>
+     <div class="wz-grid2"><label><span>Deliver between (from)</span><select name="delivery_start">${timeOpts(v('delivery_start','15:00'))}</select></label>
+     <label><span>and (to)</span><select name="delivery_end">${timeOpts(v('delivery_end','19:00'))}</select></label></div>
      <small style="color:#64748b;font-size:12px">Orders placed after the cut-off time go into your next delivery window. You can edit these anytime in Shop settings.</small>
    </div>
    <label><span>Wholesale / Suman Bros trade account email (the email you order wholesale with)</span><input name="trade" type="email" required value="${v('trade')}"></label>
@@ -175,19 +177,19 @@ async function refreshStripe(){if(stripeChecked||MOCK||!D.shop||!(window.NBPay&&
 function readStep2(f){const F=new FormData(f),d=loadDraft();
   ['name','address','postcode','phone','trade','want','delivery_radius_miles','delivery_fee','order_cutoff','delivery_start','delivery_end','opening_hours'].forEach(k=>{if(F.has(k))d[k]=String(F.get(k)||'').trim()});
   const hrs=f.querySelector('[name=r_hours],#r_hours');if(hrs)d.opening_hours=(hrs.value||'').trim();
-  d.collect=!!F.get('collect');d.delivery=!!F.get('delivery');saveDraft();return d}
+  d.collect=!!F.get('collect');d.own_driver_delivery=!!F.get('own_driver_delivery');d.delivery=!!F.get('delivery');saveDraft();return d}
 
 async function createShop(){const d=loadDraft();
   const pc=String(d.postcode||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));
   if(!j.result)throw new Error('We could not find that UK postcode. Go back and check it.');
-  const del=!!d.delivery,col=!!d.collect;if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');
+  const ownDrv=!!d.own_driver_delivery,del=!!(d.delivery||ownDrv),col=!!d.collect;if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');
   if(del){const ds=d.delivery_start||'',de=d.delivery_end||'';if(ds&&de&&de<=ds)throw new Error('Delivery end time must be after the start time. Go back and fix it.')}
   const now=new Date().toISOString();
   const rad=Math.max(0.5,Math.min(30,+d.delivery_radius_miles||3)),fee=Math.max(0,Math.min(50,d.delivery_fee===''||d.delivery_fee==null?2.5:+d.delivery_fee||0));
   const r={name:String(d.name||'').trim(),address:String(d.address||'').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:now,phone:String(d.phone||'').trim(),opening_hours:String(d.opening_hours||'').trim(),
     bluepark_customer_email:String(d.trade||'').trim().toLowerCase(),requested_products:String(d.want||'').trim()||null,
     terms_accepted_at:now,terms_version:CFG.SELLER_TERMS_VERSION||'2026-12',
-    delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?rad:0,delivery_fee:del?fee:0,prep_minutes:15,
+    delivery_options:{collect:col,own_driver_delivery:ownDrv,delivery:del,delivery_radius_miles:del?rad:0,delivery_fee:del?fee:0,prep_minutes:15,
       order_cutoff:del?(d.order_cutoff||'14:00'):null,delivery_start:del?(d.delivery_start||'15:00'):null,delivery_end:del?(d.delivery_end||'19:00'):null,
       service_fee_accepted_at:now,service_fee_amount:FEE,service_fee_payee:'Suman Bros'}};
   if(!r.name||!r.address)throw new Error('Shop name and address are required. Go back and fill them in.');
@@ -202,8 +204,8 @@ async function createShop(){const d=loadDraft();
 // ---------- events ----------
 document.addEventListener('submit',async e=>{const f=e.target;
   if(f.id==='wiz2'){e.preventDefault();const d=readStep2(f);W.msg='';
-    if(!d.collect&&!d.delivery){W.msg='Choose click & collect, delivery or both.';return paint(2)}
-    if(d.delivery&&d.delivery_start&&d.delivery_end&&d.delivery_end<=d.delivery_start){W.msg='Delivery end time must be after the start time.';return paint(2)}
+    if(!d.collect&&!d.delivery&&!d.own_driver_delivery){W.msg='Choose click & collect, delivery or both.';return paint(2)}
+    if((d.delivery||d.own_driver_delivery)&&d.delivery_start&&d.delivery_end&&d.delivery_end<=d.delivery_start){W.msg='Delivery end time must be after the start time.';return paint(2)}
     const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(String(d.postcode||'').replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));
     if(!j.result){W.msg='We could not find that UK postcode.';return paint(2)}
     d.postcode=j.result.postcode;saveDraft();W.step=3;W.shown=3;paint(3);scrollTo(0,0);return}
