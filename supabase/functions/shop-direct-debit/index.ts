@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
     if (!shop) return json({ error: "Register your shop first" }, 404);
     const status = { enabled: enabled(), dd_status: shop.dd_status || "none" };
     if (body.status || !enabled()) return json(status);
-    if (shop.status !== "approved") return json({ error: "Your shop needs to be approved first" }, 400);
+    // Pending shops may set up Direct Debit during onboarding (step 4); rejected/suspended shops may not.
+    if (shop.status !== "approved" && shop.status !== "pending") return json({ error: "Your shop needs to be approved first" }, 400);
 
     let customer = shop.stripe_customer_id as string | null;
     if (!customer) {

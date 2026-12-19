@@ -232,12 +232,27 @@ V.approvals=()=>{const f=ST.ui.af,q=ST.ui.aq.toLowerCase(),A=ST.shops.filter(s=>
   return `${errBox('shops')}${errBox('trade')}<div class="ph"><div><h2>Seller approvals</h2><p>Check each shop’s wholesale account before it goes live to customers.</p></div></div>
   <div class="tools"><div class="seg" role="tablist">${['pending','approved','rejected','suspended'].map(k=>`<button role="tab" data-af="${k}" class="${f===k?'on':''}">${SST[k][0]}<em>${ST.shops.filter(s=>s.status===k).length}</em></button>`).join('')}</div>
    <label class="srch">${svg('search')}<input id="aq" placeholder="Search name, postcode or email" value="${esc(ST.ui.aq)}"></label></div>
-  <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Shop</th><th>Wholesale email</th><th>Wholesale orders</th><th>Registered</th><th>Status</th><th></th></tr></thead><tbody>${A.map(s=>`<tr class="click" data-shop="${esc(s.id)}">
+  <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Shop</th><th>Wholesale email</th><th>Wholesale orders</th><th>Checks</th><th>Registered</th><th>Status</th><th></th></tr></thead><tbody>${A.map(s=>`<tr class="click" data-shop="${esc(s.id)}">
    <td class="first"><div class="sh"><span class="lg">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>${esc(s.name)}</b><div class="mut">${esc([s.address,s.postcode].filter(Boolean).join(', '))}</div></div></div></td>
    <td data-l="Wholesale email" class="mut">${esc(s.bluepark_customer_email||'–')}</td>
    <td data-l="Wholesale orders">${ST.err.trade?'<span class="chip">Unknown</span>':tradeOK(s)?`<span class="chip ok">${svg('check')}Found</span>`:`<span class="chip no">${svg('alert')}Not found</span>`}</td>
-   <td data-l="Registered" class="mut nowrap">${s.created_at?ago(s.created_at):'–'}</td><td data-l="Status">${pill(SST,s.status)}</td>
+   <td data-l="Checks">${verifyPills(s)}</td><td data-l="Registered" class="mut nowrap">${s.created_at?ago(s.created_at):'–'}</td><td data-l="Status">${pill(SST,s.status)}</td>
    <td class="full"><div class="racts">${actBtns(s,true)}</div></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${svg('shield')}<b>No ${SST[f][0].toLowerCase()} shops</b>${q?'Try a different search.':f==='pending'?'You’re all caught up.':''}</div>`}</div>`};
+
+// ---------- onboarding verification checklist (details, terms & fee, Stripe payouts, Direct Debit) ----------
+(()=>{const st=document.createElement('style');st.id='vpills-css';st.textContent='.vpills{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}.vp{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}.vp.ok{background:#dcfce7;color:#166534;border-color:#bbf7d0}.vp.part{background:#fef3c7;color:#92400e;border-color:#fde68a}';document.head.appendChild(st)})();
+function verifyPills(s){const d=s.delivery_options||{};
+  const det=!!(s.name&&s.postcode&&s.bluepark_customer_email);
+  const fee=!!d.service_fee_accepted_at, terms=!!s.terms_accepted_at;
+  const stripe=s.stripe_charges_enabled?'ok':s.stripe_account_id?'part':'no';
+  const dd=s.dd_status||'none';
+  const pill=(state,label,title)=>'<span class="vp '+state+'" title="'+esc(title)+'">'+(state==='ok'?'✓':state==='part'?'…':'–')+' '+esc(label)+'</span>';
+  return '<div class="vpills" aria-label="Onboarding checks">'
+   +pill(det?'ok':'no','Details',det?'Name, postcode and trade email present':'Missing name, postcode or trade email')
+   +pill(terms&&fee?'ok':terms?'part':'no','Terms & £10 fee',terms&&fee?'Seller terms and £10/month fee agreed':terms?'Seller terms accepted; £10 fee agreement not recorded (registered before the new sign-up)':'Seller terms not accepted')
+   +pill(stripe,'Stripe payouts',stripe==='ok'?'Stripe connected, charges enabled':stripe==='part'?'Stripe account created; setup not finished':'Stripe not set up')
+   +pill(dd==='active'?'ok':dd==='pending'?'part':'no','Direct Debit',dd==='active'?'Direct Debit active':dd==='pending'?'Direct Debit pending bank confirmation':dd==='failed'?'Direct Debit failed':'Direct Debit not set up')
+   +'</div>'}
 function actBtns(s,sm){const c=sm?'btn sm':'btn',id=esc(s.id);
   return [s.status!=='approved'?`<button class="${c}" data-dec="approved" data-id="${id}">${svg('check')}Approve</button>`:'',
    s.status==='pending'?`<button class="${c} ghost danger" data-dec="rejected" data-id="${id}">Reject</button>`:'',
@@ -347,7 +362,7 @@ function drawer(){const d=ST.ui.drawer;if(!d)return '';
    :`<div class="check no">${svg('alert')}<div><b>Wholesale email not found in wholesale_orders</b><small>${esc(s.bluepark_customer_email)} has no imported wholesale orders. Confirm the account before approving.</small></div></div>`;
   return `<div class="ov" data-a="close"></div><aside class="dr" role="dialog" aria-modal="true" aria-label="Shop details"><div class="dh"><div class="sh" style="flex:1;min-width:0"><span class="lg">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div style="min-width:0"><h3>${esc(s.name)}</h3><span class="mut">${esc(s.postcode||'')}</span></div></div>${pill(SST,s.status)}<button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
    <div class="db"><div class="sec-t" style="margin-top:0">Wholesale check</div>${chk}
-    <div class="sec-t">Details</div><dl class="kv"><dt>Wholesale email</dt><dd>${esc(s.bluepark_customer_email||'–')}</dd><dt>Address</dt><dd>${esc([s.address,s.postcode].filter(Boolean).join(', ')||'–')}</dd><dt>Phone</dt><dd>${esc(s.phone||'–')}</dd>
+    <div class="sec-t">Onboarding checks</div>${verifyPills(s)}<div class="sec-t">Details</div><dl class="kv"><dt>Wholesale email</dt><dd>${esc(s.bluepark_customer_email||'–')}</dd><dt>Address</dt><dd>${esc([s.address,s.postcode].filter(Boolean).join(', ')||'–')}</dd><dt>Phone</dt><dd>${esc(s.phone||'–')}</dd>
      <dt>Opening hours</dt><dd style="white-space:pre-line">${esc(s.opening_hours||'–')}</dd><dt>Location</dt><dd>${s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}${s.location_source==='device'?' · precise pin':' · postcode'}`:'Not set yet'}</dd><dt>Fulfilment</dt><dd>${deliveryLabel(s)}${del.delivery?` · within ${del.delivery_radius_miles||0} mi, ${gbp(del.delivery_fee||0)}`:''}</dd>
      <dt>Registered</dt><dd>${fmtDT(s.created_at)}</dd>${s.approved_at?`<dt>Approved</dt><dd>${fmtDT(s.approved_at)}</dd>`:''}${s.status_reason?`<dt>Status reason</dt><dd>${esc(s.status_reason)}</dd>`:''}
      <dt>Listings</dt><dd>${ls.filter(l=>l.active).length} live of ${ls.length}</dd><dt>Orders</dt><dd>${os.length} · ${gbp(os.filter(alive).reduce((a,o)=>a+ +o.total,0))}</dd><dt>Shop ID</dt><dd class="mut">${esc(s.id)}</dd></dl>
@@ -363,7 +378,7 @@ async function openShop(id){ST.ui.drawer={type:'shop',id};ST.ui.wo=null;ST.ui.li
 function decideModal(){const d=ST.ui.decide;if(!d)return '';const s=shopById(d.id);if(!s)return '';const L={approved:['Approve','btn'],rejected:['Reject','btn danger'],suspended:['Suspend','btn warn']}[d.status];
   const tip={approved:'The shop becomes visible to customers and can take orders.',rejected:'The shop stays hidden. The owner sees that it wasn’t approved.',suspended:'The shop and its listings are hidden from customers immediately.'}[d.status];
   return `<div class="mod" role="dialog" aria-modal="true" aria-label="${L[0]} shop"><div class="ov" data-a="nodecide"></div><div class="box" style="z-index:71;width:min(480px,100%)"><div class="dh"><h3>${L[0]} ${esc(s.name)}?</h3><button class="ib" data-a="nodecide" aria-label="Close">${svg('x')}</button></div>
-   <form id="decf" style="display:contents"><div class="db"><p class="mut" style="margin-top:0">${tip}</p>${d.status==='approved'&&!tradeOK(s)&&!ST.err.trade?`<div class="msg info">This shop’s wholesale email was not found in wholesale_orders.</div>`:''}
+   <form id="decf" style="display:contents"><div class="db"><p class="mut" style="margin-top:0">${tip}</p>${d.status==='approved'?verifyPills(s):''}${d.status==='approved'&&!tradeOK(s)&&!ST.err.trade?`<div class="msg info">This shop’s wholesale email was not found in wholesale_orders.</div>`:''}
     ${d.status==='approved'?deliverySelect():''}
     <label class="fld"><span>Reason ${d.status==='approved'?'(optional)':'(required)'}</span><textarea name="reason" maxlength="300" ${d.status==='approved'?'':'required'} placeholder="${d.status==='approved'?'e.g. Verified trade account':'e.g. Wholesale account could not be verified'}"></textarea></label></div>
    <div class="df"><button class="btn ghost" type="button" data-a="nodecide">Cancel</button><button class="${L[1]}" type="submit">${L[0]} shop</button></div></form></div></div>`}
