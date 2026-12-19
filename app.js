@@ -24,7 +24,7 @@ const saveB=()=>{localStorage.nb_basket=JSON.stringify(S.basket);const n=S.baske
 const miles=(a,b)=>{const R=3958.8,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng),h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 async function lookupPostcode(pc){const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,'')));const j=await r.json();if(j.status!==200)throw new Error('Postcode not found');return{lat:j.result.latitude,lng:j.result.longitude,pc:j.result.postcode}}
 async function reversePc(lat,lng){try{const j=await (await fetch(`https://api.postcodes.io/postcodes?lon=${lng}&lat=${lat}&limit=1`)).json();return j.result?.[0]?.postcode||'Current location'}catch{return 'Current location'}}
-function setMe(me,pc){S.me=me;S.pc=pc;localStorage.nb_me=JSON.stringify(me);localStorage.nb_pc=pc;$('#pc').textContent=pc;if(window.P4)P4.regroup();render()}
+function setMe(me,pc){S.me=me;S.pc=pc;localStorage.nb_me=JSON.stringify(me);localStorage.nb_pc=pc;const pcEl=$('#pc');if(pcEl)pcEl.textContent=pc?pc+' · Change':'Enter postcode';if(window.P4)P4.regroup();render()}
 
 /* Homepage sub-category tiles: subcats.json lists every in-stock wholesale item per sub-category (per single item, retail price).
    Items not yet listed by the wholesaler's own shop are shown as that shop's offers (stock 20) until migrations/009 adds them as real listings. */
@@ -33,7 +33,7 @@ async function subcatRows(){try{if(!window.SUBC){const J=await (await fetch('sub
   const ws=S.shops.find(s=>/suman\s*bros/i.test(s.name||'')),sid=ws?ws.id:Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],have=new Set(S.L.filter(x=>x.shop_id===sid).map(x=>x.sku));
   Object.entries(SUBC.items).forEach(([k,p])=>{if(!have.has(k))S.L.push({id:'cat:'+k,shop_id:sid,sku:k,name:p.name,image:p.image,category:SUBC.cat[k]||p.category,trade_price:p.trade_price,retail_price:p.retail_price,stock:20,updated_at:'',cat_only:true})})}catch(e){console.warn('subcats',e)}}
 async function load(){
-  if(S.pc)$('#pc').textContent=S.pc;
+  if(S.pc){const pcEl=$('#pc');if(pcEl)pcEl.textContent=S.pc+' · Change'}
   /* restore the saved login (and the account's postcode) before anything renders */
   if(document.readyState==='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r,{once:true}));
   if(sb&&window.P2&&!P2.MOCK){try{await P2.refresh()}catch(e){console.warn(e)}window.LOC&&LOC.apply();dispatchEvent(new Event('nb:auth'))}
@@ -41,8 +41,8 @@ async function load(){
   if(sb){try{
     const [l,s]=await Promise.all([
       (async()=>{/* the API returns at most 1000 rows per request, so page through all live listings */let cols='id,retail_price,shop_id,sku,name,image,category,trade_price,stock,updated_at,age_restricted,age_kind';const q=a=>sb.from('shop_listings').select(cols).eq('active',true).gt('retail_price',0).order('id').range(a,a+999);let out=[],a=0;for(;;){const pages=await Promise.all([q(a),q(a+1000),q(a+2000)]);if(a===0&&pages[0].error&&/age_/.test(pages[0].error.message||'')){cols='id,retail_price,shop_id,sku,name,image,category,trade_price,stock,updated_at';continue}for(const p of pages){if(p.error)return p;out=out.concat(p.data||[])}if((pages[2].data||[]).length<1000)break;a+=3000;if(a>=30000)break}return {data:out,error:null}})(),
-      sb.from('shops').select('id,name,postcode,lat,lng,delivery_options,logo_url,cover_url,opening_hours,stripe_charges_enabled').eq('active',true).eq('status','approved').limit(500)]);
-    if(s.error&&/stripe_/i.test(s.error.message||'')){const s2=await sb.from('shops').select('id,name,postcode,lat,lng,delivery_options,logo_url,cover_url,opening_hours').eq('active',true).eq('status','approved').limit(500);if(s2.error)throw s2.error;S.shops=s2.data||[]}
+      sb.from('shops').select('id,name,address,postcode,lat,lng,delivery_options,logo_url,cover_url,opening_hours,stripe_charges_enabled').eq('active',true).eq('status','approved').limit(500)]);
+    if(s.error&&/stripe_|address/i.test(s.error.message||'')){const s2=await sb.from('shops').select('id,name,postcode,lat,lng,delivery_options,logo_url,cover_url,opening_hours').eq('active',true).eq('status','approved').limit(500);if(s2.error)throw s2.error;S.shops=s2.data||[]}
     else{if(s.error)throw s.error; S.shops=s.data||[]}
     if(!l.error){const ok=new Set(S.shops.map(s=>s.id)),best={};S.L=l.data.filter(x=>ok.has(x.shop_id));await subcatRows();S.L.filter(x=>x.image).forEach(x=>{if(!best[x.sku]||x.retail_price<best[x.sku].price)best[x.sku]={listing_id:x.id,stock:x.stock,sku:x.sku,name:x.name,images:[x.image],category:x.category||'',price:+x.retail_price,shop_id:x.shop_id,listing:true}});S.products=Object.values(best);S.live=S.products.length>0}
   }catch(e){console.warn('Supabase unavailable',e)}}
