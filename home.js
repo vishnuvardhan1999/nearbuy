@@ -72,14 +72,15 @@ function locStrip(){
   const set=!!S.pc;
   return `<section class="sn-hero" aria-label="Find shops near you">
     <div class="sn-hero-in">
-      <h2 class="sn-hero-t">${set?`Local shops near <u>${esc(S.pc)}</u>.`:'Your <u>local</u> high street.<br>Delivered.'}</h2>
+      <span class="sn-hero-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Same-day pickup &amp; local delivery</span>
+      <h2 class="sn-hero-t">${set?`Local shops near <u>${esc(S.pc)}</u>`:'Local shops to your door.'}</h2>
+      <p class="sn-hero-sub">${set?'Browse live stock from independent shops around you — collect in minutes or get it delivered.':'Enter your postcode to shop nearby independent stores for fast delivery or click &amp; collect.'}</p>
       <div class="sn-hero-card">
-        <h3 class="sn-hc-t">High street search.</h3>
-        <p class="sn-hc-sub">Enter your postcode to find local shops for pickup or delivery.</p>
         <form class="sn-pcf" id="sn-pcf" autocomplete="on">
           <label class="vh" for="sn-pc">UK postcode</label>
-          <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="e.g. WD25 8HL" maxlength="8" value="${esc(S.pc||'')}">
-          <button type="submit">${set?'Update':'Search'}</button>
+          <span class="sn-pc-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Enter postcode, e.g. WD18 0QF" maxlength="8" value="${esc(S.pc||'')}">
+          <button type="submit">${set?'Update Postcode':'Search Local Shops'}</button>
         </form>
         <div class="sn-hero-act">
           <button type="button" class="sn-geo" data-sn-geo><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Use my current location</span></button>
@@ -689,6 +690,48 @@ header.top #sf.search{flex:0 1 520px;width:100%;max-width:520px;margin:0 auto}
 .sn-col-more:hover{text-decoration:underline}
 @media(max-width:1024px){.sn-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.sn-cols{grid-template-columns:1fr}}
+/* --- ShopNip v107 UI & colour polish (crisp light header + emerald/coral hero) --- */
+body{background:#f8fafc}
+body.sn-home-top header.top{background:#ffffff!important;border-bottom:1px solid #e6edf0!important;box-shadow:0 1px 10px rgba(15,23,42,.04)!important}
+body.sn-home-top header.top .brand .word{color:#0f172a!important;text-shadow:none!important}
+body.sn-home-top header.top #sf.search{background:#f3f6f8!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1.5px solid #dce5ea!important;box-shadow:none!important}
+body.sn-home-top header.top #sf.search:focus-within{background:#ffffff!important;border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(15,118,110,.14)!important}
+body.sn-home-top header.top #sf.search svg{stroke:#475569!important;color:#475569!important}
+body.sn-home-top header.top #sf.search input{color:#0f172a!important}
+body.sn-home-top header.top #sf.search input::placeholder{color:#64748b!important}
+body.sn-home-top header.top .loc,body.sn-home-top header.top .hbtn,body.sn-home-top header.top .acct,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav),body.sn-home-top header.top .top-in a:not(.brand){background:#f3f6f8!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid #dce5ea!important;color:#0f172a!important;box-shadow:none!important}
+body.sn-home-top header.top .loc:hover,body.sn-home-top header.top .hbtn:hover,body.sn-home-top header.top .acct:hover{background:#e8f5f3!important;border-color:#99d5cc!important}
+body.sn-home-top header.top .loc svg,body.sn-home-top header.top .hbtn svg,body.sn-home-top header.top .acct svg{stroke:#0f766e!important;color:#0f766e!important}
+body.sn-home-top header.top .loc b{color:#0f172a!important}
+body.sn-home-top .sn-catbar{background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:1px solid #eef2f5!important;border-bottom:1px solid #e6edf0!important}
+body.sn-home-top .sn-pill{color:#1e293b!important}
+body.sn-home-top .sn-pill:hover{background:#f0fdfa!important;color:#0f766e!important}
+body.sn-home-top .sn-pill.on{background:#e6f7f5!important;border-color:#99d5cc!important;color:#0f766e!important}
+body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important;border:1px solid #dce5ea!important}
+/* Hero: clean emerald teal band below header, crisp white postcode bar, punchy coral CTA */
+.sn-hero{margin-top:0!important;padding-top:0!important;min-height:0!important;background:radial-gradient(60% 110% at 92% 10%,rgba(255,107,74,.26) 0%,transparent 58%),linear-gradient(135deg,#094a45 0%,#0f766e 56%,#115e59 100%)!important}
+.sn-hero::before,.sn-hero::after{display:none!important}
+.sn-hero-in{padding:36px 20px 40px!important;gap:14px!important;max-width:700px!important}
+.sn-hero-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);color:#ecfdf5;font:700 12.5px/1.1 inherit;letter-spacing:.01em}
+.sn-hero-t{font-size:clamp(28px,4.8vw,46px)!important;color:#ffffff!important;text-shadow:none!important;margin:2px 0 0!important}
+.sn-hero-t u{text-decoration-color:#ff6b4a!important;text-underline-offset:5px!important}
+.sn-hero-sub{margin:0;max-width:540px;color:rgba(236,253,245,.92);font-size:15px;line-height:1.45}
+.sn-hero-card{margin-top:6px;width:100%;max-width:580px;background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:18px!important;padding:12px!important;box-shadow:0 16px 38px rgba(7,46,43,.28)!important;color:#0f172a!important}
+.sn-pcf{display:flex;align-items:center;gap:8px;margin:0!important}
+.sn-pc-ic{display:inline-flex;align-items:center;justify-content:center;color:#0f766e;padding-left:8px;flex:none}
+.sn-pcf input{flex:1;min-width:0;height:48px;border:0!important;background:transparent!important;color:#0f172a!important;font:600 15.5px/1.2 inherit!important;padding:0 6px!important;box-shadow:none!important;outline:none!important}
+.sn-pcf input::placeholder{color:#64748b!important;font-weight:500}
+.sn-pcf button[type=submit]{height:48px;padding:0 22px;border:0;border-radius:12px;background:#ff6b4a!important;color:#ffffff!important;font:800 15px/1 inherit;letter-spacing:-.01em;cursor:pointer;white-space:nowrap;box-shadow:0 6px 16px rgba(255,107,74,.32);transition:background .15s,transform .12s}
+.sn-pcf button[type=submit]:hover{background:#ea5536!important;transform:translateY(-1px)}
+.sn-hero-act{margin:8px 0 0!important;padding:6px 8px 2px;border-top:1px solid #eef2f5;display:flex;justify-content:center}
+.sn-geo{color:#0f766e!important;background:transparent!important;border:0!important;font:700 13px/1.2 inherit!important;padding:4px 8px!important;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.sn-geo:hover{color:#094a45!important;text-decoration:underline}
+.sn-err{margin:8px 8px 2px!important;color:#dc2626!important;font-size:13px!important;font-weight:600}
+/* Refined product card CTA & surface contrast */
+.sn-pc{border-color:#e6edf0!important;border-radius:12px!important}
+.sn-pc .add{border:1.5px solid #0f766e!important;background:#ffffff!important;color:#0f766e!important;border-radius:8px!important;transition:background .15s,color .15s}
+.sn-pc .add:hover{background:#0f766e!important;color:#ffffff!important}
+@media(max-width:640px){.sn-hero-in{padding:24px 14px 28px!important;gap:10px!important}.sn-hero-sub{font-size:13.5px}.sn-hero-card{padding:10px!important;border-radius:16px!important}.sn-pcf{flex-wrap:wrap;gap:8px}.sn-pc-ic{padding-left:4px}.sn-pcf input{height:44px;font-size:15px!important}.sn-pcf button[type=submit]{width:100%;height:46px}}
 `;
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='sn-news-f')return;e.preventDefault();const inp=e.target.querySelector('input'),btn=e.target.querySelector('button'),msg=document.getElementById('sn-news-msg');const email=(inp&&inp.value||'').trim().toLowerCase();if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){if(msg)msg.textContent='Please enter a valid email address.';return}if(btn){btn.disabled=true;btn.textContent='Saving...'}try{if(typeof sb==='undefined'||!sb){if(msg)msg.textContent='Newsletter signup is temporarily unavailable.';return}const {error}=await sb.from('newsletter_subscribers').insert({email,postcode:(typeof S!=='undefined'&&S.pc)?S.pc:null,source:'homepage-newsletter'});if(error){if(error.code==='23505'){if(msg)msg.textContent='You are already subscribed — thanks!';if(inp)inp.value=''}else{if(msg)msg.textContent='Could not save right now. Please try again.'}}else{if(msg)msg.textContent='Subscribed! Watch your inbox for local ShopNip updates.';if(inp)inp.value=''}}catch(_){if(msg)msg.textContent='Could not save right now. Please try again.'}finally{if(btn){btn.disabled=false;btn.textContent='Sign Up'}}});
