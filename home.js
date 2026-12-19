@@ -68,47 +68,113 @@ function pcardHome(p,opts){
   </article>`;
 }
 
-function heroPics(){
-  const pics=mixCats(stocked(),4);
-  if(pics.length<3)return '';
-  return `<div class="sn-hero-pics" aria-hidden="true">${pics.map(p=>`<span><img loading="eager" decoding="async" src="${esc(p.images[0])}" alt="" data-fbhide></span>`).join('')}</div>`;
-}
 function locStrip(){
   const set=!!S.pc;
   return `<section class="sn-hero" aria-label="Find shops near you">
     <div class="sn-hero-in">
-      <div class="sn-hero-copy">
-        <p class="sn-lead">${set?`Showing shops near <b>${esc(S.pc)}</b>`:'Order from local shops for pickup or local delivery.'}</p>
+      <h2 class="sn-hero-t">${set?`Local shops near <u>${esc(S.pc)}</u>.`:'Your <u>local</u> high street.<br>Delivered.'}</h2>
+      <div class="sn-hero-card">
+        <h3 class="sn-hc-t">High street search.</h3>
+        <p class="sn-hc-sub">Enter your postcode to find local shops for pickup or delivery.</p>
         <form class="sn-pcf" id="sn-pcf" autocomplete="on">
           <label class="vh" for="sn-pc">UK postcode</label>
           <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="e.g. WD25 8HL" maxlength="8" value="${esc(S.pc||'')}">
-          <button type="submit">${set?'Change':'Find nearby'}</button>
-          <button type="button" class="sn-geo" data-sn-geo>Use my location</button>
+          <button type="submit">${set?'Update':'Search'}</button>
         </form>
+        <div class="sn-hero-act">
+          <button type="button" class="sn-geo" data-sn-geo><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Use my current location</span></button>
+        </div>
         ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
       </div>
-      ${heroPics()}
     </div>
   </section>`;
 }
+function catThumb(c){
+  const p=stocked().find(x=>x.category===c&&x.images&&x.images[0]);
+  return p?`<img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt="" data-fbhide>`:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+}
 function catPills(){
-  const cats=catsLive();
+  const cats=catsLive().slice().sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
   if(!cats.length)return '';
-  return `<div class="sn-pills" role="tablist" aria-label="Product categories">
-    <button type="button" class="sn-pill${HF.cat?'':' on'}" data-sncat="">All</button>
-    ${cats.map(c=>`<button type="button" class="sn-pill${HF.cat===c?' on':''}" data-sncat="${esc(c)}">${esc(c)}</button>`).join('')}
+  return `<div class="sn-catwrap">
+    <button type="button" class="sn-catnav" data-cat-dir="-1" aria-label="Scroll categories left">&#8249;</button>
+    <div class="sn-pills" id="sn-cat-rail" role="tablist" aria-label="Product categories">
+      <button type="button" class="sn-pill${HF.cat?'':' on'}" data-sncat="">
+        <span class="sn-pimg sn-pimg-all" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+        <span>All Products</span>
+      </button>
+      ${cats.map(c=>`<button type="button" class="sn-pill${HF.cat===c?' on':''}" data-sncat="${esc(c)}"><span class="sn-pimg" aria-hidden="true">${catThumb(c)}</span><span>${esc(c)}</span></button>`).join('')}
+    </div>
+    <button type="button" class="sn-catnav" data-cat-dir="1" aria-label="Scroll categories right">&#8250;</button>
   </div>`;
+}
+function syncHeroTop(){
+  const hdr=document.querySelector('header.top');
+  const onHome=(!cur||cur[0]==='home')&&!!document.querySelector('.sn-hero');
+  if(hdr&&onHome)document.documentElement.style.setProperty('--hdr-h',hdr.offsetHeight+'px');
+  document.body.classList.toggle('sn-home-top',onHome&&window.scrollY<36);
+}
+function paintCats(){
+  const hdr=document.querySelector('header.top');
+  if(!hdr)return;
+  let bar=document.getElementById('sn-catbar');
+  const onHome=!cur||cur[0]==='home';
+  const html=onHome?catPills():'';
+  if(!html){if(bar)bar.remove();syncHeroTop();return}
+  if(!bar){bar=document.createElement('div');bar.id='sn-catbar';bar.className='sn-catbar';hdr.appendChild(bar)}
+  bar.innerHTML=html;
+  requestAnimationFrame(syncHeroTop);
 }
 
 function featured(){
-  const L=mixCats(stocked(),8);
+  const L=mixCats(stocked(),16);
   if(!L.length)return '';
-  return `<section class="sn-sec" id="featured" aria-label="Featured products">
-    <div class="sn-h"><h2>Featured products</h2></div>
-    <div class="sn-grid">${L.map(p=>pcardHome(p,{eager:true})).join('')}</div>
+  return `<section class="sn-sec sn-full" id="todays-deals" aria-label="Today's Deals">
+    <div class="sn-h">
+      <h2 class="sn-ht"><svg class="sn-hic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Today's Deals</span></h2>
+      <a class="sn-more" href="#all-products">View all &rarr;</a>
+    </div>
+    <div class="sn-row-wrap">
+      <button type="button" class="sn-rnav sn-rprev" data-rail="sn-deals-rail" data-dir="-1" aria-label="Previous deals">&#8249;</button>
+      <div class="sn-row" id="sn-deals-rail">${L.map(p=>pcardHome(p,{eager:true})).join('')}</div>
+      <button type="button" class="sn-rnav sn-rnext" data-rail="sn-deals-rail" data-dir="1" aria-label="Next deals">&#8250;</button>
+    </div>
   </section>`;
 }
 
+
+function collectionsGrid(){
+  const all=stocked();
+  const byCat=new Map();
+  all.forEach(p=>{const c=catName(p);if(!c||!p.images||!p.images[0])return;if(!byCat.has(c))byCat.set(c,[]);byCat.get(c).push(p)});
+  const picked=[...byCat.entries()].filter(([,arr])=>arr.length>=4).sort((a,b)=>b[1].length-a[1].length).slice(0,4);
+  if(picked.length<2)return '';
+  return `<section class="sn-sec sn-full" id="collections" aria-label="Shop by collection">
+    <div class="sn-cols">${picked.map(([cat,arr])=>`<div class="sn-col-card">
+      <div class="sn-col-h"><h3>${esc(cat)}</h3><span class="sn-col-n">${arr.length} items</span></div>
+      <div class="sn-col-grid">${arr.slice(0,4).map(p=>`<a class="sn-col-it" href="/p/${esc(p.sku)}" title="${esc(p.name)}"><img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fbhide></a>`).join('')}</div>
+      <a class="sn-col-more" href="#all-products" data-sn-cat="${esc(cat)}">See all ${esc(cat)} &rarr;</a>
+    </div>`).join('')}</div>
+  </section>`;
+}
+
+function promoBanner(){
+  const L=mixCats(stocked(),5);
+  if(L.length<3)return '';
+  return `<section class="sn-sec sn-full" id="featured-banner" aria-label="Featured Products">
+    <div class="sn-promo">
+      <div class="sn-promo-copy">
+        <span class="sn-promo-eyebrow">Curated from local shops</span>
+        <h2>Featured Essentials</h2>
+        <p>Popular stationery, gifts &amp; everyday picks in stock near you for pickup or delivery.</p>
+        <a class="sn-promo-btn" href="#all-products">Explore collection &rarr;</a>
+      </div>
+      <div class="sn-promo-items">
+        ${L.map(p=>`<a class="sn-promo-it" href="/p/${esc(p.sku)}" title="${esc(p.name)}"><span class="sn-promo-img"><img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fbhide></span><span class="sn-promo-meta"><strong class="sn-promo-nm">${esc(p.name)}</strong><em class="sn-promo-pr">&pound;${Number(p.price||0).toFixed(2)}</em></span></a>`).join('')}
+      </div>
+    </div>
+  </section>`;
+}
 function shopCard(s){
   const L=live().filter(p=>sids(p).some(id=>String(id)===String(s.id)));
   const img=s.cover_url||s.logo_url||L[0]?.images?.[0]||'';
@@ -117,8 +183,8 @@ function shopCard(s){
   const n=shopCount(s.id);
   const tags=[];
   if(!st.unknown)tags.push(`<span class="sn-tag ${st.open?'ok':'off'}">${esc(st.open?'Open':'Closed')}</span>`);
-  if(d.collect!==false)tags.push('<span class="sn-tag">Pickup</span>');
-  if(d.delivery)tags.push('<span class="sn-tag">Delivery</span>');
+  if(d.collect!==false)tags.push('<span class="sn-tag">Free Pickup</span>');
+  if(d.delivery){const fee=d.delivery_fee??d.fee??s.delivery_fee;tags.push('<span class="sn-tag">'+(fee!=null&&!isNaN(+fee)?(+fee===0?'Free Delivery':'Delivery £'+Number(fee).toFixed(2)):'Local Delivery')+'</span>');}
   const place=[areaOf(s),s.dist!=null?fmi(s.dist):''].filter(Boolean).join(' · ');
   return `<a class="sn-shop" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
     <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
@@ -135,7 +201,7 @@ function shopsSec(){
   if(!list.length)return '';
   const title=S.pc?`Shops near ${esc(outcode(S.pc))}`:'Local shops on ShopNip';
   return `<section class="sn-sec" id="shops" aria-label="${title}">
-    <div class="sn-h"><h2>${title}</h2></div>
+    <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order directly from one local shop to avoid extra delivery charges.</p></div>
     <div class="sn-shops">${list.map(shopCard).join('')}</div>
   </section>`;
 }
@@ -144,11 +210,18 @@ function nearby(){
   let L=stocked().slice();
   if(S.me)L.sort((a,b)=>(prodDist(a)??1e9)-(prodDist(b)??1e9)||a.price-b.price);
   else L.sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
-  L=L.slice(0,8);
+  L=L.slice(0,16);
   if(!L.length)return '';
-  return `<section class="sn-sec" id="nearby" aria-label="In stock near you">
-    <div class="sn-h"><h2>In stock near you</h2><a class="sn-more" href="#all-products" data-snall>View all nearby</a></div>
-    <div class="sn-grid">${L.map(p=>pcardHome(p,{dist:true})).join('')}</div>
+  return `<section class="sn-sec sn-full" id="nearby" aria-label="In stock near you">
+    <div class="sn-h">
+      <h2 class="sn-ht"><svg class="sn-hic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>In stock near you</span></h2>
+      <a class="sn-more" href="#all-products" data-snall>View all nearby &rarr;</a>
+    </div>
+    <div class="sn-row-wrap">
+      <button type="button" class="sn-rnav sn-rprev" data-rail="sn-nearby-rail" data-dir="-1" aria-label="Previous nearby items">&#8249;</button>
+      <div class="sn-row" id="sn-nearby-rail">${L.map(p=>pcardHome(p,{dist:true})).join('')}</div>
+      <button type="button" class="sn-rnav sn-rnext" data-rail="sn-nearby-rail" data-dir="1" aria-label="Next nearby items">&#8250;</button>
+    </div>
   </section>`;
 }
 
@@ -170,7 +243,7 @@ function catalogue(){
   const shopOpts=shops().filter(s=>shopCount(s.id)>0);
   const cats=catsLive();
   const sort=HF.sort||(S.me?'nearest':'newest');
-  return `<section class="sn-sec" id="all-products" aria-label="All products">
+  return `<section class="sn-sec sn-full" id="all-products" aria-label="All products">
     <div class="sn-h"><h2>All products</h2><span class="sn-count">${L.length} item${L.length===1?'':'s'}</span></div>
     <div class="sn-filters">
       <label>Category
@@ -191,11 +264,117 @@ function catalogue(){
         </select>
       </label>
     </div>
-    ${shown.length?`<div class="sn-grid">${shown.map(p=>pcardHome(p,{dist:true})).join('')}</div>`:`<p class="sn-empty">No products match these filters.</p>`}
+    ${shown.length?`<div class="sn-row-wrap"><button type="button" class="sn-rnav sn-rprev" data-rail="sn-all-rail" data-dir="-1" aria-label="Previous products">&#8249;</button><div class="sn-row" id="sn-all-rail">${shown.map(p=>pcardHome(p,{dist:true})).join('')}</div><button type="button" class="sn-rnav sn-rnext" data-rail="sn-all-rail" data-dir="1" aria-label="Next products">&#8250;</button></div>`:`<p class="sn-empty">No products match these filters.</p>`}
     ${L.length>shown.length?`<div class="sn-morewrap"><button type="button" class="sn-morebtn" data-snmore>Load more</button></div>`:''}
   </section>`;
 }
 
+function bestSellers(){
+  const all=stocked();
+  if(!all.length)return '';
+  const dealsIds=new Set(mixCats(all,16).slice(0,7).map(p=>p.sku));
+  const rest=all.filter(p=>!dealsIds.has(p.sku));
+  const L=mixCats(rest.length>=7?rest:all,16);
+  if(!L.length)return '';
+  return `<section class="sn-sec sn-full" id="best-sellers" aria-label="Best Sellers">
+    <div class="sn-h">
+      <h2 class="sn-ht"><svg class="sn-hic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Best Sellers</span></h2>
+      <a class="sn-more" href="#all-products">View all &rarr;</a>
+    </div>
+    <div class="sn-row-wrap">
+      <button type="button" class="sn-rnav sn-rprev" data-rail="sn-best-rail" data-dir="-1" aria-label="Previous best sellers">&#8249;</button>
+      <div class="sn-row" id="sn-best-rail">${L.map(p=>pcardHome(p)).join('')}</div>
+      <button type="button" class="sn-rnav sn-rnext" data-rail="sn-best-rail" data-dir="1" aria-label="Next best sellers">&#8250;</button>
+    </div>
+  </section>`;
+}
+
+function sellBanner(){
+  return `<section class="sn-sec sn-full" id="sell-banner" aria-label="Sell on ShopNip">
+    <div class="sn-sellband">
+      <div class="sn-sell-glow" aria-hidden="true"></div>
+      <div class="sn-sell-l">
+        <span class="sn-sell-eyebrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>For UK Independent Shops</span>
+        <h2>Own a local shop? Sell on ShopNip</h2>
+        <p>Turn your in-store stock into a local online storefront and reach nearby customers for same-day pickup and local delivery.</p>
+        <div class="sn-sell-perks">
+          <span>&#10003; Same-day pickup &amp; local delivery</span>
+          <span>&#10003; Live stock updates</span>
+          <span>&#10003; Direct Stripe payouts</span>
+        </div>
+      </div>
+      <div class="sn-sell-cta">
+        <a class="sn-sell-btn" href="${SU('register')}" data-sell>List your shop &rarr;</a>
+        <small>Built for UK high-street &amp; independent retailers</small>
+      </div>
+    </div>
+  </section>`;
+}
+
+function trustStrip(){
+  return `<section class="sn-sec sn-full" aria-label="Why ShopNip">
+    <div class="sn-trust">
+      <div class="sn-ti"><span class="sn-tic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><div><strong>Fast Local Pickup</strong><small>Collect direct from nearby shops</small></div></div>
+      <div class="sn-ti"><span class="sn-tic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span><div><strong>Local Delivery</strong><small>Straight from your high street</small></div></div>
+      <div class="sn-ti"><span class="sn-tic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Secure Card Payments</strong><small>Protected checkout via Stripe</small></div></div>
+      <div class="sn-ti"><span class="sn-tic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span><div><strong>Support UK Local Shops</strong><small>Every order backs a local business</small></div></div>
+    </div>
+  </section>`;
+}
+
+function newsletterBar(){
+  return `<section class="sn-sec sn-full" aria-label="Newsletter signup">
+    <div class="sn-news">
+      <div class="sn-news-l">
+        <span class="sn-news-ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+        <div>
+          <h2>Sign up for our newsletter</h2>
+          <p>Be the first to hear about new local shops, fresh stock, and seasonal deals.</p>
+        </div>
+      </div>
+      <form class="sn-news-f" id="sn-news-f">
+        <label class="vh" for="sn-news-em">Email address</label>
+        <input id="sn-news-em" type="email" required placeholder="Enter your email address" autocomplete="email">
+        <button type="submit">Sign Up</button>
+      </form>
+      <p class="sn-news-msg" id="sn-news-msg" role="status" aria-live="polite"></p>
+    </div>
+  </section>`;
+}
+
+function snFooter(){
+  return `<footer class="sn-foot" aria-label="Site footer">
+    <div class="sn-foot-in">
+      <div class="sn-foot-brand">
+        <a class="sn-fb-logo" href="/" data-t="home">Shop<b>Nip</b></a>
+        <p>Your local UK high street, online. Discover real in-store stock from independent shops near you for pickup or local delivery.</p>
+      </div>
+      <div class="sn-foot-col">
+        <h3>Shop</h3>
+        <a href="#todays-deals">Today's Deals</a>
+        <a href="#featured-banner">Featured Essentials</a>
+        <a href="#best-sellers">Best Sellers</a>
+        <a href="#all-products">All Products</a>
+      </div>
+      <div class="sn-foot-col">
+        <h3>Local Shops</h3>
+        <a href="#shops">Browse Shops</a>
+        <a href="${SU('register')}" data-sell>List Your Shop</a>
+        <a href="${SU('')}" data-sell>Seller Portal</a>
+      </div>
+      <div class="sn-foot-col">
+        <h3>Help &amp; Info</h3>
+        <a href="#sn-pcf">Find Shops by Postcode</a>
+        <a href="/privacy" data-t="privacy">Privacy Policy</a>
+        <a href="/terms" data-t="terms">Terms of Use</a>
+      </div>
+    </div>
+    <div class="sn-foot-bot">
+      <span>&copy; ${new Date().getFullYear()} ShopNip &middot; Supporting UK independent local shops</span>
+      <span>Secure payments powered by Stripe</span>
+    </div>
+  </footer>`;
+}
 const how=()=>`<section class="sn-how" id="how-it-works">
   <ol>
     <li><b>1. Enter your postcode</b></li>
@@ -217,8 +396,9 @@ V.deals=function(){
 
 V.home=function(){
   paintPc();
+  paintCats();
   return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
-    ${locStrip()}${catPills()}${featured()}${shopsSec()}${nearby()}${catalogue()}${how()}</div>${foot()}`;
+    ${locStrip()}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${sellBanner()}${shopsSec()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
 };
 
 async function applyPostcode(v){
@@ -249,6 +429,9 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-sn-geo]')){e.preventDefault();useLocation();return}
+  const cBtn=e.target.closest('[data-sn-cat]');if(cBtn){e.preventDefault();HF.cat=cBtn.dataset.snCat||'';HF.shown=16;paint();const el=document.getElementById('all-products');if(el)el.scrollIntoView({behavior:'smooth'});return}
+  const rnav=e.target.closest('[data-rail]');if(rnav){const r=document.getElementById(rnav.dataset.rail);if(r)r.scrollBy({left:Number(rnav.dataset.dir)*Math.max(260,r.clientWidth*0.75),behavior:'smooth'});return}
+  const cnav=e.target.closest('[data-cat-dir]');if(cnav){const rail=document.getElementById('sn-cat-rail');if(rail)rail.scrollBy({left:Number(cnav.dataset.catDir)*260,behavior:'smooth'});return}
   const cat=e.target.closest('[data-sncat]');
   if(cat){e.preventDefault();HF.cat=cat.dataset.sncat||'';HF.shown=PAGE;render();document.getElementById('all-products')?.scrollIntoView({block:'start'});return}
   const mx=e.target.closest('[data-snmax]');
@@ -262,9 +445,9 @@ document.addEventListener('change',e=>{
 });
 
 const _render=render;
-render=function(){_render();paintPc();paintStuck();if(window.syncSteppers)syncSteppers()};
+render=function(){_render();paintPc();paintCats();paintStuck();if(window.syncSteppers)syncSteppers()};
 const _route=route;
-route=function(t){if(t==='home'){const q=document.getElementById('q');if(q)q.value=''}const r=_route.apply(this,arguments);paintPc();paintStuck();return r};
+route=function(t){if(t==='home'){const q=document.getElementById('q');if(q)q.value=''}const r=_route.apply(this,arguments);paintPc();paintCats();paintStuck();return r};
 function paintStuck(){const h=document.querySelector('header.top');if(h)h.classList.toggle('is-stuck',scrollY>4)}
 addEventListener('scroll',paintStuck,{passive:true});
 function swapBroken(card){
@@ -277,7 +460,9 @@ function swapBroken(card){
 }
 document.addEventListener('error',e=>{
   const img=e.target;if(!img||img.tagName!=='IMG')return;
-  const card=img.closest('.sn-pc[data-psku]');if(card)swapBroken(card);
+  const card=img.closest('.sn-pc[data-psku]');if(card){swapBroken(card);return}
+  const pit=img.closest('.sn-promo-it');if(pit){const used=new Set([...document.querySelectorAll('.sn-promo-it')].map(a=>a.getAttribute('href')));const alt=stocked().find(p=>p.images&&p.images[0]&&!used.has('/p/'+p.sku)&&!BAD.has(p.sku));if(alt){BAD.add((pit.getAttribute('href')||'').replace('/p/',''));pit.href='/p/'+esc(alt.sku);pit.title=alt.name;img.src=alt.images[0];img.alt=alt.name;img.style.display='';const nm=pit.querySelector('.sn-promo-nm');if(nm)nm.textContent=alt.name;const pr=pit.querySelector('.sn-promo-pr');if(pr)pr.textContent='\u00a3'+Number(alt.price||0).toFixed(2)}else pit.remove();return}
+  const thumb=img.closest('.sn-hero-pics span');if(thumb)thumb.remove();
 },true);
 addEventListener('nb:auth',paintPc);
 
@@ -288,32 +473,105 @@ html,body{overflow-x:clip}
 body{background:#f5f6f7}
 #view.wrap{max-width:1200px}
 .sn{display:grid;gap:20px;padding:0 0 8px}
-.sn-hero{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0f766e;color:#fff}
-.sn-hero-in{max-width:1200px;margin:0 auto;padding:18px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
-.sn-hero-copy{min-width:0}
-.sn-lead{margin:0 0 10px;font-size:16px;line-height:1.35;color:#fff}
-.sn-lead b{font-weight:800}
-.sn-pcf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sn-pcf input{flex:1 1 180px;min-width:0;height:42px;border:1px solid #d1d5db;border-radius:6px;padding:0 12px;font:inherit;font-size:15px;text-transform:uppercase;background:#fff;color:#111827}
-.sn-pcf input::placeholder{text-transform:none;color:#6b7280}
-.sn-pcf input:focus{outline:2px solid #fff;outline-offset:1px;border-color:#fff}
-.sn-pcf button[type=submit]{height:42px;padding:0 16px;border:0;border-radius:6px;background:#ff6b4a;color:#fff;font:700 14px inherit;cursor:pointer}
-.sn-geo{height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.7);border-radius:6px;background:transparent;color:#fff;font:700 14px inherit;cursor:pointer}
-.sn-geo:hover{background:rgba(255,255,255,.1)}
-.sn-err{margin:8px 0 0;color:#ffe4dc;font-size:13px}
-.sn-hero-pics{display:flex;gap:8px}
-.sn-hero-pics span{width:72px;height:72px;background:#fff;border-radius:8px;display:grid;place-items:center;overflow:hidden}
-.sn-hero-pics img{width:86%;height:86%;object-fit:contain}
-.sn-pills{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+header.top{transition:background .25s ease,box-shadow .25s ease,border-color .25s ease}
+body.sn-home-top header.top{background:linear-gradient(180deg,rgba(11,19,36,.78) 0%,rgba(11,19,36,.44) 68%,rgba(11,19,36,0) 100%)!important;border-bottom-color:transparent!important;box-shadow:none!important}
+body.sn-home-top header.top .brand{background:transparent!important;padding:0;box-shadow:none!important}
+body.sn-home-top header.top .brand .word{color:#fff!important;text-shadow:0 2px 12px rgba(0,0,0,.45);letter-spacing:-.02em}
+body.sn-home-top header.top #sf.search{background:rgba(15,23,42,.42)!important;backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid rgba(255,255,255,.28)!important;border-radius:999px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 20px rgba(0,0,0,.18)!important;transition:background .2s ease,border-color .2s ease,box-shadow .2s ease}
+body.sn-home-top header.top #sf.search:focus-within{background:rgba(15,23,42,.62)!important;border-color:rgba(255,255,255,.55)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,0,0,.28)!important}
+body.sn-home-top header.top #sf.search svg{stroke:rgba(255,255,255,.88)!important;color:rgba(255,255,255,.88)!important}
+body.sn-home-top header.top #sf.search input{color:#fff!important}
+body.sn-home-top header.top #sf.search input::placeholder{color:rgba(255,255,255,.78)!important}
+body.sn-home-top header.top .loc,body.sn-home-top header.top .hbtn,body.sn-home-top header.top .acct,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav),body.sn-home-top header.top .top-in a:not(.brand){background:rgba(15,23,42,.40)!important;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(255,255,255,.26)!important;border-radius:999px!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px rgba(0,0,0,.16)!important;text-shadow:none!important;transition:background .18s ease,border-color .18s ease,transform .15s ease}
+body.sn-home-top header.top .loc:hover,body.sn-home-top header.top .hbtn:hover,body.sn-home-top header.top .acct:hover,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav):hover,body.sn-home-top header.top .top-in a:not(.brand):hover{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.48)!important;transform:translateY(-1px)}
+body.sn-home-top header.top .loc svg,body.sn-home-top header.top .hbtn svg,body.sn-home-top header.top .acct svg,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav) svg,body.sn-home-top header.top .top-in a:not(.brand) svg{stroke:#fff!important;color:#fff!important}
+body.sn-home-top header.top .loc b{color:#fff!important}
+body.sn-home-top .sn-catbar{background:rgba(11,19,36,.46);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%);border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+body.sn-home-top .sn-pill{background:transparent;border-color:transparent;color:rgba(255,255,255,.92);box-shadow:none}
+body.sn-home-top .sn-pill:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.16);color:#fff}
+body.sn-home-top .sn-pill.on{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+body.sn-home-top .sn-pill.on .sn-pimg{background:linear-gradient(135deg,#ff6b4a 0%,#f43f5e 100%);color:#fff;border-color:transparent;box-shadow:0 4px 16px rgba(255,107,74,.48)}
+body.sn-home-top .sn-pimg{background:rgba(255,255,255,.96);border-color:rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.24),0 0 0 2px rgba(255,255,255,.16)}
+body.sn-home-top .sn-catnav{background:rgba(15,23,42,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:rgba(255,255,255,.26);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+body.sn-home-top .sn-catnav:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5)}
+.sn-hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);margin-top:calc(var(--hdr-h,164px) * -1);padding-top:var(--hdr-h,164px);border-radius:0;min-height:600px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(11,19,36,.34) 0%,rgba(11,19,36,.28) 54%,rgba(11,19,36,.46) 100%),url('hero-highstreet-v2.jpg') center 48%/cover no-repeat;color:#fff;overflow:hidden}
+.sn-hero-in{width:100%;max-width:760px;margin:0 auto;padding:52px 20px 56px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:24px}
+.sn-hero-t{margin:0;font-size:clamp(32px,4.5vw,54px);line-height:1.1;font-weight:800;letter-spacing:-.025em;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.45)}
+.sn-hero-t u{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:6px}
+.sn-hero-card{width:100%;max-width:580px;background:rgba(11,19,36,.52);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);border:1px solid rgba(255,255,255,.24);color:#fff;border-radius:18px;padding:24px 28px 20px;box-shadow:0 24px 60px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16);text-align:left;box-sizing:border-box}
+.sn-hc-t{margin:0 0 5px;font-size:22px;font-weight:800;letter-spacing:-.02em;color:#fff}
+.sn-hc-sub{margin:0 0 16px;font-size:14px;color:rgba(255,255,255,.82)}
+.sn-pcf{display:flex;gap:10px;align-items:center}
+.sn-pcf input{flex:1 1 auto;min-width:0;height:48px;border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:0 16px;font:inherit;font-size:15px;font-weight:600;text-transform:uppercase;background:rgba(255,255,255,.14);color:#fff;transition:background .18s,border-color .18s}
+.sn-pcf input::placeholder{text-transform:none;color:rgba(255,255,255,.68);font-weight:400}
+.sn-pcf input:focus{outline:none;background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.62)}
+.sn-pcf button[type=submit]{flex:none;height:48px;padding:0 28px;border:0;border-radius:12px;background:linear-gradient(135deg,#ff6b4a 0%,#ff5533 100%);color:#fff;font:700 14.5px inherit;cursor:pointer;box-shadow:0 8px 22px rgba(255,107,74,.38);transition:transform .15s,box-shadow .15s,filter .15s}
+.sn-pcf button[type=submit]:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(255,107,74,.48);filter:brightness(1.05)}
+.sn-hero-act{margin:13px 0 0;display:flex;align-items:center}
+.sn-geo{padding:0;border:0;background:transparent;color:#5eead4;font:600 13.5px inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sn-geo:hover{color:#99f6e4;text-decoration:underline}
+.sn-err{margin:10px 0 0;color:#dc2626;font-size:13px;font-weight:600}
+@media(max-width:640px){.sn-hero{min-height:380px}.sn-hero-in{padding:36px 14px 40px;gap:18px}.sn-hero-card{padding:18px 18px 16px}.sn-pcf{flex-direction:column;align-items:stretch}.sn-pcf button[type=submit]{width:100%}}
+header.top #sf.search{flex:0 1 520px;width:100%;max-width:520px;margin:0 auto}
+.sn-catbar{width:100%;border-top:1px solid #eef0f2;border-bottom:1px solid #eef0f2;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:background .25s ease,border-color .25s ease}
+.sn-catwrap{width:100%;max-width:none;margin:0;padding:8px 20px;display:flex;align-items:center;gap:10px;box-sizing:border-box}
+.sn-catnav{flex:none;width:34px;height:34px;border:1px solid #e5e7eb;border-radius:999px;background:#fff;color:#374151;font:700 20px/1 inherit;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.07);transition:background .15s,transform .15s,border-color .15s}
+.sn-catnav:hover{background:#f3f4f6;color:#111827;transform:scale(1.05)}
+.sn-pills{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth;padding:2px 2px}
 .sn-pills::-webkit-scrollbar{display:none}
-.sn-pill{flex:none;height:36px;padding:0 14px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;font:600 13px inherit;cursor:pointer;white-space:nowrap}
-.sn-pill.on{background:#111827;border-color:#111827;color:#fff}
-.sn-sec{scroll-margin-top:88px}
+.sn-pill{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:92px;padding:7px 12px;border:1px solid transparent;border-radius:14px;background:transparent;color:#1e293b;font:600 12px/1.2 inherit;letter-spacing:-.01em;cursor:pointer;white-space:nowrap;transition:background .18s ease,border-color .18s ease,transform .16s ease,color .18s ease}
+.sn-pill:hover{background:#f1f5f9;transform:translateY(-2px)}
+.sn-pill.on{background:#f1f5f9;border-color:#e2e8f0;color:#0f172a;font-weight:700}
+.sn-pimg{width:44px;height:44px;border-radius:999px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;border:1px solid rgba(15,23,42,.08);color:#0f766e;box-shadow:0 2px 8px rgba(15,23,42,.07);transition:transform .18s ease,box-shadow .18s ease}
+.sn-pill:hover .sn-pimg{transform:scale(1.06)}
+.sn-pimg img{width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box}
+.sn-pill.on .sn-pimg-all{background:linear-gradient(135deg,#ff6b4a 0%,#f43f5e 100%);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(255,107,74,.38)}
+@media(max-width:640px){.sn-catnav{display:none}.sn-catwrap{padding:6px 10px}.sn-pill{min-width:80px;padding:6px 8px;font-size:11.5px}.sn-pimg{width:38px;height:38px}}
+.sn-sec{scroll-margin-top:172px}
 .sn-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
 .sn-h h1,.sn-h h2{margin:0;font-size:22px;letter-spacing:-.02em;color:#111827}
 .sn-count,.sn-more{font-size:14px;color:#4b5563}
 .sn-more{font-weight:700;color:#0f766e;text-decoration:none}
 .sn-more:hover{text-decoration:underline}
+.sn-ht{display:inline-flex;align-items:center;gap:8px}
+.sn-hic{color:#ff6b4a;flex:none}
+.sn-full{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:0 32px;box-sizing:border-box}
+.sn-row-wrap{position:relative}
+.sn-row{display:flex;gap:12px;overflow-x:auto;scroll-behavior:smooth;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;padding:4px 2px 12px;-webkit-overflow-scrolling:touch}
+.sn-row::-webkit-scrollbar{height:6px}
+.sn-row::-webkit-scrollbar-track{background:transparent}
+.sn-row::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+.sn-row .sn-pc{flex:0 0 calc((100% - 72px)/7);min-width:168px;scroll-snap-align:start;border-radius:10px;box-shadow:0 1px 6px rgba(15,23,42,.05);transition:transform .15s,box-shadow .15s}
+.sn-row .sn-pc:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,23,42,.09)}
+.sn-row .sn-pc{padding:0!important;height:auto!important}
+.sn-row .sn-pc .pim{position:relative!important;aspect-ratio:auto!important;height:124px!important;min-height:0!important;padding:0!important;background:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}
+.sn-row .sn-pc .pim img{position:static!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;padding:10px!important;object-fit:contain!important;box-sizing:border-box!important;display:block!important}
+.sn-row .sn-pc .pb{padding:6px 10px 9px!important;gap:3px!important;flex:0 0 auto!important}
+.sn-row .sn-pc .pn{font-size:12.5px;line-height:1.28;min-height:2.56em;font-weight:600}
+.sn-row .sn-pc .pr{font-size:14.5px;color:#0f172a}
+.sn-row .sn-pc .pmeta{font-size:11px}
+.sn-row .sn-pc .add{height:26px;min-width:42px;font-size:11.5px;padding:0 8px}
+.sn-rnav{position:absolute;top:46%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border:1px solid #e5e7eb;border-radius:999px;background:rgba(255,255,255,.95);color:#111827;font:700 20px/1 inherit;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,.14);transition:background .15s}
+.sn-rnav:hover{background:#fff}
+.sn-rprev{left:6px}
+.sn-rnext{right:6px}
+@media(max-width:760px){.sn-full{padding:0 12px}.sn-rnav{display:none}.sn-row .sn-pc{flex:0 0 156px;min-width:156px}.sn-row .sn-pc .pim{height:118px}}
+.sn-promo{position:relative;background:radial-gradient(circle at 82% 24%,rgba(20,184,166,.26),transparent 52%),radial-gradient(circle at 12% 88%,rgba(255,107,74,.20),transparent 48%),linear-gradient(115deg,#0b1929 0%,#102a3c 55%,#0e3838 100%);border-radius:20px;padding:34px 36px;display:grid;grid-template-columns:minmax(240px,330px) minmax(0,1fr);gap:32px;align-items:center;overflow:hidden;box-shadow:0 16px 40px rgba(11,25,41,.18)}
+.sn-promo-eyebrow{display:inline-block;margin:0 0 10px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#5eead4;font:700 11px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase}
+.sn-promo-copy h2{margin:0 0 10px;font-size:clamp(24px,2.5vw,32px);font-weight:800;letter-spacing:-.03em;color:#fff;line-height:1.12}
+.sn-promo-copy p{margin:0 0 22px;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.78)}
+.sn-promo-btn{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 22px;border-radius:999px;background:#fff;color:#0f172a;font:700 13.5px inherit;text-decoration:none;box-shadow:0 8px 20px rgba(0,0,0,.22);transition:background .15s,transform .15s}
+.sn-promo-btn:hover{background:#ff6b4a;color:#fff;transform:translateY(-1px)}
+.sn-promo-items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:stretch}
+.sn-promo-it{display:flex;flex-direction:column;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;padding:10px;text-decoration:none;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18);transition:transform .2s ease,background .2s ease,border-color .2s ease;min-width:0}
+.sn-promo-it:hover{transform:translateY(-4px);background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.32)}
+.sn-promo-img{height:106px;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden;border-radius:10px}
+.sn-promo-img img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:8px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}
+.sn-promo-meta{display:flex;flex-direction:column;gap:3px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);margin-top:6px}
+.sn-promo-nm{font-size:12px;font-weight:600;line-height:1.25;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sn-promo-pr{font-style:normal;font-size:13.5px;font-weight:800;color:#5eead4}
+@media(max-width:960px){.sn-promo{grid-template-columns:1fr;padding:26px 20px;gap:20px;text-align:center}.sn-promo-items{grid-template-columns:repeat(3,minmax(0,1fr))}.sn-promo-it:nth-child(n+4){display:none}}
+@media(max-width:560px){.sn-promo-items{grid-template-columns:repeat(2,minmax(0,1fr))}.sn-promo-it:nth-child(n+3){display:none}}
 .sn-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .sn-pc{display:flex;flex-direction:column;background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;min-width:0;cursor:pointer}
 .sn-pc .pim{aspect-ratio:1;background:#f3f4f6;display:grid;place-items:center}
@@ -367,10 +625,72 @@ body{background:#f5f6f7}
   .sn-how{align-items:flex-start}
   .sn-how ol{flex-direction:column;gap:6px}
 }
+.sn-sellband{position:relative;overflow:hidden;width:100%;min-height:212px;background:radial-gradient(circle at 86% 18%,rgba(20,184,166,.26) 0%,transparent 48%),radial-gradient(circle at 12% 88%,rgba(255,107,74,.20) 0%,transparent 46%),linear-gradient(125deg,#0b1324 0%,#111e38 52%,#0f2933 100%);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:42px 48px;display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap;box-sizing:border-box;box-shadow:0 18px 44px rgba(11,19,36,.18)}
+.sn-sell-glow{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.06) 0%,transparent 45%);pointer-events:none}
+.sn-sell-l{position:relative;z-index:1;max-width:680px;display:flex;flex-direction:column;gap:10px}
+.sn-sell-eyebrow{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;padding:5px 12px;border-radius:999px;background:rgba(20,184,166,.16);border:1px solid rgba(45,212,191,.35);color:#5eead4;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.sn-sellband h2{margin:0;font-size:30px;font-weight:800;color:#fff;letter-spacing:-.03em;line-height:1.15}
+.sn-sellband p{margin:0;font-size:15.5px;color:#cbd5e1;line-height:1.5;max-width:600px}
+.sn-sell-perks{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sn-sell-perks span{font-size:12.5px;font-weight:600;color:#e2e8f0;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;backdrop-filter:blur(8px)}
+.sn-sell-cta{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:22px 28px;backdrop-filter:blur(10px);min-width:250px}
+.sn-sell-cta small{font-size:12px;color:#94a3b8;text-align:center}
+.sn-sell-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#ff6b4a 0%,#ff5533 100%);color:#fff;font-weight:700;font-size:15.5px;padding:14px 32px;border-radius:999px;text-decoration:none;white-space:nowrap;box-shadow:0 8px 24px rgba(255,107,74,.38);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+.sn-sell-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(255,107,74,.48);filter:brightness(1.04)}
+.sn-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.sn-ti{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px}
+.sn-tic{width:42px;height:42px;border-radius:12px;background:#f0fdfa;color:#0f766e;display:grid;place-items:center;flex:none}
+.sn-ti strong{display:block;font-size:14px;font-weight:700;color:#0f172a;margin-bottom:2px}
+.sn-ti small{display:block;font-size:12.5px;color:#64748b;line-height:1.35}
+.sn-news{background:linear-gradient(110deg,#0f1f3d 0%,#162c54 60%,#1c3663 100%);border-radius:18px;padding:28px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;color:#fff}
+.sn-news-l{display:flex;align-items:center;gap:16px;flex:1 1 300px;min-width:0}
+.sn-news-ic{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;flex:none}
+.sn-news h2{margin:0 0 4px;font-size:20px;font-weight:800;color:#fff;letter-spacing:-.02em}
+.sn-news p{margin:0;font-size:14px;color:rgba(255,255,255,.78)}
+.sn-news-f{display:flex;align-items:center;background:#fff;border-radius:999px;padding:5px 5px 5px 18px;flex:1 1 320px;max-width:440px;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.sn-news-f input{flex:1 1 auto;min-width:0;height:38px;border:0;background:transparent;font:inherit;font-size:14px;color:#111827}
+.sn-news-f input:focus{outline:none}
+.sn-news-f button{flex:none;height:38px;padding:0 22px;border:0;border-radius:999px;background:#ff5a43;color:#fff;font:700 13.5px inherit;cursor:pointer;transition:background .15s}
+.sn-news-f button:hover{background:#e54832}
+.sn-news-msg{width:100%;margin:0;font-size:13px;color:#5eead4;font-weight:600}
+.sn-news-msg:empty{display:none}
+.sn-foot{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);margin-top:24px;background:#0b1324;color:rgba(255,255,255,.78);border-top:1px solid rgba(255,255,255,.08)}
+.sn-foot-in{max-width:1360px;margin:0 auto;padding:42px 28px 32px;display:grid;grid-template-columns:minmax(220px,1.5fr) repeat(3,minmax(140px,1fr));gap:28px}
+.sn-fb-logo{display:inline-block;font-size:22px;font-weight:800;color:#fff;text-decoration:none;letter-spacing:-.02em;margin-bottom:10px}
+.sn-fb-logo b{color:#ff6b4a}
+.sn-foot-brand p{margin:0;font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.68);max-width:320px}
+.sn-foot-col{display:flex;flex-direction:column;gap:8px}
+.sn-foot-col h3{margin:0 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#fff}
+.sn-foot-col a{font-size:13.5px;color:rgba(255,255,255,.72);text-decoration:none;transition:color .15s}
+.sn-foot-col a:hover{color:#fff}
+.sn-foot-bot{max-width:1360px;margin:0 auto;padding:16px 28px 24px;border-top:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:rgba(255,255,255,.55)}
+@media(max-width:900px){.sn-trust{grid-template-columns:repeat(2,minmax(0,1fr))}.sn-foot-in{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.sn-trust{grid-template-columns:1fr}.sn-sellband,.sn-news{padding:20px 18px}.sn-foot-in{grid-template-columns:1fr;padding:30px 18px 22px}.sn-foot-bot{padding:14px 18px 20px}}
+
+.sn-h-stack{flex-direction:column;align-items:flex-start;gap:3px}
+.sn-h-sub{margin:0;font-size:13.5px;color:#475569}
+.sn-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.sn-col-card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 10px rgba(15,23,42,.04);transition:transform .16s ease,box-shadow .16s ease}
+.sn-col-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.08)}
+.sn-col-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sn-col-h h3{margin:0;font-size:16px;font-weight:800;color:#0f172a;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sn-col-n{font-size:12px;color:#64748b;flex:none}
+.sn-col-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sn-col-it{aspect-ratio:1/1;background:#f8fafc;border:1px solid #f1f5f9;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;transition:border-color .15s}
+.sn-col-it:hover{border-color:#cbd5e1}
+.sn-col-it img{width:100%;height:100%;object-fit:contain;display:block}
+.sn-col-more{font-size:13px;font-weight:700;color:#0f766e;text-decoration:none;margin-top:auto}
+.sn-col-more:hover{text-decoration:underline}
+@media(max-width:1024px){.sn-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.sn-cols{grid-template-columns:1fr}}
 `;
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
+document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='sn-news-f')return;e.preventDefault();const inp=e.target.querySelector('input'),btn=e.target.querySelector('button'),msg=document.getElementById('sn-news-msg');const email=(inp&&inp.value||'').trim().toLowerCase();if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){if(msg)msg.textContent='Please enter a valid email address.';return}if(btn){btn.disabled=true;btn.textContent='Saving...'}try{if(typeof sb==='undefined'||!sb){if(msg)msg.textContent='Newsletter signup is temporarily unavailable.';return}const {error}=await sb.from('newsletter_subscribers').insert({email,postcode:(typeof S!=='undefined'&&S.pc)?S.pc:null,source:'homepage-newsletter'});if(error){if(error.code==='23505'){if(msg)msg.textContent='You are already subscribed — thanks!';if(inp)inp.value=''}else{if(msg)msg.textContent='Could not save right now. Please try again.'}}else{if(msg)msg.textContent='Subscribed! Watch your inbox for local ShopNip updates.';if(inp)inp.value=''}}catch(_){if(msg)msg.textContent='Could not save right now. Please try again.'}finally{if(btn){btn.disabled=false;btn.textContent='Sign Up'}}});
 paintPc();
+paintCats();
 paintStuck();
+window.addEventListener('scroll',syncHeroTop,{passive:true});
+window.addEventListener('resize',syncHeroTop,{passive:true});
 if(location.hash==='#shops')requestAnimationFrame(()=>document.getElementById('shops')?.scrollIntoView({block:'start'}));
 if(cur&&cur[0]==='home')render();
 })();
