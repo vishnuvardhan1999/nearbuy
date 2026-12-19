@@ -52,12 +52,13 @@ window.route=route=function(t,...a){
       if(want[0]==='products')pfFromURL();
       if(want[0]==='notfound'){_route('home');history.replaceState(null,'','/'+keepQS());return meta()}
       [t,...a]=want}}
+  const prevView=cur&&cur[0];
   if(t==='products'&&!restoring&&cur[0]!=='products')PN=48;
   const r=_route(t,...a);
   const url=pathFor(cur);
   if(url&&!restoring){const now=location.pathname+location.search;
     if(location.hash&&/^#(shop=|about|how|sell|faq|contact|seller-terms|terms|privacy|cookies|account)/.test(location.hash))history.replaceState({r:cur},'',url);
-    else if(url!==now)history.pushState({r:cur},'',url)}
+    else if(url!==now){if(prevView==='search'&&cur[0]==='search')history.replaceState({r:cur},'',url);else history.pushState({r:cur},'',url)}}
   meta();return r};
 addEventListener('popstate',()=>{const want=parse()||['home'];const el=$('#sheet');
   if(want[0]==='product'){openProduct(want[1]);return}
@@ -261,13 +262,13 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-copc]');if(!b
   catch(err){er.textContent='Sorry, we couldn’t find that postcode.';b.disabled=false;b.textContent='Check'}},true);
 
 // ---------- toasts at the top while a form, sheet or dialog is open ----------
-const tt=()=>{const a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);document.body.classList.toggle('tt',!!(f||$('#locm')||$('#sheet.on')||document.body.classList.contains('pf-open')))};
+const tt=()=>{const a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);document.body.classList.toggle('toast-top',!!(f||$('#locm')||$('#sheet.on')||document.body.classList.contains('pf-open')))};
 addEventListener('focusin',tt);addEventListener('focusout',()=>setTimeout(tt,0));new MutationObserver(tt).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
 
 // ---------- styles ----------
 const css=`
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-body.tt #toast{top:calc(14px + env(safe-area-inset-top));bottom:auto!important;transform:translate(-50%,-20px)}body.tt #toast.on{transform:translate(-50%,0)}
+body.toast-top #toast{top:calc(14px + env(safe-area-inset-top));bottom:auto!important;transform:translate(-50%,-20px)}body.toast-top #toast.on{transform:translate(-50%,0)}
 /* product cards: price first, quieter shop line, ready-by */
 .pc .pb{display:flex;flex-direction:column}.pc .pb>.pf{order:-1;margin:0 0 4px;padding-top:0}.pc .pr{font-size:17px}
 .pc .pmeta{font-size:10.5px;margin-top:3px;opacity:.9}.pc .pmeta svg{width:11px;height:11px}
