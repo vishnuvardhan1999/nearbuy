@@ -296,7 +296,7 @@ window.LOC={last:undefined,k(){return 'nb_loc:'+(A.user?.id||'guest')},
   set(me,pc){if(A.user)return this.save(me,pc);localStorage['nb_loc:guest']=JSON.stringify({me,pc})},
   async save(me,pc){const loc={pc,lat:me.lat,lng:me.lng};try{localStorage[this.k()]=JSON.stringify({me,pc})}catch(e){}A.user.user_metadata={...(A.user.user_metadata||{}),loc};try{await DB.saveLoc(loc)}catch(e){toast('We couldn’t save your postcode to your account. Please try again.')}},
   clear(){delete localStorage['nb_loc:guest'];delete localStorage[this.k()]},
-  hdr(){const e=document.getElementById('pc');if(e)e.textContent=S.pc||'Set your location'},
+  hdr(){const e=document.getElementById('pc');if(e)e.textContent=S.pc?S.pc+' · Change':'Enter postcode'},
   apply(){const u=A.user?.id||'guest';if(u===this.last)return this.hdr();const first=this.last===undefined;this.last=u;const l=this.get();
     if(l){S.me=l.me;S.pc=l.pc}else if(!first){S.me=null;S.pc=''}this.hdr();if(window.P4)P4.regroup();if(cur?.[0]==='home')render()}};
 window.setMe=setMe=function(me,pc){S.me=me;S.pc=pc;LOC.set(me,pc);LOC.hdr();closeLoc();if(window.P4)P4.regroup();render();if(A.user)toast('Delivery postcode saved to your account')};
