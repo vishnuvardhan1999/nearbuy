@@ -461,7 +461,11 @@ async function expireDue(){
     if(n)emit();return {expired:n,mock:true}
   }
   const c=db();if(!c||!c.rpc)return {expired:0};
-  try{const {data,error}=await c.rpc('expire_unaccepted_orders');if(error)return {error};if(data&&data.ids&&window.NBPay)data.ids.forEach(id=>NBPay.settle(id,'cancel'));return data||{expired:0}}catch(e){return {error:e}}
+  try{
+    const sess=c.auth?(await c.auth.getSession()).data.session:null;
+    if(!sess)return {expired:0};
+    const {data,error}=await c.rpc('expire_unaccepted_orders');if(error)return {error};if(data&&data.ids&&window.NBPay)data.ids.forEach(id=>NBPay.settle(id,'cancel'));return data||{expired:0}
+  }catch(e){return {error:e}}
 }
 function askRejectReason(){
   return new Promise(resolve=>{
