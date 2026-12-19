@@ -90,6 +90,7 @@ function locStrip(){
         </div>
         ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
       </div>
+      <a class="sn-hero-sell" href="${SU('register')}" data-sell>Own a local shop? Sell on ShopNip &rarr;</a>
     </div>
   </section>`;
 }
@@ -122,7 +123,7 @@ function paintCats(){
   const hdr=document.querySelector('header.top');
   if(!hdr)return;
   let bar=document.getElementById('sn-catbar');
-  const onHome=!cur||cur[0]==='home';
+  const onHome=(!cur||cur[0]==='home')&&!!S.pc;
   const html=onHome?catPills():'';
   if(!html){if(bar)bar.remove();syncHeroTop();return}
   if(!bar){bar=document.createElement('div');bar.id='sn-catbar';bar.className='sn-catbar';hdr.appendChild(bar)}
@@ -436,6 +437,7 @@ V.deals=function(){
 V.home=function(){
   paintPc();
   paintCats();
+  if(!S.pc)return `<div class="sn sn-welcome"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>${locStrip()}</div>`;
   return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
     ${locStrip()}${S.pc?shopsSec():''}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${S.pc?'':shopsSec()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
 };
@@ -789,6 +791,11 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-sc-btn{display:flex;align-items:center;justify-content:center;height:40px;border-radius:11px;background:#0f766e;color:#ffffff;font:700 13.5px/1 inherit;letter-spacing:-.01em}
 .sn-sc-btn.ghost{background:#f1f5f9;color:#334155}
 .sn-sc-promo{text-align:center;font-size:12px;font-weight:700;color:#047857;background:#ecfdf5;padding:5px 8px;border-radius:8px}
+/* Full-screen welcome banner when no postcode is set */
+.sn-welcome{min-height:calc(100dvh - 118px);display:flex;flex-direction:column}
+.sn-welcome .sn-hero{flex:1;min-height:calc(100dvh - 118px)!important;display:flex!important;align-items:center!important;justify-content:center!important;margin-bottom:0!important}
+.sn-hero-sell{margin-top:8px;color:rgba(236,253,245,.9);font:600 13.5px/1.3 inherit;text-decoration:none;border-bottom:1px solid rgba(236,253,245,.35);padding-bottom:2px}
+.sn-hero-sell:hover{color:#ffffff;border-bottom-color:#ffffff}
 /* Refined product card CTA & surface contrast */
 .sn-pc{border-color:#e6edf0!important;border-radius:12px!important}
 .sn-pc .add{border:1.5px solid #0f766e!important;background:#ffffff!important;color:#0f766e!important;border-radius:8px!important;transition:background .15s,color .15s}
