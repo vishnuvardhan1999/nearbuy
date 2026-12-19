@@ -1,8 +1,12 @@
-// Stripe REST helper. Test mode only. Never log the secret key.
+// Stripe REST helper. Accepts live or test secret keys. Never log the secret key.
+
+function isStripeSecret(key: string) {
+  return /^(sk|rk)_(live|test)_/.test(key);
+}
 
 export function stripeKey() {
   const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
-  if (!key.startsWith("sk_test_")) throw new Error("Card payments are in test mode only");
+  if (!isStripeSecret(key)) throw new Error("Stripe secret key is missing or invalid");
   return key;
 }
 
@@ -21,12 +25,11 @@ export async function stripe(path: string, body?: Record<string, string>, method
 }
 
 // Direct Debit (Bacs) helper. Uses STRIPE_DD_SECRET_KEY when set, otherwise STRIPE_SECRET_KEY.
-// A live key (sk_live_) is accepted ONLY through STRIPE_DD_SECRET_KEY, so the card-payment code above stays test-only.
 export function stripeDDKey() {
   const dd = Deno.env.get("STRIPE_DD_SECRET_KEY") || "";
-  if (dd.startsWith("sk_live_") || dd.startsWith("sk_test_")) return dd;
+  if (isStripeSecret(dd)) return dd;
   const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
-  if (!key.startsWith("sk_test_")) throw new Error("Direct Debit needs STRIPE_DD_SECRET_KEY (live) or a test key");
+  if (!isStripeSecret(key)) throw new Error("Direct Debit Stripe key is missing or invalid");
   return key;
 }
 

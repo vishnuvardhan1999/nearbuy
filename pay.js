@@ -1,4 +1,4 @@
-// ShopNip card payments (Stripe test mode). The publishable key is public. The secret stays on the server.
+// ShopNip card payments (Stripe). The publishable key is public. The secret stays on the server.
 (function(){
 const CFG=window.APP_CONFIG||{};
 const PK=CFG.STRIPE_PUBLISHABLE_KEY||'';

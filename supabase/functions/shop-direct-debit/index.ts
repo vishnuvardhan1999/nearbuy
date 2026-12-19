@@ -6,7 +6,7 @@
 // POST { status: true }  → current Direct Debit status only.
 // The monthly price comes from STRIPE_SUBSCRIPTION_PRICE_ID if set, otherwise from the Stripe price with
 // lookup_key "shopnip_seller_monthly_gbp", which is created here (£10.00 GBP monthly) if it is missing.
-// Secrets: STRIPE_DD_SECRET_KEY (live key; falls back to the test STRIPE_SECRET_KEY), DIRECT_DEBIT_ENABLED.
+// Secrets: STRIPE_DD_SECRET_KEY (falls back to STRIPE_SECRET_KEY), DIRECT_DEBIT_ENABLED.
 // Optional: SITE_URL. Deploy with verify_jwt = true. Status is written by the stripe-webhook function.
 import { CORS, json, admin, requireUser } from "../_shared/http.ts";
 import { stripeDD } from "../_shared/stripe.ts";

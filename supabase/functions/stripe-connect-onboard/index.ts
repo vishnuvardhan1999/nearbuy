@@ -1,7 +1,7 @@
 // Creates or reuses a Stripe Express account for the caller's shop and returns an Account Link.
 // Always re-reads charges_enabled from Stripe and saves it on the shop (does not rely only on the webhook).
 // Body { refresh: true } syncs status only and skips creating a new Account Link.
-// Test mode only. Secret: STRIPE_SECRET_KEY (already set). Never logged.
+// Secret: STRIPE_SECRET_KEY (live or test). Never logged.
 import { CORS, json, admin, requireUser } from "../_shared/http.ts";
 import { stripe } from "../_shared/stripe.ts";
 
