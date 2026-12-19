@@ -1,5 +1,5 @@
 // After the stock check, capture only the final total (never more than was authorised).
-// Decline, cancel and timeout cancel the PaymentIntent instead. Test mode only.
+// Decline, cancel and timeout cancel the PaymentIntent instead.
 import { CORS, json, admin, requireUser } from "../_shared/http.ts";
 import { stripe, pence } from "../_shared/stripe.ts";
 

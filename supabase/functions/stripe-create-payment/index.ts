@@ -1,6 +1,6 @@
 // PaymentIntent for an existing order. Amount and destination are read from the database, never from the client.
 // No commission: ShopNip charges shops a monthly subscription, so there is no application fee on orders.
-// Manual capture: the card is only charged when the shop accepts. Test mode only.
+// Manual capture: the card is only charged when the shop accepts.
 import { CORS, json, admin, requireUser } from "../_shared/http.ts";
 import { stripe, pence } from "../_shared/stripe.ts";
 

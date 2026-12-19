@@ -1,4 +1,4 @@
-// Refunds a captured card payment, never more than amount_paid - amount_refunded. Test mode only.
+// Refunds a captured card payment, never more than amount_paid - amount_refunded.
 import { CORS, json, admin, requireUser } from "../_shared/http.ts";
 import { pence, stripe } from "../_shared/stripe.ts";
 

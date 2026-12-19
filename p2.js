@@ -45,14 +45,15 @@ const DB=MOCK?{
   async bulk(ids,ch){for(let i=0;i<ids.length;i++)await this.updListing(ids[i],ch[i])},
   async shop(id){const base='id,name,address,postcode,lat,lng,phone,opening_hours,logo_url,cover_url,brand_color,delivery_options,active,status,created_at';
     const load=async sel=>{let {data,error}=await sb.from('shops').select(sel).eq('id',id).maybeSingle();
-      if(error&&/stripe_/i.test(error.message||'')&&sel!==base)return load(base);
+      // Anon cannot read stripe_account_id. Retry without Stripe columns on any select error.
+      if(error&&sel!==base)return load(base);
       if(data)return data;
       const sl=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
       if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){
         const {data:all}=await sb.from('shops').select(sel).eq('status','approved').limit(500);
         return (all||[]).find(x=>sl(x.name)===id||sl(x.name)+'-'+String(x.id).slice(0,8)===id)||null}
       return null};
-    return load(base+',stripe_charges_enabled,stripe_account_id')},
+    return load(base+',stripe_charges_enabled')},
   async shopListings(id){const {data:ok}=await sb.from('shops').select('id').eq('id',id).eq('status','approved').eq('active',true).maybeSingle();if(!ok)return [];const {data}=await sb.from('shop_listings').select('*').eq('shop_id',id).eq('active',true).gt('retail_price',0).order('name');return data||[]},
   async backfill(id){const {data}=await sb.rpc('backfill_shop_listings',{p_shop:id});return data||0}
 };

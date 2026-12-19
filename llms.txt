@@ -20,7 +20,7 @@
 1. Set your postcode to see approved independent shops near you (currently Watford, Hertfordshire, UK).
 2. Add items to a basket. Each basket is for one shop.
 3. Choose click & collect or local delivery (each shop sets its own delivery area and fee, shown at checkout).
-4. Pay the shop directly on collection or on delivery. ShopNip does not take card payments yet.
+4. Pay by card when the shop takes cards, or pay the shop on collection or delivery. A card is charged only when the shop accepts, and only for the final total.
 5. Click & collect orders get a collection PIN. Give the PIN to the shop when you collect; the shop checks it before handing the order over. Keep it private.
 6. You can cancel until the shop accepts the order; after that, contact the shop.
 
