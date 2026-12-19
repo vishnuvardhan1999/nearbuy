@@ -57,8 +57,9 @@ function paintPc(){
 function pcardHome(p,opts){
   const showDist=opts&&opts.dist,shop=shopName(p),d=prodDist(p);
   const meta=[shop,showDist&&d!=null?fmi(d):''].filter(Boolean).join(' · ');
+  const load=opts&&opts.eager?'eager':'lazy';
   return `<article class="pc sn-pc" data-psku="${esc(p.sku)}" data-lid="${esc(p.listing_id||'')}">
-    <div class="pim"><img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fb></div>
+    <div class="pim"><img loading="${load}" decoding="async" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fb></div>
     <div class="pb">
       <div class="pn">${esc(p.name)}</div>
       <div class="pf"><span class="pr">${gbp(p.price)}</span>${qtyBtn(p)}</div>
@@ -254,12 +255,17 @@ const _render=render;
 render=function(){_render();paintPc();if(window.syncSteppers)syncSteppers()};
 const _route=route;
 route=function(t){if(t==='home'){const q=document.getElementById('q');if(q)q.value=''}const r=_route.apply(this,arguments);paintPc();return r};
+function swapBroken(card){
+  const sku=card&&card.dataset.psku;if(!sku||BAD.has(sku))return;
+  BAD.add(sku);
+  const used=new Set([...document.querySelectorAll('.sn-pc[data-psku]')].map(c=>c.dataset.psku));
+  const next=stocked().find(p=>!used.has(p.sku));
+  if(next)card.outerHTML=pcardHome(next,{dist:!!card.closest('#nearby,#all-products')});
+  else card.remove();
+}
 document.addEventListener('error',e=>{
   const img=e.target;if(!img||img.tagName!=='IMG')return;
-  const card=img.closest('.sn-pc[data-psku]');if(!card)return;
-  const sku=card.dataset.psku;if(!sku||BAD.has(sku))return;
-  BAD.add(sku);img.style.visibility='hidden';
-  clearTimeout(window.__snBad);window.__snBad=setTimeout(()=>{if(cur&&cur[0]==='home')render()},40);
+  const card=img.closest('.sn-pc[data-psku]');if(card)swapBroken(card);
 },true);
 addEventListener('nb:auth',paintPc);
 
@@ -324,7 +330,7 @@ body{background:#f5f6f7}
 .sn-empty{margin:0;padding:20px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;color:#4b5563}
 .sn-morewrap{text-align:center;margin-top:16px}
 .sn-morebtn{height:42px;padding:0 20px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font:700 14px inherit;cursor:pointer}
-.sn-how{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px}
+.sn-how{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 72px 14px 16px}
 .sn-how ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px}
 .sn-how li b{font-size:14px;font-weight:600;color:#111827}
 .sn-sell{font-size:14px;font-weight:700;color:#0f766e;text-decoration:none}
