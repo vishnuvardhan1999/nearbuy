@@ -87,15 +87,38 @@ function regularsAccountHTML(){
 V.account=function(){
   if(!LIVE&&!MOCK)return `<section class="sec"><div class="sh"><h2>Account</h2></div><div class="panel">Accounts need Supabase configured in config.js.</div></section>`;
   if(!A.user){const su=A.tab==='signup';
-    return `<section class="sec narrow"><div class="sh"><h2>${su?'Create your account':'Welcome back'}</h2></div>
-    <div class="seg"><button data-act="tab" data-v="login" class="${su?'':'on'}">Log in</button><button data-act="tab" data-v="signup" class="${su?'on':''}">Sign up</button></div>
-    <form class="panel form" data-form="${su?'signup':'login'}">${msg()}
-     ${su?field('f_name','Your name','autocomplete="name" required'):''}
-     ${field('f_email','Email','type="email" autocomplete="email" required')}
-     ${field('f_pw','Password','type="password" minlength="8" autocomplete="'+(su?'new':'current')+'-password" required')}
-     <button class="btn full">${su?'Create account':'Log in'}</button>${su?'<p class="agree">By creating an account you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>':''}</form>
-    <p class="xlink">Are you a shop? <a href="${window.SELLER_URL?SELLER_URL(su?'signup':'login'):'seller.html#'+(su?'signup':'login')}">Seller ${su?'sign up':'login'}</a></p>
-    ${window.Ninja?`<div class="atg" style="margin-top:18px">${Ninja.toggleRow()}</div>`:''}</section>`}
+    const sellerHref=window.SELLER_URL?SELLER_URL(su?'signup':'login'):'seller.html#'+(su?'signup':'login');
+    return `<section class="sn-auth">
+      <div class="sn-auth-hero">
+        <div class="sn-auth-hero-in">
+          <span class="sn-auth-pill">ShopNip · Local UK High Street</span>
+          <p>Order from independent shops near you for same-day pickup or local delivery.</p>
+        </div>
+      </div>
+      <div class="sn-auth-card">
+        <h2>${su?'Create your ShopNip account':'Login to your account'}</h2>
+        <p class="sn-auth-sub">${su?'Checkout quickly and earn 1 reward point for every £1 spent':'Checkout quickly and earn ShopNip Reward Points'}</p>
+        <form class="form sn-auth-form" data-form="${su?'signup':'login'}">${msg()}
+          ${su?field('f_name','Your name','autocomplete="name" placeholder="Full name" required'):''}
+          ${field('f_email','Email','type="email" autocomplete="email" placeholder="you@example.com" required')}
+          <label class="fl sn-pw-fl"><span>Password</span><div class="sn-pw-wrap"><input id="f_pw" type="password" minlength="8" autocomplete="${su?'new':'current'}-password" placeholder="${su?'At least 8 characters':'Your password'}" required><button type="button" class="sn-pw-eye" data-pweye aria-label="Show password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <button class="sn-auth-btn primary" type="submit">&rarr; ${su?'Create Account':'Login'}</button>
+          ${su?'<p class="agree">By creating an account you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>':'<div class="sn-auth-forgot"><button type="button" class="sn-link-btn" data-pwreset>Forgotten your password?</button></div>'}
+        </form>
+        ${su?`<div class="sn-auth-div"></div><p class="sn-auth-sw">Already have an account? <button type="button" class="sn-link-btn" data-act="tab" data-v="login">Login here</button></p>`:`<div class="sn-auth-div"></div>
+          <div class="sn-auth-create">
+            <h3>Create a ShopNip Account</h3>
+            <div class="sn-auth-perks">
+              <div><span class="sn-perk-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><b>Earn Rewards</b><small>1 pt per £1 spent</small></div>
+              <div><span class="sn-perk-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></span><b>Fast Checkout</b><small>Saved details</small></div>
+              <div><span class="sn-perk-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span><b>Local Deals</b><small>Nearby offers</small></div>
+            </div>
+            <button type="button" class="sn-auth-btn coral" data-act="tab" data-v="signup">&rarr; Create Account</button>
+          </div>`}
+      </div>
+      <p class="sn-auth-seller">Own a local shop? <a href="${sellerHref}">Seller ${su?'sign up':'login'} &rarr;</a></p>
+      ${window.Ninja?`<div class="sn-auth-ninja">${Ninja.toggleRow()}</div>`:''}
+    </section>`}
   const owner=A.profile?.role==='owner'||!!A.shop,nm=A.profile?.full_name||'',ck=window.CK?CK.get():{};
   const OR=window.P3?.orders?.()||{list:[],loaded:true};if(!OR.loaded&&OR.load)setTimeout(OR.load);
   const ol=OR.list||[],last=ol[0],SL={placed:'Placed',accepted:'Accepted',ready:'Ready to collect',out_for_delivery:'Out for delivery',completed:'Completed',rejected:'Declined',cancelled:'Cancelled'};
@@ -321,3 +344,52 @@ window.P2={A,DB,M,MOCK,Q,refresh,toast,go,async init(){if(MOCK)await seedMock();
   const v=Q.get('view')||(location.hash==='#account'?'account':'');if(v){if(v==='addprod'){await catalog();A.aq=Q.get('q')||'pen'}if(v==='signup')A.tab='signup';if(['signup','login','signin'].includes(v))A.authPage=true;window.P2_START=['signup','login','signin'].includes(v)?'account':v}},
   register(){go('register')}};
 })();
+
+// ShopNip upgraded login/signup helpers & styles
+document.addEventListener('click',async e=>{
+  const eye=e.target.closest('[data-pweye]');
+  if(eye){const i=document.getElementById('f_pw');if(i){const show=i.type==='password';i.type=show?'text':'password';eye.setAttribute('aria-label',show?'Hide password':'Show password')}return}
+  const rst=e.target.closest('[data-pwreset]');
+  if(rst){e.preventDefault();const em=(document.getElementById('f_email')?.value||'').trim();
+    if(!em){A.msg='Enter your email address above first, then tap Forgotten your password.';A.msgKind='err';render();document.getElementById('f_email')?.focus();return}
+    if(typeof sb==='undefined'||!sb){A.msg='Password reset is unavailable right now.';A.msgKind='err';render();return}
+    try{const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+'/account'});if(error)throw error;A.msg='We sent a password reset link to '+em+'. Check your inbox.';A.msgKind='ok';render()}
+    catch(err){A.msg=err.message||'Could not send reset link. Please try again.';A.msgKind='err';render()}}
+});
+(function(){if(document.getElementById('snauthcss'))return;const s=document.createElement('style');s.id='snauthcss';s.textContent=`
+.sn-auth{padding:0 0 36px}
+.sn-auth-hero{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:26px 16px 64px;text-align:center;color:#fff;background:radial-gradient(55% 120% at 88% 12%,rgba(255,107,74,.28) 0%,transparent 58%),linear-gradient(135deg,#094a45 0%,#0f766e 58%,#115e59 100%)}
+.sn-auth-hero-in{max-width:460px;margin:0 auto}
+.sn-auth-pill{display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);font:700 12px/1.1 inherit;color:#ecfdf5}
+.sn-auth-hero p{margin:10px 0 0;font-size:14px;line-height:1.4;color:rgba(236,253,245,.92)}
+.sn-auth-card{position:relative;z-index:2;max-width:440px;margin:-44px auto 0;background:#ffffff;border:1px solid #e2eaee;border-radius:20px;padding:24px 22px 22px;box-shadow:0 16px 40px rgba(15,23,42,.1)}
+.sn-auth-card h2{margin:0;text-align:center;font-size:22px;font-weight:800;letter-spacing:-.02em;color:#0f172a}
+.sn-auth-sub{margin:6px 0 18px;text-align:center;font-size:13.5px;color:#64748b}
+.sn-auth-form{gap:12px}
+.sn-auth-form .fl span{font-size:12.5px;font-weight:700;color:#334155}
+.sn-auth-form input{height:46px;border:1.5px solid #dbe4ea;border-radius:12px;padding:0 14px;font-size:15px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.sn-auth-form input:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.13)}
+.sn-pw-wrap{position:relative;display:flex;align-items:center}
+.sn-pw-wrap input{width:100%;padding-right:44px}
+.sn-pw-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#64748b;display:grid;place-items:center;cursor:pointer;border-radius:8px}
+.sn-pw-eye:hover{color:#0f766e;background:#f0fdfa}
+.sn-auth-btn{width:100%;height:48px;border:0;border-radius:12px;font:800 15px/1 inherit;letter-spacing:-.01em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,background .15s,box-shadow .15s}
+.sn-auth-btn.primary{background:#0f766e;color:#fff;box-shadow:0 8px 20px rgba(15,118,110,.22)}
+.sn-auth-btn.primary:hover{background:#0b5f59;transform:translateY(-1px)}
+.sn-auth-btn.coral{background:#ff6b4a;color:#fff;box-shadow:0 8px 20px rgba(255,107,74,.26)}
+.sn-auth-btn.coral:hover{background:#e85636;transform:translateY(-1px)}
+.sn-auth-forgot{text-align:center;margin-top:4px}
+.sn-link-btn{border:0;background:none;padding:2px 4px;font:600 13px/1.3 inherit;color:#0f766e;text-decoration:underline;cursor:pointer}
+.sn-auth-div{height:1px;background:#eef2f5;margin:18px 0}
+.sn-auth-create h3{margin:0 0 14px;text-align:center;font-size:17px;font-weight:800;color:#0f172a}
+.sn-auth-perks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;text-align:center}
+.sn-perk-ic{width:38px;height:38px;margin:0 auto 6px;border-radius:12px;background:#fff4f0;color:#ff6b4a;display:grid;place-items:center}
+.sn-auth-perks b{display:block;font-size:12.5px;color:#0f172a}
+.sn-auth-perks small{display:block;font-size:11px;color:#64748b;margin-top:2px}
+.sn-auth-sw{margin:0;text-align:center;font-size:13.5px;color:#475569}
+.sn-auth-seller{margin:16px auto 0;text-align:center;font-size:13.5px;color:#475569}
+.sn-auth-seller a{color:#0f766e;font-weight:700;text-decoration:none}
+.sn-auth-seller a:hover{text-decoration:underline}
+.sn-auth-ninja{max-width:440px;margin:14px auto 0}
+@media(max-width:480px){.sn-auth-card{margin:-40px 10px 0;padding:20px 16px}}
+`;document.head.appendChild(s)})();
