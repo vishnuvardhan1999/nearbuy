@@ -175,6 +175,7 @@ function promoBanner(){
     </div>
   </section>`;
 }
+function fmt12(t){if(!t||!/^\d{2}:\d{2}/.test(t))return t||'';const [hh,mm]=t.split(':').map(Number);const ap=hh>=12?'pm':'am';const h12=hh%12||12;return mm?h12+':'+String(mm).padStart(2,'0')+ap:h12+ap}
 function shopCard(s){
   const L=live().filter(p=>sids(p).some(id=>String(id)===String(s.id)));
   const img=s.cover_url||s.logo_url||L[0]?.images?.[0]||'';
@@ -185,6 +186,7 @@ function shopCard(s){
   if(!st.unknown)tags.push(`<span class="sn-tag ${st.open?'ok':'off'}">${esc(st.open?'Open':'Closed')}</span>`);
   if(d.collect!==false)tags.push('<span class="sn-tag">Free Pickup</span>');
   if(d.delivery){const fee=d.delivery_fee??d.fee??s.delivery_fee;tags.push('<span class="sn-tag">'+(fee!=null&&!isNaN(+fee)?(+fee===0?'Free Delivery':'Delivery £'+Number(fee).toFixed(2)):'Local Delivery')+'</span>');}
+  if(d.delivery&&(d.order_cutoff||(d.delivery_start&&d.delivery_end))){const bits=[];if(d.order_cutoff)bits.push('Order by '+fmt12(d.order_cutoff));if(d.delivery_start&&d.delivery_end)bits.push('Delivers '+fmt12(d.delivery_start)+'–'+fmt12(d.delivery_end));tags.push('<span class="sn-tag">'+esc(bits.join(' · '))+'</span>');}
   const place=[areaOf(s),s.dist!=null?fmi(s.dist):''].filter(Boolean).join(' · ');
   return `<a class="sn-shop" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
     <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
@@ -486,6 +488,10 @@ body.sn-home-top header.top .loc,body.sn-home-top header.top .hbtn,body.sn-home-
 body.sn-home-top header.top .loc:hover,body.sn-home-top header.top .hbtn:hover,body.sn-home-top header.top .acct:hover,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav):hover,body.sn-home-top header.top .top-in a:not(.brand):hover{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.48)!important;transform:translateY(-1px)}
 body.sn-home-top header.top .loc svg,body.sn-home-top header.top .hbtn svg,body.sn-home-top header.top .acct svg,body.sn-home-top header.top .top-in button:not(.sn-pill):not(.sn-catnav) svg,body.sn-home-top header.top .top-in a:not(.brand) svg{stroke:#fff!important;color:#fff!important}
 body.sn-home-top header.top .loc b{color:#fff!important}
+body.sn-home-top header.top .acm button,body.sn-home-top header.top .acm a{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:10px!important;box-shadow:none!important;color:#0f172a!important;transform:none!important}
+body.sn-home-top header.top .acm button:hover,body.sn-home-top header.top .acm a:hover{background:#f4f6f8!important;transform:none!important}
+body.sn-home-top header.top .acm a.p29sw{color:#0f766e!important}
+body.sn-home-top header.top .acm button.so{color:#e11d48!important}
 body.sn-home-top .sn-catbar{background:rgba(11,19,36,.46);backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%);border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.18)}
 body.sn-home-top .sn-pill{background:transparent;border-color:transparent;color:rgba(255,255,255,.92);box-shadow:none}
 body.sn-home-top .sn-pill:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.16);color:#fff}

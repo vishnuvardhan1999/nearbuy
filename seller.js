@@ -216,7 +216,16 @@ function regView(){const want=(()=>{try{return localStorage.nb_want||''}catch(_)
     <label><span>Phone</span><input name="phone" type="tel" autocomplete="tel"></label>
     <div class="fl"><span>Opening hours</span>${HP?HP.html('r_hours',''):'<input name="opening_hours" placeholder="Mon–Sat 9am–6pm">'}</div>
     <label><span><input type="checkbox" name="collect" checked> Click &amp; collect</span></label>
-    <label><span><input type="checkbox" name="delivery"> Local delivery</span></label>
+    <label><span><input type="checkbox" name="delivery" data-reg-del> Local delivery</span></label>
+    <div id="reg-del-sched" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin:4px 0 6px">
+      <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:8px">Local delivery schedule</div>
+      <label style="margin-bottom:8px"><span>Take same-day orders until (cut-off time)</span><input name="order_cutoff" type="time" value="14:00"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label><span>Deliver between (from)</span><input name="delivery_start" type="time" value="15:00"></label>
+        <label><span>and (to)</span><input name="delivery_end" type="time" value="19:00"></label>
+      </div>
+      <small style="display:block;margin-top:6px;color:#64748b;font-size:12px">Orders placed after the cut-off time go into your next delivery window. You can edit these anytime in Shop settings.</small>
+    </div>
     <label><span>Trade account email (the email you order wholesale with)</span><input name="trade" type="email" required></label>
     <label><span>What products would you like listed in your shop? <small>(optional)</small></span><textarea name="want" rows="3" maxlength="2000" placeholder="e.g. balloons, greeting cards, exercise books, parcel tape">${esc(want)}</textarea></label>
     <label class="lp-agree"><input type="checkbox" name="terms" required> <span>I agree to the <a href="/seller-terms#agree" target="_blank" rel="noopener">ShopNip seller terms</a></span></label>
@@ -469,6 +478,8 @@ PAGES.settings=()=>{const s=D.shop,d=s.delivery_options||{};
      <label class="tg"><span><b>Click &amp; collect</b><small>Customers collect and pay in store</small></span><span class="sw"><input type="checkbox" name="collect" ${d.collect!==false?'checked':''}><i></i></span></label>
      <label class="tg"><span><b>Local delivery</b><small>You deliver; customers pay on delivery</small></span><span class="sw"><input type="checkbox" name="delivery" ${d.delivery?'checked':''}><i></i></span></label>
      <div class="row2"><label class="fld"><span>Radius (miles)</span><input name="delivery_radius_miles" type="number" min="0" step="0.5" value="${+(d.delivery_radius_miles??5)||0}"></label><label class="fld"><span>Delivery fee (£)</span><input name="delivery_fee" type="number" min="0" step="0.01" value="${(+(d.delivery_fee??0)).toFixed(2)}"></label></div>
+     <label class="fld"><span>Take same-day delivery orders until (cut-off time)</span><input name="order_cutoff" type="time" value="${esc(d.order_cutoff||'14:00')}"><small class="mut">e.g. 14:00 (2pm). Orders placed after this move to your next delivery day.</small></label>
+     <div class="row2"><label class="fld"><span>Deliver between (from)</span><input name="delivery_start" type="time" value="${esc(d.delivery_start||'15:00')}"></label><label class="fld"><span>and (to)</span><input name="delivery_end" type="time" value="${esc(d.delivery_end||'19:00')}"></label></div>
      <label class="fld"><span>Time to pack an order (minutes)</span><input name="prep_minutes" type="number" min="5" max="90" step="1" value="${+(d.prep_minutes||15)}"><small class="mut">Added to the drive time to give the customer a promised time.</small></label></div></div>
     <div class="card fs"><div class="chd"><h3>Branding</h3></div><div class="cb">
      <div class="upl"><span class="lgp">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>Logo</b><small class="mut">Square, at least 256px</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="logo" hidden></label></div>
@@ -554,8 +565,8 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
    catch(er){D.ui.busy=false;D.ui.aok=false;D.ui.amsg=er.message||'Something went wrong';render()}return}
   if(f.id==='regf'){e.preventDefault();const F=new FormData(f),b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Submitting…';
    try{const pc=(F.get('postcode')||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));if(!j.result)throw new Error('We could not find that UK postcode.');
-    const del=!!F.get('delivery'),col=!!F.get('collect');if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');
-    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15}};
+    const del=!!F.get('delivery'),col=!!F.get('collect');if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');if(del){const ds=(F.get('delivery_start')||'').trim(),de=(F.get('delivery_end')||'').trim();if(ds&&de&&de<=ds)throw new Error('Delivery end time must be after the start time.');}
+    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15,order_cutoff:del?((F.get('order_cutoff')||'14:00').trim()):null,delivery_start:del?((F.get('delivery_start')||'15:00').trim()):null,delivery_end:del?((F.get('delivery_end')||'19:00').trim()):null}};
     if(!F.get('terms'))throw new Error('Tick I agree to the ShopNip seller terms to register your shop.');
     const tryCreate=async()=>{try{return await API.createShop(r)}catch(er){const m=er.message||'';if(/terms_/.test(m)&&('terms_accepted_at' in r)){delete r.terms_accepted_at;delete r.terms_version;return tryCreate()}if(/location_source|location_set_at/.test(m)){delete r.location_source;delete r.location_set_at;return tryCreate()}if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}throw er}};
     const x=await tryCreate();
@@ -565,13 +576,15 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
    const alertMobile=(F.get('alert_mobile')||'').trim();
    const order_alerts={sms:!!F.get('alert_sms'),whatsapp:!!F.get('alert_whatsapp'),call:!!F.get('alert_call'),mobile:alertMobile};
    if((order_alerts.sms||order_alerts.whatsapp||order_alerts.call)&&!(window.P33&&P33.toE164(alertMobile))){toast('Enter a UK mobile number for order alerts, for example 07700 900123');return}
+   const delOn=!!F.get('delivery'),dStart=(F.get('delivery_start')||'').trim(),dEnd=(F.get('delivery_end')||'').trim();if(delOn&&dStart&&dEnd&&dEnd<=dStart){toast('Delivery end time must be after the start time');return}
    const prep=Math.min(90,Math.max(5,+F.get('prep_minutes')||15));
    const r={id:s.id,name:F.get('name').trim(),phone:F.get('phone').trim(),address:F.get('address').trim(),postcode:F.get('postcode').trim().toUpperCase(),opening_hours:F.get('opening_hours').trim(),bluepark_customer_email:F.get('bluepark_customer_email').trim().toLowerCase(),
-    delivery_options:{...(s.delivery_options||{}),collect:!!F.get('collect'),delivery:!!F.get('delivery'),delivery_radius_miles:+F.get('delivery_radius_miles')||0,delivery_fee:+F.get('delivery_fee')||0,prep_minutes:prep,order_alerts}};
+    delivery_options:{...(s.delivery_options||{}),collect:!!F.get('collect'),delivery:!!F.get('delivery'),delivery_radius_miles:+F.get('delivery_radius_miles')||0,delivery_fee:+F.get('delivery_fee')||0,prep_minutes:prep,order_cutoff:(F.get('order_cutoff')||'').trim()||null,delivery_start:(F.get('delivery_start')||'').trim()||null,delivery_end:(F.get('delivery_end')||'').trim()||null,order_alerts}};
    if(pcI.dataset.lat){r.lat=+pcI.dataset.lat;r.lng=+pcI.dataset.lng;r.location_source=pcI.dataset.src||'device';r.location_set_at=new Date().toISOString()}
    else if(!s.lat){try{const g=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(r.postcode)).then(x=>x.json());if(g.result){r.lat=g.result.latitude;r.lng=g.result.longitude;r.postcode=g.result.postcode;r.location_source='postcode';r.location_set_at=new Date().toISOString()}}catch(_){}}
    if(r.bluepark_customer_email!==(s.bluepark_customer_email||'')){if(!confirm('Changing your wholesale email sends your shop for re-approval. Continue?'))return;r._tradeChanged=true}
    try{let x;try{x=await API.saveShop(r)}catch(er){if(!/location_source|location_set_at/.test(er.message||''))throw er;delete r.location_source;delete r.location_set_at;x=await API.saveShop(r)}D.shop={...s,...x};toast('Shop settings saved');rerender()}catch(er){toast(er.message||'Could not save')}}});
+document.addEventListener('change',e=>{if(e.target&&e.target.matches('[data-reg-del]')){const b=document.getElementById('reg-del-sched');if(b)b.style.display=e.target.checked?'block':'none'}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(D.ui.drawer||D.ui.cat)){D.ui.drawer=null;D.ui.cat=false;rerender()}});
 const _local=location.hostname==='127.0.0.1'||location.hostname==='localhost'||location.hostname==='::1';
 if('serviceWorker' in navigator&&!MOCK&&!_local)navigator.serviceWorker.register('sw.js').catch(()=>{});

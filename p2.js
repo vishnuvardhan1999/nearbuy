@@ -303,7 +303,7 @@ window.setMe=setMe=function(me,pc){S.me=me;S.pc=pc;LOC.set(me,pc);LOC.hdr();clos
 function closeLoc(){document.getElementById('locm')?.remove()}
 /* signed-in customers change their postcode only from Account settings; anywhere else sends them there with the dialog open */
 window.askPostcode=askPostcode=function(fromAccount){closeLoc();
-  if(A.user&&fromAccount!==true){A.authPage=false;route('account');return setTimeout(()=>askPostcode(true))}
+  
   const acct=!!A.user,d=document.createElement('div');d.id='locm';d.innerHTML=`<style>
 #locm{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(10,20,20,.5);padding:16px}#locm .lcard{display:block;background:#fff;border-radius:18px;max-width:420px;width:100%;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.25);position:relative}
 #locm h3{margin:0 0 6px;font-size:20px}#locm p{margin:0 0 14px;color:#64748b;font-size:14px}#locm .lrow{display:flex;gap:8px}#locm input{flex:1;padding:12px 14px;border:1px solid #d5dbd9;border-radius:12px;font:inherit;text-transform:uppercase}
