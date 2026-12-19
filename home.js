@@ -123,7 +123,7 @@ function paintCats(){
   const hdr=document.querySelector('header.top');
   if(!hdr)return;
   let bar=document.getElementById('sn-catbar');
-  const onHome=(!cur||cur[0]==='home')&&!!S.pc;
+  const onHome=(!cur||cur[0]==='shops')&&!!S.pc;
   const html=onHome?catPills():'';
   if(!html){if(bar)bar.remove();syncHeroTop();return}
   if(!bar){bar=document.createElement('div');bar.id='sn-catbar';bar.className='sn-catbar';hdr.appendChild(bar)}
@@ -437,7 +437,7 @@ V.deals=function(){
 V.home=function(){
   paintPc();
   paintCats();
-  if(!S.pc)return `<div class="sn sn-welcome"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>${locStrip()}</div>`;
+  /* the postcode welcome now lives at / (welcome.js); /shops shows the full local shops home even before a postcode is set */
   return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
     ${locStrip()}${S.pc?shopsSec():''}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${S.pc?'':shopsSec()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
 };
