@@ -14,7 +14,7 @@ V.home=function(){
   const img=(n,cls)=>'<img class="wl-p '+cls+'" src="'+A+n+'.webp" alt="" aria-hidden="true" decoding="async" draggable="false">';
   return '<section class="wl" aria-label="Welcome to ShopNip"><div class="wl-stage">'
    +img('notebook','wl-notebook')+img('giftbag','wl-giftbag')+img('balloons','wl-balloons')
-   +img('bread','wl-bread')+img('milk','wl-milk')+img('chocolate','wl-chocolate')+img('card','wl-card')
+   +img('stationery','wl-stationery')+img('parcel-box','wl-parcel')+img('bubble-wrap','wl-bubble')+img('mailing-bag','wl-mailer')
    +'<div class="wl-in"><h1 class="wl-h">Local shops<br>to your door</h1>'
    +'<p class="wl-sub">Same-day pickup &amp; local delivery</p>'
    +'<form class="wl-form" id="wl-form" autocomplete="on" novalidate>'
@@ -58,6 +58,7 @@ document.body.appendChild(drawer);
 function syncShell(){
   const isWelcome=!!cur&&cur[0]==='home';
   document.body.classList.toggle('is-welcome',isWelcome);
+  if(isWelcome){const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--wl-hh',hd.offsetHeight+'px')}
   if(!isWelcome)closeDrawer();
   const n=S.basket.reduce((a,b)=>a+(+b.qty||0),0);
   document.querySelectorAll('[data-wl-bc]').forEach(e=>{e.textContent=n;e.classList.toggle('hidden',!n)});
@@ -67,6 +68,7 @@ function syncShell(){
 const _route=route;window.route=route=function(...a){const r=_route.apply(this,a);syncShell();return r};
 const _render=render;render=function(...a){const r=_render.apply(this,a);syncShell();return r};
 addEventListener('nb:auth',syncShell);
+addEventListener('resize',syncShell);
 
 /* old in-page #shops / #home links */
 function hashFix(){const h=location.hash;if(/^#shops$/i.test(h)&&(location.pathname.replace(/\/+$/,'')||'/')==='/'){history.replaceState(history.state,'','/shops'+location.search);route('shops')}}

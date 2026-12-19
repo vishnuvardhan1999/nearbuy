@@ -60,42 +60,49 @@ body.is-welcome main#view{max-width:none!important;width:100%!important;padding:
 .wl-err{margin:0;background:#fff;color:#b91c1c;font:700 13.5px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;padding:8px 12px;border-radius:10px}
 .wl-p{position:absolute;z-index:2;pointer-events:none;user-select:none;filter:drop-shadow(0 14px 18px rgba(2,30,28,.28));height:auto}
 
-/* mobile: dome fills the screen under the header */
+/* Full-bleed emerald hero: edge to edge, fills the viewport under the white header.
+   overflow stays visible so items near the top arch are never sliced. */
+.wl-stage{overflow:visible}
+.wl{display:flex;flex-direction:column}
+.wl-stage{width:100%;flex:1}
 @media (max-width:768px){
- .wl{padding:22px 0 0}
- .wl-stage{min-height:calc(100dvh - 64px - 22px);border-radius:50% 50% 0 0/64px 64px 0 0;display:flex;flex-direction:column}
- .wl-in{padding:clamp(96px,17vh,150px) 20px 250px;gap:0;flex:1}
+ .wl{padding:18px 0 0}
+ .wl-stage{min-height:calc(100svh - var(--wl-hh,64px) - 18px);border-radius:50% 50% 0 0/56px 56px 0 0;display:flex;flex-direction:column}
+ .wl-in{padding:clamp(104px,18vh,160px) 20px 230px;gap:0;flex:1}
  .wl-h{font-size:clamp(38px,11.2vw,48px)}
  .wl-sub{font-size:15.5px;margin:14px 0 26px;opacity:.95}
  .wl-form{max-width:330px;gap:14px}
- .wl-notebook{width:27%;max-width:118px;left:5%;top:14px;transform:rotate(-14deg)}
- .wl-giftbag{width:24%;max-width:104px;right:5%;top:10px;transform:rotate(8deg)}
+ .wl-notebook{width:27%;max-width:118px;left:5%;top:-10px;transform:rotate(-14deg)}
+ .wl-giftbag{width:24%;max-width:104px;right:5%;top:-14px;transform:rotate(8deg)}
  .wl-balloons{width:16%;max-width:68px;left:-1%;top:50%}
- .wl-bread{width:31%;max-width:132px;left:-2%;bottom:118px;transform:rotate(-6deg)}
- .wl-chocolate{width:17%;max-width:74px;left:27%;bottom:34px;transform:rotate(-18deg)}
- .wl-milk{width:13%;max-width:56px;right:25%;bottom:26px}
- .wl-card{width:24%;max-width:104px;right:2%;bottom:112px;transform:rotate(7deg)}
+ .wl-parcel{width:32%;max-width:136px;left:2%;bottom:92px;transform:rotate(-4deg)}
+ .wl-stationery{width:24%;max-width:100px;left:30%;bottom:22px;transform:rotate(-8deg)}
+ .wl-bubble{width:27%;max-width:112px;right:27%;bottom:20px;transform:rotate(10deg)}
+ .wl-mailer{width:25%;max-width:106px;right:2%;bottom:104px;transform:rotate(8deg)}
 }
 @media (max-width:768px) and (max-height:700px){
- .wl-in{padding-top:84px;padding-bottom:210px}
- .wl-bread{bottom:96px}.wl-card{bottom:86px}
+ .wl-in{padding-top:90px;padding-bottom:190px}
+ .wl-parcel{bottom:70px}.wl-mailer{bottom:80px}
 }
 
-/* desktop: centred dome on white canvas */
+/* desktop: full viewport width and height */
 @media (min-width:769px){
- .wl{padding:18px 24px 40px}
- .wl-stage{max-width:960px;margin:0 auto;border-radius:50% 50% 44px 44px/150px 150px 44px 44px;min-height:min(640px,calc(100dvh - 150px));display:flex;align-items:center;justify-content:center}
- .wl-in{width:100%;padding:150px 40px 70px}
- .wl-h{font-size:clamp(52px,5.6vw,76px)}
+ .wl{padding:26px 0 0}
+ .wl-stage{max-width:none;margin:0;border-radius:50% 50% 0 0/120px 120px 0 0;min-height:calc(100svh - var(--wl-hh,72px) - 26px);display:flex;align-items:center;justify-content:center}
+ .wl-in{width:100%;padding:120px 40px 150px}
+ .wl-h{font-size:clamp(52px,5.4vw,78px)}
  .wl-sub{font-size:21px;margin:18px 0 30px;opacity:.95}
  .wl-form{max-width:360px;gap:16px}
- .wl-notebook{width:19%;max-width:180px;left:11%;top:6px;transform:rotate(-14deg)}
- .wl-giftbag{width:16%;max-width:150px;right:10%;top:4px;transform:rotate(8deg)}
- .wl-balloons{width:13%;max-width:124px;left:3.5%;top:40%}
- .wl-bread{width:22%;max-width:210px;left:2%;bottom:6%}
- .wl-chocolate{width:14%;max-width:130px;left:22%;bottom:4%;transform:rotate(-16deg)}
- .wl-milk{width:8.5%;max-width:82px;right:22%;bottom:4%}
- .wl-card{width:14%;max-width:136px;right:3%;bottom:7%;transform:rotate(7deg)}
+ .wl-notebook{width:15%;max-width:200px;left:9%;top:-18px;transform:rotate(-14deg)}
+ .wl-giftbag{width:12%;max-width:160px;right:10%;top:-22px;transform:rotate(8deg)}
+ .wl-balloons{width:9%;max-width:120px;left:4%;top:42%}
+ .wl-stationery{width:11%;max-width:150px;right:4.5%;top:40%;transform:rotate(6deg)}
+ .wl-parcel{width:17%;max-width:230px;left:4%;bottom:5%;transform:rotate(-3deg)}
+ .wl-bubble{width:15%;max-width:210px;left:25%;bottom:4%;transform:rotate(-12deg)}
+ .wl-mailer{width:14%;max-width:190px;right:5%;bottom:5%;transform:rotate(8deg)}
+}
+@media (min-width:769px) and (max-height:760px){
+ .wl-in{padding-top:100px;padding-bottom:120px}
 }
 
 /* mobile menu drawer */
