@@ -936,13 +936,20 @@ body[data-page="checkout"] #view{padding-bottom:160px}
 }
 
 /* sn-header: thin practical shopper bar */
+html,body{overflow-x:clip}
 header.top{
+  position:sticky;
+  top:0;
+  z-index:50;
   background:#fff;
   -webkit-backdrop-filter:none;
   backdrop-filter:none;
   color:#111827;
   border-bottom:1px solid #e5e7eb;
   box-shadow:none;
+}
+header.top.is-stuck{
+  box-shadow:0 2px 10px rgba(16,32,56,.1);
 }
 header.top .ticker,
 header.top .mega,

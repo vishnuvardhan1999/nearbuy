@@ -68,17 +68,27 @@ function pcardHome(p,opts){
   </article>`;
 }
 
+function heroPics(){
+  const pics=mixCats(stocked(),4);
+  if(pics.length<3)return '';
+  return `<div class="sn-hero-pics" aria-hidden="true">${pics.map(p=>`<span><img loading="eager" decoding="async" src="${esc(p.images[0])}" alt="" data-fbhide></span>`).join('')}</div>`;
+}
 function locStrip(){
-  if(S.pc)return '';
-  return `<section class="sn-loc" aria-label="Find shops near you">
-    <p class="sn-lead">Order from local shops for pickup or local delivery.</p>
-    <form class="sn-pcf" id="sn-pcf" autocomplete="on">
-      <label class="vh" for="sn-pc">UK postcode</label>
-      <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="e.g. WD25 8HL" maxlength="8">
-      <button type="submit">Find nearby</button>
-      <button type="button" class="sn-geo" data-sn-geo>Use my location</button>
-    </form>
-    ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
+  const set=!!S.pc;
+  return `<section class="sn-hero" aria-label="Find shops near you">
+    <div class="sn-hero-in">
+      <div class="sn-hero-copy">
+        <p class="sn-lead">${set?`Showing shops near <b>${esc(S.pc)}</b>`:'Order from local shops for pickup or local delivery.'}</p>
+        <form class="sn-pcf" id="sn-pcf" autocomplete="on">
+          <label class="vh" for="sn-pc">UK postcode</label>
+          <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="e.g. WD25 8HL" maxlength="8" value="${esc(S.pc||'')}">
+          <button type="submit">${set?'Change':'Find nearby'}</button>
+          <button type="button" class="sn-geo" data-sn-geo>Use my location</button>
+        </form>
+        ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
+      </div>
+      ${heroPics()}
+    </div>
   </section>`;
 }
 function catPills(){
@@ -252,9 +262,11 @@ document.addEventListener('change',e=>{
 });
 
 const _render=render;
-render=function(){_render();paintPc();if(window.syncSteppers)syncSteppers()};
+render=function(){_render();paintPc();paintStuck();if(window.syncSteppers)syncSteppers()};
 const _route=route;
-route=function(t){if(t==='home'){const q=document.getElementById('q');if(q)q.value=''}const r=_route.apply(this,arguments);paintPc();return r};
+route=function(t){if(t==='home'){const q=document.getElementById('q');if(q)q.value=''}const r=_route.apply(this,arguments);paintPc();paintStuck();return r};
+function paintStuck(){const h=document.querySelector('header.top');if(h)h.classList.toggle('is-stuck',scrollY>4)}
+addEventListener('scroll',paintStuck,{passive:true});
 function swapBroken(card){
   const sku=card&&card.dataset.psku;if(!sku||BAD.has(sku))return;
   BAD.add(sku);
@@ -272,18 +284,26 @@ addEventListener('nb:auth',paintPc);
 const css=`
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html,body{overflow-x:clip}
 body{background:#f5f6f7}
 #view.wrap{max-width:1200px}
-.sn{display:grid;gap:28px;padding:16px 0 8px}
-.sn-loc{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px}
-.sn-lead{margin:0 0 10px;font-size:15px;color:#1f2937}
+.sn{display:grid;gap:20px;padding:0 0 8px}
+.sn-hero{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:#0f766e;color:#fff}
+.sn-hero-in{max-width:1200px;margin:0 auto;padding:18px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.sn-hero-copy{min-width:0}
+.sn-lead{margin:0 0 10px;font-size:16px;line-height:1.35;color:#fff}
+.sn-lead b{font-weight:800}
 .sn-pcf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sn-pcf input{flex:1 1 180px;min-width:0;height:42px;border:1px solid #d1d5db;border-radius:6px;padding:0 12px;font:inherit;font-size:15px;text-transform:uppercase;background:#fff}
-.sn-pcf input::placeholder{text-transform:none}
-.sn-pcf input:focus{outline:2px solid #0f766e;outline-offset:1px;border-color:#0f766e}
-.sn-pcf button[type=submit]{height:42px;padding:0 16px;border:0;border-radius:6px;background:#0f766e;color:#fff;font:700 14px inherit;cursor:pointer}
-.sn-geo{height:42px;padding:0 4px;border:0;background:none;color:#0f766e;font:600 14px inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.sn-err{margin:8px 0 0;color:#b42318;font-size:13px}
+.sn-pcf input{flex:1 1 180px;min-width:0;height:42px;border:1px solid #d1d5db;border-radius:6px;padding:0 12px;font:inherit;font-size:15px;text-transform:uppercase;background:#fff;color:#111827}
+.sn-pcf input::placeholder{text-transform:none;color:#6b7280}
+.sn-pcf input:focus{outline:2px solid #fff;outline-offset:1px;border-color:#fff}
+.sn-pcf button[type=submit]{height:42px;padding:0 16px;border:0;border-radius:6px;background:#ff6b4a;color:#fff;font:700 14px inherit;cursor:pointer}
+.sn-geo{height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.7);border-radius:6px;background:transparent;color:#fff;font:700 14px inherit;cursor:pointer}
+.sn-geo:hover{background:rgba(255,255,255,.1)}
+.sn-err{margin:8px 0 0;color:#ffe4dc;font-size:13px}
+.sn-hero-pics{display:flex;gap:8px}
+.sn-hero-pics span{width:72px;height:72px;background:#fff;border-radius:8px;display:grid;place-items:center;overflow:hidden}
+.sn-hero-pics img{width:86%;height:86%;object-fit:contain}
 .sn-pills{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
 .sn-pills::-webkit-scrollbar{display:none}
 .sn-pill{flex:none;height:36px;padding:0 14px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;font:600 13px inherit;cursor:pointer;white-space:nowrap}
@@ -336,18 +356,21 @@ body{background:#f5f6f7}
 .sn-sell{font-size:14px;font-weight:700;color:#0f766e;text-decoration:none}
 .sn-sell:hover{text-decoration:underline}
 @media(max-width:900px){.sn-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:900px){.sn-hero-pics{display:none}}
 @media(max-width:640px){
-  .sn{gap:20px;padding-top:12px}
+  .sn{gap:16px}
+  .sn-hero-in{padding:14px 16px}
   .sn-h h2{font-size:19px}
   .sn-pcf{display:grid;grid-template-columns:1fr auto}
   .sn-pcf input{grid-column:1/-1}
-  .sn-geo{justify-self:start}
+  .sn-geo{justify-self:stretch;text-align:center}
   .sn-how{align-items:flex-start}
   .sn-how ol{flex-direction:column;gap:6px}
 }
 `;
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
 paintPc();
+paintStuck();
 if(location.hash==='#shops')requestAnimationFrame(()=>document.getElementById('shops')?.scrollIntoView({block:'start'}));
 if(cur&&cur[0]==='home')render();
 })();
