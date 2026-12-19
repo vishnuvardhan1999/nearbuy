@@ -69,7 +69,8 @@ function pcardHome(p,opts){
 }
 
 function locStrip(){
-  const set=!!S.pc;
+  if(S.pc)return '';
+  const set=false;
   return `<section class="sn-hero" aria-label="Find shops near you">
     <div class="sn-hero-in">
       <span class="sn-hero-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Same-day pickup &amp; local delivery</span>
@@ -179,35 +180,68 @@ function promoBanner(){
   </section>`;
 }
 function fmt12(t){if(!t||!/^\d{2}:\d{2}/.test(t))return t||'';const [hh,mm]=t.split(':').map(Number);const ap=hh>=12?'pm':'am';const h12=hh%12||12;return mm?h12+':'+String(mm).padStart(2,'0')+ap:h12+ap}
-function shopCard(s){
+function shopCard(s,mode){
   const L=live().filter(p=>sids(p).some(id=>String(id)===String(s.id)));
-  const img=s.cover_url||s.logo_url||L[0]?.images?.[0]||'';
+  const img=s.logo_url||s.cover_url||L[0]?.images?.[0]||'';
   const st=s._st||shopStatus(s);
   const d=s.delivery_options||{};
   const n=shopCount(s.id);
-  const tags=[];
-  if(!st.unknown)tags.push(`<span class="sn-tag ${st.open?'ok':'off'}">${esc(st.open?'Open':'Closed')}</span>`);
-  if(d.collect!==false)tags.push('<span class="sn-tag">Free Pickup</span>');
-  if(d.delivery){const fee=d.delivery_fee??d.fee??s.delivery_fee;tags.push('<span class="sn-tag">'+(fee!=null&&!isNaN(+fee)?(+fee===0?'Free Delivery':'Delivery £'+Number(fee).toFixed(2)):'Local Delivery')+'</span>');}
-  if(d.delivery&&(d.order_cutoff||(d.delivery_start&&d.delivery_end))){const bits=[];if(d.order_cutoff)bits.push('Order by '+fmt12(d.order_cutoff));if(d.delivery_start&&d.delivery_end)bits.push('Delivers '+fmt12(d.delivery_start)+'–'+fmt12(d.delivery_end));tags.push('<span class="sn-tag">'+esc(bits.join(' · '))+'</span>');}
-  const place=[areaOf(s),s.dist!=null?fmi(s.dist):''].filter(Boolean).join(' · ');
-  return `<a class="sn-shop" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
-    <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
-    <span class="sn-shop-b">
-      <strong>${esc(s.name)}</strong>
-      ${place?`<small>${esc(place)}</small>`:''}
-      <span class="sn-tags">${tags.join('')}</span>
-      <em>${n} item${n===1?'':'s'}</em>
-    </span>
+  const isClosed=!st.unknown&&!st.open;
+  const isDel=mode==='delivery';
+  const fee=d.delivery_fee??d.fee??s.delivery_fee;
+  const feeNum=fee!=null&&!isNaN(+fee)?+fee:null;
+  const freeOver=d.free_delivery_over!=null&&+d.free_delivery_over>0?+d.free_delivery_over:null;
+  const minOrd=d.min_order!=null&&+d.min_order>0?+d.min_order:null;
+  let eta='Ready in 30 mins';
+  if(isDel){
+    if(d.delivery_start&&d.delivery_end)eta=fmt12(d.delivery_start)+'–'+fmt12(d.delivery_end);
+    else if(d.order_cutoff)eta='Order by '+fmt12(d.order_cutoff);
+    else if(d.prep_minutes)eta=d.prep_minutes+'–'+(+d.prep_minutes+20)+' mins';
+    else eta='Same-day delivery';
+  }else if(d.prep_minutes){eta='Collect in '+d.prep_minutes+' mins';}
+  const distTxt=s.dist!=null?fmi(s.dist):(areaOf(s)||'Local');
+  const minTxt=isDel?(minOrd?'Min £'+minOrd.toFixed(0):'No min order'):'No min order';
+  const feeTxt=isDel?(feeNum===0?'Free delivery':feeNum!=null?'£'+feeNum.toFixed(2)+' delivery':'Local delivery'):'Free pickup';
+  const cta=isClosed?'View Store':(isDel?'Shop Delivery':'Click & Collect');
+  const promo=isDel&&freeOver?'Free delivery over £'+freeOver.toFixed(0):(isDel&&d.order_cutoff?'Order by '+fmt12(d.order_cutoff)+' for today':(n?n+' live item'+(n===1?'':'s')+' in stock':'No hidden service fees'));
+  return `<a class="sn-shop sn-scard${isClosed?' is-closed':''}" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
+    <div class="sn-sc-top">
+      <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
+      <div class="sn-sc-head">
+        <div class="sn-sc-row"><strong>${esc(s.name)}</strong>${!st.unknown?`<span class="sn-tag ${st.open?'ok':'off'}">${st.open?'Open':'Closed'}</span>`:''}</div>
+        ${areaOf(s)?`<small class="sn-sc-area">${esc(areaOf(s))}</small>`:''}
+        <div class="sn-sc-grid">
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${esc(eta)}</span>
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>${esc(distTxt)}</span>
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>${esc(minTxt)}</span>
+          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>${esc(feeTxt)}</span>
+        </div>
+      </div>
+    </div>
+    <div class="sn-sc-foot">
+      <span class="sn-sc-btn${isClosed?' ghost':''}">${cta} &rarr;</span>
+      <span class="sn-sc-promo">${esc(promo)}</span>
+    </div>
   </a>`;
 }
 function shopsSec(){
   const list=listShops();
   if(!list.length)return '';
-  const title=S.pc?`Shops near ${esc(outcode(S.pc))}`:'Local shops on ShopNip';
-  return `<section class="sn-sec" id="shops" aria-label="${title}">
-    <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order directly from one local shop to avoid extra delivery charges.</p></div>
-    <div class="sn-shops">${list.map(shopCard).join('')}</div>
+  const title=S.pc?`Local shops near ${esc(S.pc)}`:'Local shops on ShopNip';
+  const del=[],col=[],cls=[];
+  list.forEach(s=>{
+    const st=s._st||shopStatus(s);
+    const d=s.delivery_options||{};
+    if(!st.unknown&&!st.open){cls.push(s);return}
+    if(d.delivery)del.push(s);
+    else col.push(s);
+  });
+  const grp=(label,clsName,items,mode)=>items.length?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3><div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div></div>`:'';
+  return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="${title}">
+    <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order direct from independent local shops &mdash; no hidden service fees.</p></div>
+    ${grp('Stores for delivery','is-del',del,'delivery')}
+    ${grp('Stores for click &amp; collect','is-col',col,'collect')}
+    ${grp('Closed right now','is-cls',cls,'collect')}
   </section>`;
 }
 
@@ -403,14 +437,14 @@ V.home=function(){
   paintPc();
   paintCats();
   return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
-    ${locStrip()}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${sellBanner()}${shopsSec()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
+    ${locStrip()}${S.pc?shopsSec():''}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${S.pc?'':shopsSec()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
 };
 
 async function applyPostcode(v){
   HF.pcErr='';
   try{
     const r=await lookupPostcode(v);
-    setMe({lat:r.lat,lng:r.lng},r.pc);
+    setMe({lat:r.lat,lng:r.lng},r.pc);requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'smooth'}));
   }catch(err){
     HF.pcErr='Sorry, we could not find that postcode.';
     if(cur&&cur[0]==='home')render();
@@ -730,6 +764,31 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-geo{color:#0f766e!important;background:transparent!important;border:0!important;font:700 13px/1.2 inherit!important;padding:4px 8px!important;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .sn-geo:hover{color:#094a45!important;text-decoration:underline}
 .sn-err{margin:8px 8px 2px!important;color:#dc2626!important;font-size:13px!important;font-weight:600}
+/* Grouped local shop cards (Snappy-beating 2x2 grid, clean ShopNip teal/mint) */
+.sn-shops-sec{margin-top:10px}
+.sn-sgrp{margin-top:14px}.sn-sgrp:first-of-type{margin-top:8px}
+.sn-sgrp-h{margin:0 0 10px;font-size:15px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:6px}
+.sn-sgrp-h span{font-weight:600;color:#64748b;font-size:13px}
+.sn-sgrp-h.is-del{color:#0f766e}.sn-sgrp-h.is-cls{color:#b91c1c}
+.sn-shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.sn-scard{display:flex!important;flex-direction:column!important;gap:12px!important;padding:14px!important;background:#ffffff!important;border:1px solid #e2eaee!important;border-radius:16px!important;box-shadow:0 2px 10px rgba(15,23,42,.04);text-decoration:none;color:#0f172a;transition:transform .15s,box-shadow .15s,border-color .15s}
+.sn-scard:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.08);border-color:#99d5cc!important}
+.sn-scard.is-closed{opacity:.78}
+.sn-sc-top{display:flex;gap:12px;align-items:flex-start}
+.sn-scard .sn-shop-ph{width:64px!important;height:64px!important;border-radius:14px!important;flex:none;background:#f0fdfa;border:1px solid #d5eee9;display:grid;place-items:center;overflow:hidden}
+.sn-scard .sn-shop-ph img{width:100%;height:100%;object-fit:cover}
+.sn-scard .sn-shop-ph b{font-size:24px;color:#0f766e}
+.sn-sc-head{flex:1;min-width:0}
+.sn-sc-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sn-sc-row strong{font-size:16px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sn-sc-area{display:block;font-size:12.5px;color:#64748b;margin-top:2px}
+.sn-sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:10px}
+.sn-sc-grid span{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#334155;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sn-sc-grid svg{flex:none;color:#0f766e}
+.sn-sc-foot{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.sn-sc-btn{display:flex;align-items:center;justify-content:center;height:40px;border-radius:11px;background:#0f766e;color:#ffffff;font:700 13.5px/1 inherit;letter-spacing:-.01em}
+.sn-sc-btn.ghost{background:#f1f5f9;color:#334155}
+.sn-sc-promo{text-align:center;font-size:12px;font-weight:700;color:#047857;background:#ecfdf5;padding:5px 8px;border-radius:8px}
 /* Refined product card CTA & surface contrast */
 .sn-pc{border-color:#e6edf0!important;border-radius:12px!important}
 .sn-pc .add{border:1.5px solid #0f766e!important;background:#ffffff!important;color:#0f766e!important;border-radius:8px!important;transition:background .15s,color .15s}

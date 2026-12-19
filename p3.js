@@ -178,10 +178,10 @@ V.basket=function(){
       <b class="bk-line">${gbp(b.price*b.qty)}</b>
       <button type="button" class="bk-rm" data-o="rm" data-i="${i}" aria-label="Remove ${esc(b.name)}">${svg('bin')}</button></div></div>
   </article>`).join('')}</div>
-  <aside class="bk-sum"><h3>Order summary</h3><p class="bk-sum-shop">${esc(s.shop_name)}</p>
+  <aside class="bk-sum"><h3>Order summary</h3><p class="bk-sum-shop">${esc(s.shop_name)}</p>${(()=>{const sh=(S.shops||[]).find(x=>String(x.id)===String(s.shop_id));const d=sh?.delivery_options||{};const freeOver=d.free_delivery_over&&+d.free_delivery_over>0?+d.free_delivery_over:0;const minOrd=d.min_order&&+d.min_order>0?+d.min_order:0;let out='';if(d.delivery&&freeOver){const rem=Math.max(0,freeOver-tot),pct=Math.min(100,Math.round(tot/freeOver*100));out+=rem>0?`<div class="bk-prog"><div class="bk-prog-t">Spend <b>${gbp(rem)}</b> more for <b>FREE delivery</b></div><div class="bk-prog-bar"><i style="width:${pct}%"></i></div></div>`:`<div class="bk-prog ok">You&#8217;ve unlocked <b>FREE delivery</b>!</div>`}else if(d.delivery&&+(d.delivery_fee||0)===0){out+=`<div class="bk-prog ok"><b>FREE local delivery</b> from this shop!</div>`}if(d.delivery&&minOrd&&tot<minOrd){out+=`<div class="bk-prog warn">Add <b>${gbp(minOrd-tot)}</b> more for delivery (min ${gbp(minOrd)}), or choose free Click &amp; Collect.</div>`}return out})()}
     <div class="line"><span>${n} item${n===1?'':'s'}</span><span>${gbp(tot)}</span></div>
     <div class="line tot"><span>Subtotal</span><b>${gbp(tot)}</b></div>
-    <p class="hint">Delivery, if offered, is added at checkout. Pay by card when the shop takes cards, or pay the shop on collection or delivery. Prices are confirmed by the shop when you order.</p>
+    <p class="hint">No hidden bag or service fees. Delivery, if offered, is shown clearly at checkout. Pay by card or at the door/counter.</p>
     <button class="btn full big" data-o="checkout">Go to checkout</button></aside></div>
   <div class="bk-bar" role="region" aria-label="Basket total"><div class="bk-bar-in"><small>${n} item${n===1?'':'s'}</small><b>${gbp(tot)}</b></div><button type="button" class="btn big" data-o="checkout">Go to checkout</button></div>
 </section>`};
@@ -444,3 +444,5 @@ document.addEventListener('change',async e=>{
   finally{t.disabled=false}
 });
 })();
+
+;(function(){if(document.getElementById('bkprogcss'))return;const s=document.createElement('style');s.id='bkprogcss';s.textContent='.bk-prog{margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:12.5px;color:#9a3412}.bk-prog.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}.bk-prog.warn{background:#fefce8;border-color:#fde68a;color:#854d0e}.bk-prog-t{margin-bottom:6px}.bk-prog-bar{height:7px;border-radius:999px;background:#ffedd5;overflow:hidden}.bk-prog-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff6b4a,#f97316);border-radius:999px;transition:width .25s ease}';document.head.appendChild(s)})();
