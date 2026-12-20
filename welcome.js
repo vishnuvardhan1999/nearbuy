@@ -46,8 +46,8 @@ function drawDrawer(){
    +'<a href="/products" data-wl-go="/products">All products</a>'+catList().map(([l])=>'<a href="/products?cat='+encodeURIComponent(l)+'" data-wl-go="/products?cat='+encodeURIComponent(l)+'">'+escA(l)+'</a>').join('')+'</div></details>'
    +'<a class="wl-dr" href="/about" data-wl-go="/about"><span>About Us</span>'+chev+'</a>'
    +'<a class="wl-dr" href="'+SU('register')+'" data-wl-ext><span>Sell on ShopNip</span>'+chev+'</a>'
-   +'<a class="wl-dr" href="/account" data-wl-go="/account"><span>'+(signed?'My Account':'Log\u2060in')+'</span><svg class="wl-chev" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>'
    +'<a class="wl-dr" href="/basket" data-wl-go="/basket"><span>Basket</span><span class="wl-bic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 14H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>'+(n?'<b class="wl-badge">'+n+'</b>':'')+'</span></a>'
+   +'<a class="wl-dr wl-dr-login" href="/account" data-wl-go="/account"><span>'+(signed?'My Account':'Log\u2060in')+'</span><svg class="wl-chev" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>'
    +'</nav>';
 }
 function openDrawer(){drawDrawer();drawer.hidden=false;requestAnimationFrame(()=>drawer.classList.add('on'));document.body.classList.add('wl-drawer-open');document.getElementById('wl-burger')?.setAttribute('aria-expanded','true');setTimeout(()=>drawer.querySelector('.wl-x')?.focus(),60)}

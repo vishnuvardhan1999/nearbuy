@@ -265,7 +265,7 @@ PAGES.orders=function(...a){
 async function toggleOos(id){
   const l=D.L.find(x=>String(x.id)===String(id));if(!l)return;
   const oos=(+l.stock||0)<=0;
-  const ch=oos?{stock:l._prevStock>0?l._prevStock:1,active:true}:{stock:0,active:false};
+  const ch=oos?{stock:l._prevStock>0?l._prevStock:1}:{stock:0};
   if(!oos)l._prevStock=+l.stock||1;
   try{await API.updListing(l.id,ch);Object.assign(l,ch);toast(oos?'Back in stock':'Marked out of stock and hidden');rr()}
   catch(e){toast(e.message||'Could not update stock')}

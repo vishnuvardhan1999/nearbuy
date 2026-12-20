@@ -11,7 +11,7 @@ const fmi=d=>d==null?'':(d<0.1?'Under 0.1 mi':d.toFixed(1)+' mi');
 const outcode=pc=>String(pc||'').trim().split(/\s+/)[0]||'';
 const inStock=p=>p.stock==null||p.stock>0;
 const PAGE=24;
-const HF={cat:'',shop:'',max:'',sort:'',shown:PAGE,pcErr:'',store:''};
+const HF={cat:'',shop:'',max:'',sort:'',shown:PAGE,pcErr:'',store:'',stype:''};
 const BAD=new Set();
 
 const distOf=s=>S.me&&s&&s.lat!=null&&s.lng!=null?miles(S.me,s):null;
@@ -28,10 +28,25 @@ function areaOf(s){
   }
   return s.postcode||'';
 }
+function shopTypes(s){
+  const types=new Set();
+  const hay=String([s.name,s.category,s.shop_type,s.store_type].filter(Boolean).join(' ')).toLowerCase();
+  if(s.alcohol_enabled||/off[\s-]?licen|wine merchant|beer shop/.test(hay))types.add('off');
+  if(/stationer|post office|newsagent|card shop/.test(hay))types.add('stat');
+  if(/convenien|corner shop|mini.?mart|express/.test(hay))types.add('conv');
+  const rows=(S.L||[]).filter(l=>String(l.shop_id)===String(s.id));
+  const cats=new Set(rows.map(l=>l.master_category_slug||(window.MasterCats?MasterCats.resolve(l).cat:'')));
+  if(cats.has('alcohol'))types.add('off');
+  if(cats.has('stationery-office')||cats.has('cards-gifts-party'))types.add('stat');
+  if(cats.has('groceries-snacks')||cats.has('drinks-chilled')||cats.has('household-cleaning'))types.add('conv');
+  return types;
+}
 function listShops(){
   const q=String(HF.store||'').trim().toLowerCase();
-  return shops().map(s=>({...s,dist:distOf(s),_st:shopStatus(s)}))
+  const typ=HF.stype||'';
+  return shops().map(s=>({...s,dist:distOf(s),_st:shopStatus(s),_types:shopTypes(s)}))
     .filter(s=>!q||String(s.name||'').toLowerCase().includes(q)||String(s.postcode||'').toLowerCase().includes(q)||String(s.address||'').toLowerCase().includes(q))
+    .filter(s=>!typ||s._types.has(typ))
     .sort(S.me?(a,b)=>(a.dist??1e9)-(b.dist??1e9):(a,b)=>String(a.name).localeCompare(b.name,'en-GB'));
 }
 function shopCount(id){
@@ -72,28 +87,21 @@ function pcardHome(p,opts){
 
 function locStrip(){
   const set=!!S.pc;
-  return `<section class="sn-hero" aria-label="Search stores nearby you">
-    <div class="sn-hero-in">
-      <span class="sn-hero-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Same-day pickup &amp; local delivery</span>
-      <h2 class="sn-hero-t">Search stores nearby you</h2>
-      <p class="sn-hero-sub">${set?`Showing stores near <u>${esc(S.pc)}</u>. Search by postcode or store name.`:'Enter your postcode or a store name to find nearby independent shops for delivery or click &amp; collect.'}</p>
-      <div class="sn-hero-card">
-        <form class="sn-pcf" id="sn-pcf" autocomplete="on">
-          <label class="vh" for="sn-pc">UK postcode</label>
-          <div class="sn-pc-wrap">
-            <span class="sn-pc-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
-            <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Enter postcode, e.g. WD18 0QF" maxlength="8" value="${esc(S.pc||'')}">
-          </div>
-          <button type="submit">${set?'Update postcode':'Search stores'}</button>
-        </form>
-        <form class="sn-storef" id="sn-storef" autocomplete="off">
-          <label class="vh" for="sn-store">Store name</label>
-          <input id="sn-store" name="store" type="search" placeholder="Search store name" value="${esc(HF.store||'')}">
-        </form>
-        <div class="sn-hero-act">
-          <button type="button" class="sn-geo" data-sn-geo><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Use my current location</span></button>
-        </div>
-        ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
+  const pills=[['','All Stores'],['conv','Convenience'],['stat','Stationery & Post Office'],['off','Off-Licence']];
+  return `<section class="sn-find" aria-label="Search stores nearby you">
+    <div class="sn-find-in">
+      <h2 class="sn-find-t">Search stores nearby you</h2>
+      <form class="sn-find-row" id="sn-pcf" autocomplete="on">
+        <label class="vh" for="sn-pc">UK postcode</label>
+        <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Postcode" maxlength="8" value="${esc(S.pc||'')}">
+        <button type="button" class="sn-find-gps" data-sn-geo aria-label="Use my current location" title="Use my current location">GPS</button>
+        <button type="submit" class="sn-find-go">${set?'Update':'Search'}</button>
+        <label class="vh" for="sn-store">Store name</label>
+        <input id="sn-store" name="store" type="search" placeholder="Store name" value="${esc(HF.store||'')}">
+      </form>
+      ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
+      <div class="sn-types" role="tablist" aria-label="Store type">
+        ${pills.map(([k,l])=>`<button type="button" class="sn-type${(HF.stype||'')===k?' on':''}" data-stype="${k}">${l}</button>`).join('')}
       </div>
     </div>
   </section>`;
@@ -258,7 +266,7 @@ function exampleShopsSec(){
 
 function shopsSec(){
   const list=listShops();
-  if(!list.length&&HF.store)return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="Nearby stores"><div class="sn-h sn-h-stack"><h2>Nearby stores</h2><p class="sn-h-sub">No stores match “${esc(HF.store)}”.</p></div></section>`;
+  if(!list.length&&(HF.store||HF.stype))return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="Nearby stores"><div class="sn-h sn-h-stack"><h2>Nearby stores</h2><p class="sn-h-sub">No stores match this search.</p></div></section>`;
   if(!list.length)return exampleShopsSec();
   const title=S.pc?`Local shops near ${esc(S.pc)}`:'Local shops on ShopNip';
   const del=[],col=[],cls=[];
@@ -493,11 +501,11 @@ function useLocation(){
 }
 
 document.addEventListener('submit',e=>{
-  if(e.target.id==='sn-storef'){e.preventDefault();HF.store=(e.target.querySelector('input')?.value||'').trim();render();return}
   if(e.target.id!=='sn-pcf')return;
   e.preventDefault();
-  const v=(e.target.querySelector('input')?.value||'').trim();
-  if(!v){HF.pcErr='Enter a UK postcode.';render();return}
+  HF.store=(document.getElementById('sn-store')?.value||'').trim();
+  const v=(document.getElementById('sn-pc')?.value||'').trim();
+  if(!v){if(HF.store){render();return}HF.pcErr='Enter a UK postcode.';render();return}
   applyPostcode(v);
 });
 document.addEventListener('input',e=>{
@@ -508,6 +516,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-sn-geo]')){e.preventDefault();useLocation();return}
+  const st=e.target.closest('[data-stype]');if(st){e.preventDefault();HF.stype=st.dataset.stype||'';render();return}
   const cBtn=e.target.closest('[data-sn-cat]');if(cBtn){e.preventDefault();HF.cat=cBtn.dataset.snCat||'';HF.shown=16;paint();const el=document.getElementById('all-products');if(el)el.scrollIntoView({behavior:'smooth'});return}
   const rnav=e.target.closest('[data-rail]');if(rnav){const r=document.getElementById(rnav.dataset.rail);if(r)r.scrollBy({left:Number(rnav.dataset.dir)*Math.max(260,r.clientWidth*0.75),behavior:'smooth'});return}
   const cnav=e.target.closest('[data-cat-dir]');if(cnav){const rail=document.getElementById('sn-cat-rail');if(rail)rail.scrollBy({left:Number(cnav.dataset.catDir)*260,behavior:'smooth'});return}
@@ -835,10 +844,21 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-pc{border-color:#e6edf0!important;border-radius:12px!important}
 .sn-pc .add{border:1.5px solid #0f766e!important;background:#ffffff!important;color:#0f766e!important;border-radius:8px!important;transition:background .15s,color .15s}
 .sn-pc .add:hover{background:#0f766e!important;color:#ffffff!important}
-.sn-storef{margin:8px 0 0}
-.sn-storef input{width:100%;height:44px;border:1px solid #dce5ea;border-radius:12px;padding:0 12px;font:600 15px inherit;box-sizing:border-box}
-.sn-shops-only{gap:16px}
-@media(max-width:640px){.sn-hero{display:flex!important}.sn-hero-in{padding:24px 14px 28px!important;gap:10px!important}.sn-hero-sub{font-size:13.5px}.sn-hero-card{padding:10px!important;border-radius:16px!important}.sn-pcf{flex-wrap:wrap;gap:8px}.sn-pc-ic{padding-left:4px}.sn-pcf input{height:44px;font-size:15px!important}.sn-pcf button[type=submit]{width:100%;height:46px}}
+.sn-find{background:#fff;border-bottom:1px solid #E5E7EB;margin:0 -16px 8px;padding:12px 16px}
+.sn-find-in{max-width:1200px;margin:0 auto}
+.sn-find-t{margin:0 0 10px;font-size:18px;font-weight:700;letter-spacing:-.02em;color:#0f172a}
+.sn-find-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sn-find-row input{height:40px;border:1px solid #E5E7EB;border-radius:10px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0f172a;min-width:0}
+.sn-find-row #sn-pc{width:140px;text-transform:uppercase;font-weight:600}
+.sn-find-row #sn-store{flex:1 1 180px}
+.sn-find-gps,.sn-find-go{height:40px;border-radius:10px;padding:0 14px;font:700 13px inherit;cursor:pointer}
+.sn-find-gps{border:1px solid #E5E7EB;background:#fff;color:#0f766e}
+.sn-find-go{border:0;background:#0f766e;color:#fff}
+.sn-types{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sn-type{border:1px solid #E5E7EB;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font:600 13px inherit;cursor:pointer}
+.sn-type.on{border-color:#0f766e;color:#0f766e;background:#f8fffe}
+.sn-shops-only{gap:12px;padding-bottom:24px}
+@media(max-width:640px){.sn-find-row #sn-pc{flex:1 1 120px;width:auto}.sn-find-row #sn-store{flex:1 1 100%}}
 `;
 css+='\n.sn-expill{font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:999px;padding:2px 8px;white-space:nowrap}.sn-scard.sn-example{cursor:default}.sn-scard.sn-example:hover{transform:none;box-shadow:none}';
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);

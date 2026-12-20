@@ -120,7 +120,8 @@ html.is-welcome main#view{max-width:none!important;width:100%!important;padding:
 header.top .brand,.wl-dh .brand{text-decoration:none}
 .wl-dh .brand .mark{width:34px;height:34px;flex-basis:34px;display:inline-block;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-6%20-6%2076%2076%22%3E%3Cg%20transform%3D%22translate%283%200%29%22%3E%3Cpath%20fill%3D%22%230f766e%22%20d%3D%22M22%2024h34l-2.8%2029.5a4%204%200%200%201-4%203.5H28.8a4%204%200%200%201-4-3.5Z%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ff6b4a%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M31%2024v-4a8%208%200%200%201%2016%200v4%22/%3E%3Cpath%20d%3D%22M5%2034h13%22/%3E%3Cpath%20d%3D%22M9%2046h11%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 .wl-x{width:46px;height:46px;border:0;background:transparent;color:#111827;display:grid;place-items:center;cursor:pointer;border-radius:12px;margin-right:-10px}
-.wl-dl{display:flex;flex-direction:column;padding:6px 0}
+.wl-dl{display:flex;flex-direction:column;padding:6px 0;flex:1;min-height:0}
+.wl-dr-login{margin-top:auto;border-top:1px solid #eef2f4}
 .wl-dr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px;border-bottom:1px solid #eef2f4;color:#134e4a;font-size:19px;font-weight:700;text-decoration:none;cursor:pointer;list-style:none;background:#fff}
 .wl-dr::-webkit-details-marker{display:none}
 .wl-dr:hover{background:#f8fafc}
