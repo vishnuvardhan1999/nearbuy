@@ -14,7 +14,7 @@ V.home=function(){
   const img=(n,cls)=>'<img class="wl-p '+cls+'" src="'+A+n+'.webp" alt="" aria-hidden="true" decoding="async" draggable="false">';
   return '<section class="wl" aria-label="Welcome to ShopNip"><div class="wl-stage">'
    +img('notebook','wl-notebook')+img('giftbag','wl-giftbag')+img('balloons','wl-balloons')
-   +img('stationery','wl-stationery')+img('parcel-box','wl-parcel')+img('bubble-wrap','wl-bubble')+img('mailing-bag','wl-mailer')
+   +img('stationery','wl-stationery')+img('parcel-box','wl-parcel')+img('mailing-bag','wl-mailer')+img('candles','wl-candles')+img('disposables','wl-disposables')+img('art-craft','wl-art')
    +'<div class="wl-in"><h1 class="wl-h">Local shops<br>to your door</h1>'
    +'<p class="wl-sub">Same-day pickup &amp; local delivery</p>'
    +'<form class="wl-form" id="wl-form" autocomplete="on" novalidate>'
