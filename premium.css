@@ -280,3 +280,10 @@ body.dash .side nav a{border-radius:10px!important;transition:background .18s va
 body.dash .st{border-radius:999px!important}
 body.dash .btn,body.dash button.btn{border-radius:10px!important}
 body.dash input,body.dash select,body.dash textarea{border-radius:10px!important}
+
+/* ---------- Uniform product card image & text alignment ---------- */
+.sp-pc{display:flex!important;flex-direction:column!important;height:100%!important}
+.sp-pc .sp-ph{height:176px!important;min-height:176px!important;max-height:176px!important;flex:0 0 176px!important;aspect-ratio:auto!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:12px!important;background:#fff!important;overflow:hidden!important}
+.sp-pc .sp-ph img{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain!important;display:block!important}
+.sp-pc .sp-pn,.sp-pc h3,.sp-pc h4,.sp-pc .sp-pt{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;line-height:1.35!important;min-height:2.7em!important;margin-top:10px!important;margin-bottom:auto!important}
+.sp-pc .sp-pf,.sp-pc .sp-pbot{margin-top:12px!important;display:flex!important;align-items:center!important;justify-content:space-between!important}
