@@ -11,7 +11,7 @@ const fmi=d=>d==null?'':(d<0.1?'Under 0.1 mi':d.toFixed(1)+' mi');
 const outcode=pc=>String(pc||'').trim().split(/\s+/)[0]||'';
 const inStock=p=>p.stock==null||p.stock>0;
 const PAGE=24;
-const HF={cat:'',shop:'',max:'',sort:'',shown:PAGE,pcErr:''};
+const HF={cat:'',shop:'',max:'',sort:'',shown:PAGE,pcErr:'',store:''};
 const BAD=new Set();
 
 const distOf=s=>S.me&&s&&s.lat!=null&&s.lng!=null?miles(S.me,s):null;
@@ -29,7 +29,9 @@ function areaOf(s){
   return s.postcode||'';
 }
 function listShops(){
+  const q=String(HF.store||'').trim().toLowerCase();
   return shops().map(s=>({...s,dist:distOf(s),_st:shopStatus(s)}))
+    .filter(s=>!q||String(s.name||'').toLowerCase().includes(q)||String(s.postcode||'').toLowerCase().includes(q)||String(s.address||'').toLowerCase().includes(q))
     .sort(S.me?(a,b)=>(a.dist??1e9)-(b.dist??1e9):(a,b)=>String(a.name).localeCompare(b.name,'en-GB'));
 }
 function shopCount(id){
@@ -69,13 +71,12 @@ function pcardHome(p,opts){
 }
 
 function locStrip(){
-  if(S.pc)return '';
-  const set=false;
-  return `<section class="sn-hero" aria-label="Find shops near you">
+  const set=!!S.pc;
+  return `<section class="sn-hero" aria-label="Search stores nearby you">
     <div class="sn-hero-in">
       <span class="sn-hero-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Same-day pickup &amp; local delivery</span>
-      <h2 class="sn-hero-t">${set?`Local shops near <u>${esc(S.pc)}</u>`:'Local shops to your door.'}</h2>
-      <p class="sn-hero-sub">${set?'Browse live stock from independent shops around you — collect in minutes or get it delivered.':'Enter your postcode to shop nearby independent stores for fast delivery or click &amp; collect.'}</p>
+      <h2 class="sn-hero-t">Search stores nearby you</h2>
+      <p class="sn-hero-sub">${set?`Showing stores near <u>${esc(S.pc)}</u>. Search by postcode or store name.`:'Enter your postcode or a store name to find nearby independent shops for delivery or click &amp; collect.'}</p>
       <div class="sn-hero-card">
         <form class="sn-pcf" id="sn-pcf" autocomplete="on">
           <label class="vh" for="sn-pc">UK postcode</label>
@@ -83,14 +84,17 @@ function locStrip(){
             <span class="sn-pc-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
             <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Enter postcode, e.g. WD18 0QF" maxlength="8" value="${esc(S.pc||'')}">
           </div>
-          <button type="submit">${set?'Update Postcode':'Search Local Shops'}</button>
+          <button type="submit">${set?'Update postcode':'Search stores'}</button>
+        </form>
+        <form class="sn-storef" id="sn-storef" autocomplete="off">
+          <label class="vh" for="sn-store">Store name</label>
+          <input id="sn-store" name="store" type="search" placeholder="Search store name" value="${esc(HF.store||'')}">
         </form>
         <div class="sn-hero-act">
           <button type="button" class="sn-geo" data-sn-geo><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Use my current location</span></button>
         </div>
         ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
       </div>
-      <a class="sn-hero-sell" href="${SU('register')}" data-sell>Own a local shop? Sell on ShopNip &rarr;</a>
     </div>
   </section>`;
 }
@@ -123,7 +127,7 @@ function paintCats(){
   const hdr=document.querySelector('header.top');
   if(!hdr)return;
   let bar=document.getElementById('sn-catbar');
-  const onHome=(!cur||cur[0]==='shops')&&!!S.pc;
+  const onHome=false;
   const html=onHome?catPills():'';
   if(!html){if(bar)bar.remove();syncHeroTop();return}
   if(!bar){bar=document.createElement('div');bar.id='sn-catbar';bar.className='sn-catbar';hdr.appendChild(bar)}
@@ -254,6 +258,7 @@ function exampleShopsSec(){
 
 function shopsSec(){
   const list=listShops();
+  if(!list.length&&HF.store)return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="Nearby stores"><div class="sn-h sn-h-stack"><h2>Nearby stores</h2><p class="sn-h-sub">No stores match “${esc(HF.store)}”.</p></div></section>`;
   if(!list.length)return exampleShopsSec();
   const title=S.pc?`Local shops near ${esc(S.pc)}`:'Local shops on ShopNip';
   const del=[],col=[],cls=[];
@@ -418,10 +423,9 @@ function snFooter(){
       </div>
       <div class="sn-foot-col">
         <h3>Shop</h3>
-        <a href="#todays-deals">Deals near you</a>
-        <a href="#featured-banner">Featured Essentials</a>
-        <a href="#best-sellers">Best Sellers</a>
-        <a href="#all-products">All Products</a>
+        <a href="/shops">Nearby stores</a>
+        <a href="/search">Search products</a>
+        <a href="/products">All products</a>
       </div>
       <div class="sn-foot-col">
         <h3>Local Shops</h3>
@@ -464,9 +468,9 @@ V.deals=function(){
 V.home=function(){
   paintPc();
   paintCats();
-  /* the postcode welcome now lives at / (welcome.js); /shops shows the full local shops home even before a postcode is set */
-  return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
-    ${locStrip()}${shopsSec()}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
+  /* /shops: header + nearby-stores hero + shop listing + footer only */
+  return `<div class="sn sn-shops-only"><h1 class="sr">Search stores nearby you</h1>
+    ${locStrip()}${shopsSec()}</div>${snFooter()}`;
 };
 
 async function applyPostcode(v){
@@ -476,7 +480,7 @@ async function applyPostcode(v){
     setMe({lat:r.lat,lng:r.lng},r.pc);requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'smooth'}));
   }catch(err){
     HF.pcErr='Sorry, we could not find that postcode.';
-    if(cur&&cur[0]==='home')render();
+    if(cur&&(cur[0]==='home'||cur[0]==='shops'))render();
   }
 }
 function useLocation(){
@@ -485,15 +489,22 @@ function useLocation(){
   navigator.geolocation.getCurrentPosition(async p=>{
     const me={lat:p.coords.latitude,lng:p.coords.longitude};
     setMe(me,await reversePc(me.lat,me.lng));
-  },()=>{HF.pcErr='We could not get your location. Please type your postcode.';if(cur&&cur[0]==='home')render()});
+  },()=>{HF.pcErr='We could not get your location. Please type your postcode.';if(cur&&(cur[0]==='home'||cur[0]==='shops'))render()});
 }
 
 document.addEventListener('submit',e=>{
+  if(e.target.id==='sn-storef'){e.preventDefault();HF.store=(e.target.querySelector('input')?.value||'').trim();render();return}
   if(e.target.id!=='sn-pcf')return;
   e.preventDefault();
   const v=(e.target.querySelector('input')?.value||'').trim();
   if(!v){HF.pcErr='Enter a UK postcode.';render();return}
   applyPostcode(v);
+});
+document.addEventListener('input',e=>{
+  if(!e.target||e.target.id!=='sn-store')return;
+  HF.store=e.target.value;
+  clearTimeout(HF._st);
+  HF._st=setTimeout(()=>{const y=scrollY;render();scrollTo(0,y);const i=document.getElementById('sn-store');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(_){}}},180);
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-sn-geo]')){e.preventDefault();useLocation();return}
@@ -824,7 +835,10 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-pc{border-color:#e6edf0!important;border-radius:12px!important}
 .sn-pc .add{border:1.5px solid #0f766e!important;background:#ffffff!important;color:#0f766e!important;border-radius:8px!important;transition:background .15s,color .15s}
 .sn-pc .add:hover{background:#0f766e!important;color:#ffffff!important}
-@media(max-width:640px){.sn-hero-in{padding:24px 14px 28px!important;gap:10px!important}.sn-hero-sub{font-size:13.5px}.sn-hero-card{padding:10px!important;border-radius:16px!important}.sn-pcf{flex-wrap:wrap;gap:8px}.sn-pc-ic{padding-left:4px}.sn-pcf input{height:44px;font-size:15px!important}.sn-pcf button[type=submit]{width:100%;height:46px}}
+.sn-storef{margin:8px 0 0}
+.sn-storef input{width:100%;height:44px;border:1px solid #dce5ea;border-radius:12px;padding:0 12px;font:600 15px inherit;box-sizing:border-box}
+.sn-shops-only{gap:16px}
+@media(max-width:640px){.sn-hero{display:flex!important}.sn-hero-in{padding:24px 14px 28px!important;gap:10px!important}.sn-hero-sub{font-size:13.5px}.sn-hero-card{padding:10px!important;border-radius:16px!important}.sn-pcf{flex-wrap:wrap;gap:8px}.sn-pc-ic{padding-left:4px}.sn-pcf input{height:44px;font-size:15px!important}.sn-pcf button[type=submit]{width:100%;height:46px}}
 `;
 css+='\n.sn-expill{font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:999px;padding:2px 8px;white-space:nowrap}.sn-scard.sn-example{cursor:default}.sn-scard.sn-example:hover{transform:none;box-shadow:none}';
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
