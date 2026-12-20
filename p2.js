@@ -124,7 +124,7 @@ V.account=function(){
   const ol=OR.list||[],last=ol[0],SL={placed:'Placed',accepted:'Accepted',ready:'Ready to collect',out_for_delivery:'Out for delivery',completed:'Completed',rejected:'Declined',cancelled:'Cancelled'};
   const ordSub=!OR.loaded?'Loading…':ol.length?`${ol.length} order${ol.length>1?'s':''} · Latest ${esc(last.order_number||'')}: ${esc(SL[last.status]||last.status||'')}`:'No orders yet';
   const dash=window.SELLER_URL?SELLER_URL('overview'):'seller.html#overview',land=window.SELLER_URL?SELLER_URL(''):'seller.html';
-  const det=[ck.name,ck.phone,ck.addr].filter(Boolean).join(' · ')||'Add your name, phone and address for faster checkout';
+  const savedAddr=window.NBAddr?NBAddr.summary():(ck.addr||'');const det=[ck.name,ck.phone,savedAddr].filter(Boolean).join(' · ')||'Add your name, phone and full delivery address for faster checkout';
   return `<section class="sec narrow pa"><style>
 .pa .pc2{display:flex;gap:16px;align-items:center;padding:20px;border-radius:18px;background:linear-gradient(135deg,#0f3d3a,#1f6f66);color:#fff;margin-bottom:14px}
 .pa .pc2 .av{width:58px;height:58px;border-radius:50%;background:#fff;color:#0f3d3a;display:grid;place-items:center;font-size:24px;font-weight:800;flex:none}
@@ -139,13 +139,13 @@ V.account=function(){
    <div class="pc2"><span class="av">${esc((nm||A.user.email)[0].toUpperCase())}</span><div><b>${esc(nm||A.user.email.split('@')[0])}</b><small>${esc(A.user.email)}</small></div></div>
    <div class="atg">
     <button class="at" data-t="orders">${svg('orders')}<span><b>Your orders</b><small>${ordSub}</small></span></button>
-    <button class="at" data-act="details">${svg('account')}<span><b>Saved details</b><small>${esc(det)}</small></span></button>
+    <button class="at" data-act="details">${svg('account')}<span><b>Saved delivery address</b><small>${esc(det)}</small></span></button>
     <button class="at" data-act="loc">${svg('pin')}<span><b>Delivery postcode</b><small>${S.pc?esc(S.pc)+' · saved to your account · Change':'Add your postcode to see shops near you'}</small></span></button>
     <a class="at" href="#contact" data-t="contact">${svg('account')}<span><b>Help &amp; contact</b><small>FAQs, or email the ShopNip team</small></span></a>
     ${window.Ninja?Ninja.toggleRow():''}
    </div>
-   ${A.editDet?`<form class="panel form cdf" data-form="contact"><h3 class="ft">Saved details</h3>
-    ${field('cd_name','Name','autocomplete="name"',ck.name||nm)}${field('cd_phone','Phone','type="tel" autocomplete="tel"',ck.phone)}${field('cd_addr','Delivery address','autocomplete="street-address"',ck.addr)}
+   ${A.editDet?`<form class="panel form cdf" data-form="contact" id="saved-address"><h3 class="ft">Saved details &amp; delivery address</h3>
+    ${field('cd_name','Name','autocomplete="name"',ck.name||nm)}${field('cd_phone','Phone','type="tel" autocomplete="tel"',ck.phone)}${window.NBAddr?`<p class="hint" style="margin:10px 0 0">Delivery address</p>${NBAddr.formHTML('cd_',NBAddr.withDraft('cd_',{...NBAddr.get(),pc:NBAddr.get().pc||S.pc||''}))}<p class="hint">Saved for faster checkout. You can change it any time.</p>`:field('cd_addr','Delivery address','autocomplete="street-address"',ck.addr)}
     <div class="two"><button class="btn">Save details</button><button type="button" class="btn ghost" data-act="details">Cancel</button></div></form>`:''}
    ${regularsAccountHTML()}
    ${owner?`<div class="shopc"><div><b>Your shop</b><small>${A.shop?esc(A.shop.name)+' · '+statusLabel(A.shop.status):'Manage your shop on ShopNip'}</small></div><a class="btn" href="${dash}">Go to my shop dashboard</a></div>`:''}
@@ -248,7 +248,7 @@ async function go(v){A.msg='';if(v==='addprod')await catalog();
 async function busy(btn,fn){const t=btn?.innerHTML;if(btn){btn.disabled=true;btn.innerHTML='Please wait…'}try{await fn()}catch(e){A.msg=e.message||String(e);render();toast(A.msg)}finally{if(btn&&document.body.contains(btn)){btn.disabled=false;btn.innerHTML=t}}}
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;if(f.dataset.form==='order')return;e.preventDefault();const btn=f.querySelector('button.btn:last-of-type')||f.querySelector('.btn');A.msg='';
   const v=id=>(f.querySelector('#'+id)?.value||'').trim();
-  if(f.dataset.form==='contact'){window.CK&&CK.set({name:v('cd_name'),phone:v('cd_phone'),addr:v('cd_addr')});A.editDet=false;toast('Details saved');return route('account')}
+  if(f.dataset.form==='contact'){if(window.NBAddr&&f.querySelector('#cd_house')){const ap=NBAddr.readForm('cd_');if(NBAddr.has(ap)&&ap.pc&&!NBAddr.validPc(ap.pc)){toast('Enter a full UK postcode, for example WD18 0QF.');return}NBAddr.save(ap,{name:v('cd_name'),phone:v('cd_phone')});NBAddr.clearDraft('cd_')}else window.CK&&CK.set({name:v('cd_name'),phone:v('cd_phone'),addr:v('cd_addr')});A.editDet=false;toast('Details saved');return route('account')}
   if(f.dataset.form==='login')return busy(btn,async()=>{await DB.signIn(v('f_email'),v('f_pw'));await refresh();A.authPage=false;route(window.P3&&P3.after?'account':'shops');toast('Logged in')});
   if(f.dataset.form==='signup')return busy(btn,async()=>{const role='shopper';let r,loc=null;
     if(f.querySelector('#f_pc')){const g=await lookupPostcode(v('f_pc')).catch(()=>{throw new Error('We could not find that UK postcode. Please check it and try again.')});loc={pc:g.pc,lat:g.lat,lng:g.lng}}
@@ -301,7 +301,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset.f)re
 window.CK={k(){const u=A.user?.id;return u?'nb_contact:'+u:'nb_contact:guest'},
   get(){const k=this.k();if(A.user&&!localStorage[k]){const old=localStorage.nb_contact||localStorage['nb_contact:guest'];if(old)localStorage[k]=old;delete localStorage.nb_contact;delete localStorage['nb_contact:guest']}
     try{return JSON.parse(localStorage[k]||'{}')}catch(e){return{}}},
-  set(o){delete localStorage.nb_contact;localStorage[this.k()]=JSON.stringify(o)},
+  set(o){delete localStorage.nb_contact;const cur=this.get()||{};const nx={...cur,...(o||{})};if(o&&o.addr!=null&&o.house==null&&String(o.addr).trim()!==String(cur.addr||'').trim()){delete nx.house;delete nx.street;delete nx.line2;delete nx.town;delete nx.addrPc;delete nx.notes;delete nx.addrAt}localStorage[this.k()]=JSON.stringify(nx)},
   clear(){delete localStorage[this.k()];delete localStorage.nb_contact;delete localStorage['nb_contact:guest']}};
 /* sign-out on seller.html (same Supabase session in localStorage) signs this tab out too */
 addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue)){A.user=null;A.shop=null;A.profile=null;if(typeof route==='function')route(cur?.[0]||'home')}});
@@ -333,8 +333,9 @@ window.askPostcode=askPostcode=function(fromAccount){closeLoc();
 #locm .lor{text-align:center;color:#94a3b8;font-size:13px;margin:14px 0}#locm .x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:20px;cursor:pointer}#locm .err{color:#e11d48;font-size:13px;margin-top:8px}</style>
 <div class="lcard" role="dialog" aria-label="Set your location"><button class="x" data-lx aria-label="Close">✕</button><h3>${acct?'Change your delivery postcode':'Where should we look?'}</h3><p>${acct?'Saved to your account, so you see the same shops on any device. You can change it here any time.':'Enter your postcode to see local shops, delivery and distances. Create an account to save it.'}</p>
 <form class="lrow" data-locf><input id="loc_pc" placeholder="e.g. LE1 5YA" autocomplete="postal-code" value="${esc(S.pc||'')}"><button class="btn">Set</button></form><div class="err" id="loc_err"></div>
-<div class="lor">or</div><button class="btn ghost full" data-lgeo>Use my current location</button></div>`;document.body.appendChild(d);setTimeout(()=>d.querySelector('#loc_pc')?.focus())};
-document.addEventListener('click',e=>{if(e.target.id==='locm'||e.target.closest('[data-lx]')){closeLoc();return}
+<div class="lor">or</div><button class="btn ghost full" data-lgeo>Use my current location</button>${window.NBAddr?`<details class="loc-addr" id="loc_addr" ${window.__nbAddrOpen?'open':''}><summary>Delivery address (optional)</summary><p class="hint">Add your house number, street and town so checkout is filled in for you.</p>${NBAddr.formHTML('la_',{...NBAddr.get(),pc:NBAddr.get().pc||S.pc||''})}<button type="button" class="btn full" data-lsaveaddr>Save delivery address</button><div class="err" id="loc_addr_err"></div></details>`:''}</div>`;document.body.appendChild(d);setTimeout(()=>d.querySelector('#loc_pc')?.focus())};
+document.addEventListener('click',e=>{const sb2=e.target.closest('[data-lsaveaddr]');if(sb2&&window.NBAddr){e.preventDefault();const ap=NBAddr.readForm('la_');const why=NBAddr.problem(ap);const er=document.getElementById('loc_addr_err');if(why){if(er)er.textContent=why;return}NBAddr.save(ap);NBAddr.clearDraft('la_');window.__nbAddrOpen=false;closeLoc();toast('Delivery address saved');if(typeof cur!=='undefined'&&cur&&cur[0]==='account')render();return}
+  if(e.target.id==='locm'||e.target.closest('[data-lx]')){window.__nbAddrOpen=false;closeLoc();return}
   if(e.target.closest('[data-lgeo]')){if(!navigator.geolocation){$('#loc_err').textContent='Location is not available in this browser. Please type your postcode.';return}
     navigator.geolocation.getCurrentPosition(async p=>{const me={lat:p.coords.latitude,lng:p.coords.longitude};setMe(me,await reversePc(me.lat,me.lng))},()=>{$('#loc_err').textContent='We could not get your location. Please type your postcode.'})}},true);
 document.addEventListener('submit',async e=>{if(!e.target.closest('[data-locf]'))return;e.preventDefault();e.stopPropagation();const v=$('#loc_pc').value.trim();if(!v)return;

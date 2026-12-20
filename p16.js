@@ -40,8 +40,8 @@ const hx=document.querySelector('header .hx');const w=document.createElement('sp
 function paint(){window.LOC&&LOC.apply();if(!w)return;
   /* Account button: always labelled "Account" and opens a dropdown (signed out: Sign in / My Account / More settings; signed in: My Account / Orders / More settings / Sign out) */
   const items=A.user
-   ?`<div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="account" role="menuitem">My Account</button><button data-acc="orders" role="menuitem">Orders</button><button data-acc="settings" role="menuitem">More settings</button>${(A.shop||A.profile?.role==='owner')?`<a class="acd" role="menuitem" href="${window.SELLER_URL?SELLER_URL('overview'):'seller.html'}">Switch to seller dashboard</a>`:''}<div class="acsep" role="separator"></div><button class="so" data-acc="out" role="menuitem">Sign out</button>`
-   :`<button data-acc="signin" role="menuitem">Sign in</button><button data-acc="account" role="menuitem">My Account</button><button data-acc="settings" role="menuitem">More settings</button>`;
+   ?`<div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="account" role="menuitem">My Account</button><button data-acc="orders" role="menuitem">Orders</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller.html">Seller Portal</a><div class="acsep" role="separator"></div><button class="so" data-acc="out" role="menuitem">Sign out</button>`
+   :`<button data-acc="signin" role="menuitem">Sign in</button><button data-acc="account" role="menuitem">My Account</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller.html">Seller Portal</a>`;
   w.innerHTML=`<button class="acb" data-acc="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Account">${ic}<span class="t"><b>Account</b></span></button><div class="acm" role="menu" aria-label="Account menu">${items}</div>`}
 const close=()=>{const m=w.querySelector('.acm');if(m){m.classList.remove('open');w.querySelector('.acb').setAttribute('aria-expanded','false')}};
 document.addEventListener('click',async e=>{if(e.target.closest('.acd'))return;const el=e.target.closest('[data-acc]');if(!el){close();return}e.preventDefault();e.stopPropagation();const a=el.dataset.acc;
@@ -50,6 +50,8 @@ document.addEventListener('click',async e=>{if(e.target.closest('.acd'))return;c
   if(a==='signin'||a==='new'){A.tab=a==='new'?'signup':'login';A.msg='';A.authPage=true;sessionStorage.removeItem('nb_next');return route('account')}
   if(a==='login'){A.tab='login';A.msg='';A.authPage=true;return route('account')}
   if(a==='orders')return route('orders');
+  if(a==='address'){if(A.user){A.authPage=false;A.editDet=true;route('account');setTimeout(()=>{const f=document.getElementById('saved-address');if(f){f.scrollIntoView({behavior:'smooth',block:'start'});f.querySelector('#cd_house')?.focus({preventScroll:true})}},250);return}
+    window.__nbAddrOpen=true;if(window.askPostcode)askPostcode();setTimeout(()=>{const d=document.getElementById('loc_addr');if(d){d.open=true;d.scrollIntoView({block:'nearest'})}document.getElementById('la_house')?.focus()},80);return}
   if(a==='account'||a==='settings'){A.authPage=false;if(!A.user){A.tab='login';A.authPage=true}return route('account')}
   if(a==='cont'){A.authPage=false;P.toast('Signed in as '+A.user.email);return route('home')}
   if(a==='switch'){await P.DB.signOut();window.CK&&CK.clear();window.LOC&&LOC.clear();if(window.S){S.basket=[];localStorage.nb_basket='[]';document.querySelectorAll('[data-bc]').forEach(e=>{e.textContent=0;e.classList.add('hidden')})}A.user=null;A.shop=null;A.profile=null;A.tab='signup';A.msg='';A.authPage=true;P.toast('Signed out');route('account');setTimeout(()=>document.querySelectorAll('.si input').forEach(i=>i.value=''),0);return}

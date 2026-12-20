@@ -287,3 +287,24 @@ body.dash input,body.dash select,body.dash textarea{border-radius:10px!important
 .sp-pc .sp-ph img{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain!important;display:block!important}
 .sp-pc .sp-pn,.sp-pc h3,.sp-pc h4,.sp-pc .sp-pt{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;line-height:1.35!important;min-height:2.7em!important;margin-top:10px!important;margin-bottom:auto!important}
 .sp-pc .sp-pf,.sp-pc .sp-pbot{margin-top:12px!important;display:flex!important;align-items:center!important;justify-content:space-between!important}
+
+/* UK delivery address form (checkout, account, location modal) */
+.addr-sec{margin:6px 0 12px;padding:14px 14px 6px;border:1px solid var(--snp-hair-2,#e6e9ee);border-radius:14px;background:#fbfcfd}
+.addr-sec .addr-h{margin:0 0 2px;font-size:15px;font-weight:700}
+.addr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:8px 0 10px}
+.addr-grid .fl{margin:0;min-width:0}
+.addr-grid .span2{grid-column:1/-1}
+.addr-grid .fl>span{font-size:13px;font-weight:600}
+.addr-grid small{font-weight:500;color:#64748b}
+.addr-grid input,.addr-grid textarea{width:100%;box-sizing:border-box}
+.addr-grid textarea{resize:vertical;min-height:56px}
+.addr-show{white-space:pre-line}
+.placed-addr{margin:6px 0;font-size:14px}
+#saved-address{scroll-margin-top:90px}
+#locm .loc-addr{margin-top:14px;text-align:left;border-top:1px solid #e6e9ee;padding-top:10px}
+#locm .loc-addr summary{cursor:pointer;font-weight:700;font-size:14px;color:#0f3d3a}
+#locm .loc-addr .hint{font-size:13px;margin:6px 0 0}
+#locm .addr-grid input,#locm .addr-grid textarea{text-transform:none;flex:none}
+#locm .lcard{max-height:92vh;overflow:auto}
+#locm .loc-addr .btn{margin-top:4px}
+@media(max-width:640px){.addr-grid{grid-template-columns:1fr}.addr-grid .span2{grid-column:auto}.addr-sec{padding:12px 10px 4px}}
