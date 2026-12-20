@@ -98,6 +98,14 @@ function step2(){const d=loadDraft(),HP=window.HoursPicker,v=(k,f='')=>esc(d[k]?
    </div>
    <label><span>Wholesale / Suman Bros trade account email (the email you order wholesale with)</span><input name="trade" type="email" required value="${v('trade')}"></label>
    <label><span>What products would you like listed in your shop? <small>(optional)</small></span><textarea name="want" rows="3" maxlength="2000" placeholder="e.g. balloons, greeting cards, exercise books, parcel tape">${esc(want||'')}</textarea></label>
+   <div class="wz-card" style="margin-top:8px"><div class="wz-hd"><h3>Age-restricted goods</h3></div>
+    <p>Leave these off unless you sell alcohol or tobacco and vapes. The shop is solely responsible for Challenge 25 checks.</p>
+    <label class="wz-ck"><input type="checkbox" name="alcohol_enabled" ${ck('alcohol_enabled',false)}> <span>This shop sells alcohol (18+)</span></label>
+    <label class="wz-ck"><input type="checkbox" name="tobacco_vapes_enabled" ${ck('tobacco_vapes_enabled',false)}> <span>This shop sells tobacco &amp; vapes (18+)</span></label>
+    <label><span>Premises licence number <small>(required if you sell alcohol)</small></span><input name="premises_licence_number" maxlength="80" value="${v('premises_licence_number')}" placeholder="e.g. WAT/PL/0123"></label>
+    <label><span>Licensing authority (local council)</span><input name="licensing_authority" maxlength="120" value="${v('licensing_authority')}" placeholder="e.g. Watford Borough Council"></label>
+    <label class="wz-ck"><input type="checkbox" name="licence_declaration_accepted" ${ck('licence_declaration_accepted',false)}> <span>I confirm this shop holds every UK licence required for any age-restricted goods it lists, and is solely responsible for Challenge 25 age verification on collection and delivery.</span></label>
+   </div>
    <div class="wz-nav"><button class="btn coral lg" type="submit">Next: terms &amp; £${FEE} fee</button></div></form>
   <div class="alt">Wrong account? <a href="#" data-a="relogin">Sign out and use another seller account</a></div>`}
 
@@ -178,9 +186,11 @@ async function refreshStripe(){if(stripeChecked||MOCK||!D.shop||!(window.NBPay&&
     if(ch&&currentStep()===4)paint(4)}catch(_){}}
 
 function readStep2(f){const F=new FormData(f),d=loadDraft();
-  ['name','address','postcode','phone','trade','want','delivery_radius_miles','delivery_fee','order_cutoff','delivery_start','delivery_end','opening_hours'].forEach(k=>{if(F.has(k))d[k]=String(F.get(k)||'').trim()});
+  ['name','address','postcode','phone','trade','want','delivery_radius_miles','delivery_fee','order_cutoff','delivery_start','delivery_end','opening_hours','premises_licence_number','licensing_authority'].forEach(k=>{if(F.has(k))d[k]=String(F.get(k)||'').trim()});
   const hrs=f.querySelector('[name=r_hours],#r_hours');if(hrs)d.opening_hours=(hrs.value||'').trim();
-  d.collect=!!F.get('collect');d.own_driver_delivery=!!F.get('own_driver_delivery');d.delivery=!!F.get('delivery');saveDraft();return d}
+  d.collect=!!F.get('collect');d.own_driver_delivery=!!F.get('own_driver_delivery');d.delivery=!!F.get('delivery');
+  d.alcohol_enabled=!!F.get('alcohol_enabled');d.tobacco_vapes_enabled=!!F.get('tobacco_vapes_enabled');d.licence_declaration_accepted=!!F.get('licence_declaration_accepted');
+  saveDraft();return d}
 
 async function createShop(){const d=loadDraft();
   const pc=String(d.postcode||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));
@@ -192,6 +202,9 @@ async function createShop(){const d=loadDraft();
   const r={name:String(d.name||'').trim(),address:String(d.address||'').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:now,phone:String(d.phone||'').trim(),opening_hours:String(d.opening_hours||'').trim(),
     bluepark_customer_email:String(d.trade||'').trim().toLowerCase(),requested_products:String(d.want||'').trim()||null,
     terms_accepted_at:now,terms_version:CFG.SELLER_TERMS_VERSION||'2026-12',
+    alcohol_enabled:!!d.alcohol_enabled,tobacco_vapes_enabled:!!d.tobacco_vapes_enabled,
+    premises_licence_number:String(d.premises_licence_number||'').trim()||null,licensing_authority:String(d.licensing_authority||'').trim()||null,
+    licence_declaration_accepted:!!d.licence_declaration_accepted,
     delivery_options:{collect:col,own_driver_delivery:ownDrv,delivery:del,delivery_radius_miles:del?rad:0,delivery_fee:del?fee:0,prep_minutes:15,
       order_cutoff:del?(d.order_cutoff||'14:00'):null,delivery_start:del?(d.delivery_start||'15:00'):null,delivery_end:del?(d.delivery_end||'19:00'):null,
       service_fee_accepted_at:now,service_fee_amount:FEE,service_fee_payee:'Suman Bros'}};
@@ -199,7 +212,9 @@ async function createShop(){const d=loadDraft();
   const tryCreate=async()=>{try{return await API.createShop(r)}catch(er){const m=er.message||'';
     if(/terms_/.test(m)&&('terms_accepted_at' in r)){delete r.terms_accepted_at;delete r.terms_version;return tryCreate()}
     if(/location_source|location_set_at/.test(m)){delete r.location_source;delete r.location_set_at;return tryCreate()}
-    if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}throw er}};
+    if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}
+    if(/alcohol_enabled|tobacco_vapes|premises_licence|licensing_authority|licence_declaration/.test(m)){['alcohol_enabled','tobacco_vapes_enabled','premises_licence_number','licensing_authority','licence_declaration_accepted'].forEach(k=>delete r[k]);return tryCreate()}
+    throw er}};
   const x=await tryCreate();try{localStorage.removeItem('nb_want')}catch(_){}
   await API.myShop().then(s=>{if(s)D.shop=s}).catch(()=>{});if(!D.shop)D.shop=x;
   clearDraft();return x}
@@ -208,6 +223,8 @@ async function createShop(){const d=loadDraft();
 document.addEventListener('submit',async e=>{const f=e.target;
   if(f.id==='wiz2'){e.preventDefault();const d=readStep2(f);W.msg='';
     if(!d.collect&&!d.delivery&&!d.own_driver_delivery){W.msg='Choose click & collect, delivery or both.';return paint(2)}
+    if((d.alcohol_enabled||d.tobacco_vapes_enabled)&&!d.licence_declaration_accepted){W.msg='Tick the age-restricted goods declaration before enabling alcohol or tobacco and vapes.';return paint(2)}
+    if(d.alcohol_enabled&&String(d.premises_licence_number||'').trim().length<3){W.msg='Enter your premises licence number before enabling alcohol.';return paint(2)}
     if((d.delivery||d.own_driver_delivery)&&d.delivery_start&&d.delivery_end&&d.delivery_end<=d.delivery_start){W.msg='Delivery end time must be after the start time.';return paint(2)}
     const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(String(d.postcode||'').replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));
     if(!j.result){W.msg='We could not find that UK postcode.';return paint(2)}

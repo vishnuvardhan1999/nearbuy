@@ -10,7 +10,7 @@ const shopPath=s=>'/shop/'+shopSlug(s);
 const shopURL=s=>SITE+shopPath(s);
 const mapsURL=s=>{const q=[s.address,s.postcode].filter(Boolean).join(', ');return q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q):''};
 const bc=s=>{const c=s.brand_color||s.brandColor;return /^#[0-9a-fA-F]{3,8}$/.test(c||'')?c:'#0f766e'};
-const cname=l=>window.canonCat?canonCat(l.category||''):(l.category||'Other')||'Other';
+const cname=l=>{if(window.MasterCats)return MasterCats.displayName(l);return window.canonCat?canonCat(l.category||''):(l.category||'Other')||'Other'};
 const tel=p=>String(p||'').replace(/\s/g,'');
 const RAIL=12;
 let shopQ='',obs=null,exp=new Set();
@@ -36,9 +36,20 @@ function filtered(){
   return all.filter(l=>(l.name+' '+l.sku+' '+(l.category||'')+' '+cname(l)).toLowerCase().includes(q));
 }
 function groups(list){
+  const shelves=(window.SHOP_SHELVES&&A.view&&window.SHOP_SHELVES[A.view.id])||[];
+  const used=new Set(),out=[];
+  shelves.forEach(sh=>{
+    const items=list.filter(l=>String(l.shelf_id||'')===String(sh.id));
+    if(items.length){out.push([sh.name,items]);items.forEach(l=>used.add(l.id||l.sku))}
+  });
   const m=new Map();
-  list.forEach(l=>{const c=cname(l)||'Other';if(!m.has(c))m.set(c,[]);m.get(c).push(l)});
-  return [...m.entries()].sort((a,b)=>a[0]==='Other'?1:b[0]==='Other'?-1:a[0].localeCompare(b[0],'en-GB'));
+  list.forEach(l=>{if(used.has(l.id||l.sku)&&shelves.length)return;const c=cname(l)||'Other';if(!m.has(c))m.set(c,[]);m.get(c).push(l)});
+  const order=window.MasterCats?MasterCats.TREE.map(c=>c.name):null;
+  const rest=[...m.entries()].sort((a,b)=>{
+    if(order){const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);if(ia>=0||ib>=0)return (ia<0?99:ia)-(ib<0?99:ib)}
+    return a[0]==='Other'?1:b[0]==='Other'?-1:a[0].localeCompare(b[0],'en-GB');
+  });
+  return out.concat(rest);
 }
 
 function headHTML(s){
