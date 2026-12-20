@@ -389,6 +389,36 @@ PAGES.runs=()=>{const start=new Date();start.setHours(0,0,0,0);
 function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.order_events||[]).forEach(e=>ev[e.status]=e);const end=DEAD.includes(o.status),ix=steps.indexOf(o.status);
   let list=steps.map((s,i)=>({s,done:end?!!ev[s]:i<=ix,cur:!end&&i===ix,at:ev[s]?.at}));if(end){list=list.filter(x=>x.done);list.push({s:o.status,done:true,cur:true,bad:true,at:ev[o.status]?.at,note:ev[o.status]?.note||o.reject_reason})}
   return `<ol class="tl">${list.map(x=>`<li class="${x.done?'d':''} ${x.cur?'c':''} ${x.bad?'bad':''}"><i></i><b>${x.s==='placed'?'Placed':LBL[x.s]}</b>${x.at?`<small>${when(x.at)}</small>`:''}${x.note?`<small>“${esc(x.note)}”</small>`:''}</li>`).join('')}</ol>`}
+/* --- Proof of delivery (inline in the order drawer) --- */
+const POD={id:null,photo:null,name:'',note:''};
+const podNeeds=o=>!!(o&&o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status));
+function podFor(o){if(POD.id!==o.id){POD.id=o.id;POD.photo=null;POD.name='';POD.note=''}return POD}
+function podHTML(o){if(!podNeeds(o))return '';const p=podFor(o);
+  return '<div class="card" id="podbox" data-id="'+esc(o.id)+'"><div class="chd"><h3>Proof of delivery</h3></div><div class="cb">'
+   +'<p class="mut" style="margin:0 0 10px;font-size:13px">Add a doorstep photo, or the name of who took it, before you tap Delivered.</p>'
+   +'<label class="mut" for="pod_p" style="display:block;font-weight:600">Doorstep photo</label>'
+   +'<input type="file" id="pod_p" accept="image/*" capture="environment" style="display:block;margin:6px 0 8px;max-width:100%">'
+   +(p.photo?'<div style="margin:0 0 10px"><img src="'+p.photo+'" alt="Doorstep photo preview" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;background:#f1f4f6"><button type="button" class="btn ghost sm" id="pod_clear" style="margin-top:6px">Remove photo</button></div>':'')
+   +'<label class="mut" for="pod_n" style="display:block;font-weight:600;margin-top:6px">Who took it (recipient name)</label>'
+   +'<input type="text" id="pod_n" class="inp" maxlength="60" autocomplete="off" placeholder="e.g. Sam, or neighbour at no. 12" value="'+esc(p.name)+'" style="display:block;width:100%;margin:6px 0 10px;padding:10px;border:1px solid #d7dde4;border-radius:10px;font:inherit;box-sizing:border-box">'
+   +'<label class="mut" for="pod_note" style="display:block;font-weight:600">Signature / delivery note (optional)</label>'
+   +'<input type="text" id="pod_note" class="inp" maxlength="60" autocomplete="off" placeholder="e.g. Signed by Sam, left in porch" value="'+esc(p.note)+'" style="display:block;width:100%;margin:6px 0 0;padding:10px;border:1px solid #d7dde4;border-radius:10px;font:inherit;box-sizing:border-box">'
+   +'</div></div>'}
+function podShrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.8))};img.src=r.result};r.readAsDataURL(file)})}
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.id)return;if(t.id==='pod_n')POD.name=t.value;if(t.id==='pod_note')POD.note=t.value});
+document.addEventListener('change',async e=>{const t=e.target;if(!t||t.id!=='pod_p')return;const f=t.files&&t.files[0];if(!f)return;try{POD.photo=await podShrink(f);rerender()}catch(_){toast('Could not read that photo. Try another one.')}});
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#pod_clear')){e.preventDefault();POD.photo=null;rerender()}});
+addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-st="completed"]');if(!b)return;
+  const o=D.O.find(x=>x.id===b.dataset.id);if(!podNeeds(o))return;
+  const box=document.getElementById('podbox');if(!box||box.dataset.id!==String(o.id))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const p=podFor(o);const nm=(document.getElementById('pod_n')||{}).value,nt=(document.getElementById('pod_note')||{}).value;
+  const who=[(nm!=null?nm:p.name),(nt!=null?nt:p.note)].map(x=>String(x||'').trim()).filter(Boolean).join(' \u00b7 ').slice(0,80);
+  if(!p.photo&&!who){toast('Add a doorstep photo or the name of who took it before marking this delivered');box.scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(b.disabled)return;b.disabled=true;
+  try{await API.deliver(o.id,{photo:p.photo||null,name:who||null});POD.id=null;POD.photo=null;POD.name='';POD.note='';
+    D.O=await API.orders();toast('Delivered. Proof saved on the order.');render()}
+  catch(er){b.disabled=false;toast((er&&er.message)||'Could not mark this delivered')}},true);
 function drawer(){const o=D.ui.drawer&&D.O.find(x=>x.id===D.ui.drawer);if(!o)return '';const a=actBtns(o,'');
   return `<div class="drw on"><div class="bg" data-a="close"></div><div class="pn2" role="dialog" aria-label="Order ${esc(o.order_number)}"><div class="dh"><div style="flex:1"><h3>${esc(o.order_number)}${o.kind==='restock'?' <span class="chip">Restock</span>':''}</h3><small class="mut">${when(o.created_at)}</small>${sellerClock(o)}</div>${chip(o.status)}<button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
    <div class="db"><div class="card"><div class="cb">${timeline(o)}${o.status==='rejected'&&o.reject_reason?`<p class="mut" style="margin:8px 0 0">Reason: ${esc(o.reject_reason)}</p>`:''}</div></div>
@@ -401,7 +431,7 @@ function drawer(){const o=D.ui.drawer&&D.O.find(x=>x.id===D.ui.drawer);if(!o)ret
      ${o.status==='placed'?'<p class="mut" style="margin:0;font-size:13px">Accept or reject the order first. Refunds are for accepted, completed or cancelled orders.</p>':left>0?`<p class="mut" style="margin:0 0 8px;font-size:13px">Refunds are paid as ShopNip wallet credit the customer spends on ShopNip, never back to a card.</p>
      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="mi"><i>£</i><input id="wr_amt" type="number" step="0.01" min="0.01" max="${left}" value="${left.toFixed(2)}" aria-label="Refund amount"></span><input id="wr_why" class="inp" maxlength="200" placeholder="Reason (shown to customer)" style="flex:1;min-width:160px;padding:9px 10px;border:1px solid #d7dde4;border-radius:10px;font:inherit">
      <button class="btn sm" data-a="wref" data-id="${esc(o.id)}">Refund to wallet</button></div><small class="mut">Up to ${gbp(left)}</small>`:(+o.refunded_to_wallet?'<p class="mut" style="margin:0;font-size:13px">Fully refunded.</p>':'<p class="mut" style="margin:0;font-size:13px">Nothing to refund yet: the customer hasn’t paid for this order.</p>')}`})()}</div></div>`}</div>
-   ${a?`<div class="df">${a}</div>`:''}</div></div>`}
+   ${podHTML(o)}${a?`<div class="df">${a}</div>`:''}</div></div>`}
 const RF={need:['Needs restock',r=>r.reason==='out'||r.reason==='low'||r.reason==='selling'],usual:['Usual items',r=>r.reason!=='search'],all:['All',()=>true],basket:['In this order',r=>!!D.ui.rb[r.sku]]};
 const RLAB={out:'Out of stock',low:'Low stock',selling:'Selling fast',usual:'Usual item',search:'Suman Bros list'};
 function rWhy(r){const bits=[];if(r.reason==='out')bits.push('Out of stock');else if(r.reason==='low')bits.push((+r.stock||0)+' left, low stock');if(r.sold_30>0)bits.push(r.sold_30+' sold in 30 days');if(r.reason==='usual'&&!bits.length)bits.push('Your usual Suman Bros line');if(r.reason==='search'&&r.shop_listing_id)bits.push('In your shop');return bits.join(' · ')}

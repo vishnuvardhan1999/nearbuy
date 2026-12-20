@@ -19,7 +19,7 @@ const STAGE_LBL={placed:'Waiting for the shop',accepted:'Accepted',picking:'Pick
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gbp=n=>'£'+(Math.round((+n||0)*100)/100).toFixed(2);
 const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-const onSeller=/seller\.html/i.test(location.pathname);
+const onSeller=/\/seller(\.html)?\/?$/i.test(location.pathname);
 const onSupport=/support\.html/i.test(location.pathname);
 const isMock=()=>Q.get('mock')==='1'||(window.NBSeller&&NBSeller.MOCK)||(window.P2&&P2.MOCK);
 function acceptDeadline(o){if(!o)return Date.now()+T.accept;if(o.deadline)return +o.deadline;const t=Date.parse(o.created_at||o.placed_at||0);return (t||Date.now())+T.accept}
