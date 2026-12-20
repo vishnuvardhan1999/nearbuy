@@ -394,7 +394,12 @@ function dealsRowHTML(s){
 function mainHTML(s){
   if(NAV.q||NAV.all||NAV.shelf||NAV.sub)return crumbHTML(s)+gridHTML();
   if(NAV.cat)return crumbHTML(s)+subsHTML();
-  return heroBannerHTML(s)+dealsRowHTML(s)+shelvesRow(s)+catsHTML();
+  return dealsRowHTML(s)+shelvesRow(s)+catsHTML();
+}
+function heroSlotHTML(s){
+  // Hero banner sits full width above the two-column body, only on the shop root screen
+  if(NAV.q||NAV.all||NAV.shelf||NAV.sub||NAV.cat)return '';
+  return heroBannerHTML(s);
 }
 
 function infoPop(s){
@@ -472,7 +477,8 @@ function storeHTML(s){
       <button type="button" class="sp-info" data-spinfo>Store info</button>
       ${infoPop(s)}
     </div>
-    <div class="sp-layout">
+    <div class="sp-hero-slot" id="sp-hero-slot">${heroSlotHTML(s)}</div>
+    <div class="sp-layout sp-body">
       <div class="sp-main" id="sp-main">${mainHTML(s)}</div>
       ${orderCard(s)}
     </div>
@@ -483,6 +489,7 @@ function storeHTML(s){
 function paint(){
   const s=A.view;if(!s||!document.querySelector('.sp'))return;
   const main=document.getElementById('sp-main');if(main)main.innerHTML=mainHTML(s);
+  const hslot=document.getElementById('sp-hero-slot');if(hslot)hslot.innerHTML=heroSlotHTML(s);
   const mh=document.querySelector('.sp-mhead b');if(mh)mh.textContent=mobileTitle(s);
   const top=document.querySelector('.sp-top');if(top)top.classList.toggle('is-drilled',!!(NAV.cat||NAV.sub||NAV.all||NAV.shelf||NAV.q));
   const old=document.querySelector('.sp-order');if(old)old.outerHTML=orderCard(s);
