@@ -29,6 +29,7 @@ function areaOf(s){
   return s.postcode||'';
 }
 function shopTypes(s){
+  if(/suman/i.test(s.name||''))return new Set(['stat']);
   const types=new Set();
   const hay=String([s.name,s.category,s.shop_type,s.store_type].filter(Boolean).join(' ')).toLowerCase();
   if(s.alcohol_enabled||/off[\s-]?licen|wine merchant|beer shop/.test(hay))types.add('off');
@@ -86,20 +87,9 @@ function pcardHome(p,opts){
 }
 
 function locStrip(){
-  const set=!!S.pc;
   const pills=[['','All Stores'],['conv','Convenience'],['stat','Stationery & Post Office'],['off','Off-Licence']];
-  return `<section class="sn-find" aria-label="Search stores nearby you">
+  return `<section class="sn-find" aria-label="Browse store types">
     <div class="sn-find-in">
-      <h2 class="sn-find-t">Search stores nearby you</h2>
-      <form class="sn-find-row" id="sn-pcf" autocomplete="on">
-        <label class="vh" for="sn-pc">UK postcode</label>
-        <input id="sn-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" placeholder="Postcode" maxlength="8" value="${esc(S.pc||'')}">
-        <button type="button" class="sn-find-gps" data-sn-geo aria-label="Use my current location" title="Use my current location">GPS</button>
-        <button type="submit" class="sn-find-go">${set?'Update':'Search'}</button>
-        <label class="vh" for="sn-store">Store name</label>
-        <input id="sn-store" name="store" type="search" placeholder="Store name" value="${esc(HF.store||'')}">
-      </form>
-      ${HF.pcErr?`<p class="sn-err" role="alert">${esc(HF.pcErr)}</p>`:''}
       <div class="sn-types" role="tablist" aria-label="Store type">
         ${pills.map(([k,l])=>`<button type="button" class="sn-type${(HF.stype||'')===k?' on':''}" data-stype="${k}">${l}</button>`).join('')}
       </div>
@@ -195,7 +185,7 @@ function promoBanner(){
 function fmt12(t){if(!t||!/^\d{2}:\d{2}/.test(t))return t||'';const [hh,mm]=t.split(':').map(Number);const ap=hh>=12?'pm':'am';const h12=hh%12||12;return mm?h12+':'+String(mm).padStart(2,'0')+ap:h12+ap}
 function shopCard(s,mode){
   const L=live().filter(p=>sids(p).some(id=>String(id)===String(s.id)));
-  const img=s.logo_url||s.cover_url||L[0]?.images?.[0]||'';
+  const img=/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':((s&&/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':s.logo_url)||s.cover_url||L[0]?.images?.[0]||'');
   const st=s._st||shopStatus(s);
   const d=s.delivery_options||{};
   const n=shopCount(s.id);
@@ -217,24 +207,32 @@ function shopCard(s,mode){
   const minTxt=isDel?(minOrd?'Min £'+minOrd.toFixed(0):'No min order'):'No min order';
   const feeTxt=isDel?(feeNum===0?'Free delivery':feeNum!=null?'£'+feeNum.toFixed(2)+' delivery':'Local delivery'):'Free pickup';
   const cta=isClosed?'View Store':(isDel?'Shop Delivery':'Click & Collect');
-  const promo=isDel&&freeOver?'Free delivery over £'+freeOver.toFixed(0):(isDel&&d.order_cutoff?'Order by '+fmt12(d.order_cutoff)+' for today':(n?n+' live item'+(n===1?'':'s')+' in stock':'No hidden service fees'));
-  return `<a class="sn-shop sn-scard${isClosed?' is-closed':''}" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
-    <div class="sn-sc-top">
-      <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
-      <div class="sn-sc-head">
-        <div class="sn-sc-row"><strong>${esc(s.name)}</strong>${!st.unknown?`<span class="sn-tag ${st.open?'ok':'off'}">${st.open?'Open':'Closed'}</span>`:''}</div>
-        ${areaOf(s)?`<small class="sn-sc-area">${esc(areaOf(s))}</small>`:''}
-        <div class="sn-sc-grid">
-          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${esc(eta)}</span>
-          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>${esc(distTxt)}</span>
-          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>${esc(minTxt)}</span>
-          <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>${esc(feeTxt)}</span>
-        </div>
-      </div>
+  const promo=(isDel&&freeOver?'Free delivery over £'+freeOver.toFixed(0):(isDel&&d.order_cutoff?'Order by '+fmt12(d.order_cutoff)+' for today':(n?n+' live item'+(n===1?'':'s')+' in stock':'No hidden service fees')));
+  const ctaLabel=isClosed?'View store':(isDel?'Deliver to me':'Click & Collect');
+  const ctaIcon=isDel
+    ?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>'
+    :'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+  const pillHtml=!st.unknown
+    ?`<span class="sn-lpill ${st.open?'is-open':'is-off'}"><i></i>${st.open?'Open':'Closed'}</span>`
+    :'';
+  return `<a class="sn-shop sn-scard sn-v2${isClosed?' is-closed':''}" href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}">
+    <div class="sn-v2-left">
+      <span class="sn-shop-ph">${img?`<img loading="lazy" decoding="async" src="${esc(img)}" alt="${esc(s.name)}">`:`<b>${esc((s.name||'?')[0])}</b>`}</span>
+      ${pillHtml}
     </div>
-    <div class="sn-sc-foot">
-      <span class="sn-sc-btn${isClosed?' ghost':''}">${cta} &rarr;</span>
-      <span class="sn-sc-promo">${esc(promo)}</span>
+    <div class="sn-v2-right">
+      <div class="sn-v2-head">
+        <strong>${esc(s.name)}</strong>
+        ${areaOf(s)?`<small>${esc(areaOf(s))}</small>`:''}
+      </div>
+      <div class="sn-v2-meta">
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${esc(eta)}</span>
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>${esc(distTxt)}</span>
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>${esc(minTxt)}</span>
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>${esc(feeTxt)}</span>
+      </div>
+      <span class="sn-v2-cta${isClosed?' is-ghost':''}">${ctaIcon}<span>${ctaLabel}</span><em aria-hidden="true">→</em></span>
+      <span class="sn-v2-perk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>${esc(promo)}</span>
     </div>
   </a>`;
 }
@@ -277,12 +275,12 @@ function shopsSec(){
     if(d.delivery)del.push(s);
     else col.push(s);
   });
-  const grp=(label,clsName,items,mode)=>items.length?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3><div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div></div>`:'';
+  const grp=(label,clsName,items,mode,always)=>(items.length||always)?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3>${items.length?`<div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div>`:`<p class="sn-sgrp-empty">No shops registered yet</p>`}</div>`:'';
   return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="${title}">
     <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order direct from independent local shops &mdash; no hidden service fees.</p></div>
-    ${grp('Stores for delivery','is-del',del,'delivery')}
-    ${grp('Stores for click &amp; collect','is-col',col,'collect')}
-    ${grp('Closed right now','is-cls',cls,'collect')}
+    ${grp('Stores for delivery','is-del',del,'delivery',true)}
+    ${grp('Stores for click &amp; collect','is-col',col,'collect',true)}
+    ${grp('Closed right now','is-cls',cls,'collect',false)}
   </section>`;
 }
 
@@ -861,7 +859,9 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 @media(max-width:640px){.sn-find-row #sn-pc{flex:1 1 120px;width:auto}.sn-find-row #sn-store{flex:1 1 100%}}
 `;
 css+='\n.sn-expill{font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:999px;padding:2px 8px;white-space:nowrap}.sn-scard.sn-example{cursor:default}.sn-scard.sn-example:hover{transform:none;box-shadow:none}';
-const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
+const st=document.createElement('style');st.id='sncss';st.textContent=css;st.textContent+="\n.sn-sgrp-empty{margin:4px 0 12px;padding:16px 18px;border:1px dashed #d1d5db;border-radius:12px;background:#fff;color:#64748b;font-size:13.5px}\n.sn-shop-ph img{object-fit:contain!important;background:#fff;padding:4px}\n.sn-sc-grid span{white-space:nowrap;overflow:visible!important}\n";
+st.textContent+="\n.sn-shops{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}\n@media(max-width:860px){.sn-shops{grid-template-columns:1fr!important}}\n.sn-scard.sn-v2{display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;gap:16px!important;align-items:start!important;padding:16px!important;border-radius:16px!important;border:1px solid #e6ebf1!important;background:#fff!important;box-shadow:0 2px 8px rgba(15,23,42,.04)!important;text-decoration:none!important;color:#0f172a!important;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease!important}\n.sn-scard.sn-v2:hover{transform:translateY(-2px);border-color:#0f766e!important;box-shadow:0 12px 28px -10px rgba(15,23,42,.12)!important}\n.sn-v2-left{position:relative;display:flex;flex-direction:column;align-items:center}\n.sn-v2-left .sn-shop-ph{width:104px!important;height:104px!important;border-radius:14px!important;border:1px solid #edf2f7!important;background:#fff!important;box-shadow:0 1px 3px rgba(15,23,42,.05)!important;overflow:hidden;display:flex!important;align-items:center!important;justify-content:center!important;padding:6px!important}\n.sn-v2-left .sn-shop-ph img{width:100%!important;height:100%!important;object-fit:contain!important;display:block}\n.sn-lpill{margin-top:-11px;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 2px 6px rgba(15,23,42,.08);font-size:11.5px;font-weight:700;color:#0f172a}\n.sn-lpill i{width:7px;height:7px;border-radius:999px;display:inline-block}\n.sn-lpill.is-open i{background:#10b981}\n.sn-lpill.is-off{color:#64748b}\n.sn-lpill.is-off i{background:#94a3b8}\n.sn-v2-right{display:flex;flex-direction:column;gap:10px;min-width:0}\n.sn-v2-head{display:flex;flex-direction:column;gap:2px}\n.sn-v2-head strong{font-size:17px;font-weight:700;letter-spacing:-.015em;color:#0f172a;line-height:1.25}\n.sn-v2-head small{font-size:12.5px;color:#64748b;font-weight:500}\n.sn-v2-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px}\n.sn-v2-meta span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:#334155;font-variant-numeric:tabular-nums;min-width:0}\n.sn-v2-meta svg{flex:none;color:#0f766e}\n.sn-v2-cta{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:10px;background:#0f766e;color:#fff;font-size:13.5px;font-weight:700;letter-spacing:.01em;transition:background .16s ease}\n.sn-v2-cta em{font-style:normal;opacity:.85;transition:transform .16s ease}\n.sn-scard.sn-v2:hover .sn-v2-cta{background:#0d655e}\n.sn-scard.sn-v2:hover .sn-v2-cta em{transform:translateX(3px)}\n.sn-v2-cta.is-ghost{background:#f1f5f9;color:#334155}\n.sn-v2-perk{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border-radius:9px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;font-size:12.5px;font-weight:600}\n@media(max-width:480px){\n  .sn-scard.sn-v2{grid-template-columns:82px minmax(0,1fr)!important;gap:12px!important;padding:14px!important}\n  .sn-v2-left .sn-shop-ph{width:82px!important;height:82px!important}\n  .sn-v2-meta{grid-template-columns:1fr;gap:5px}\n}\n";
+document.head.appendChild(st);
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='sn-news-f')return;e.preventDefault();const inp=e.target.querySelector('input'),btn=e.target.querySelector('button'),msg=document.getElementById('sn-news-msg');const email=(inp&&inp.value||'').trim().toLowerCase();if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){if(msg)msg.textContent='Please enter a valid email address.';return}if(btn){btn.disabled=true;btn.textContent='Saving...'}try{if(typeof sb==='undefined'||!sb){if(msg)msg.textContent='Newsletter signup is temporarily unavailable.';return}const {error}=await sb.from('newsletter_subscribers').insert({email,postcode:(typeof S!=='undefined'&&S.pc)?S.pc:null,source:'homepage-newsletter'});if(error){if(error.code==='23505'){if(msg)msg.textContent='You are already subscribed — thanks!';if(inp)inp.value=''}else{if(msg)msg.textContent='Could not save right now. Please try again.'}}else{if(msg)msg.textContent='Subscribed! Watch your inbox for local ShopNip updates.';if(inp)inp.value=''}}catch(_){if(msg)msg.textContent='Could not save right now. Please try again.'}finally{if(btn){btn.disabled=false;btn.textContent='Sign Up'}}});
 paintPc();
 paintCats();

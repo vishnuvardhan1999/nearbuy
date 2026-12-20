@@ -9,22 +9,22 @@ const on=()=>wanted()&&!reduced();
 const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
   <defs>
     <linearGradient id="njg-hood" x1="18" y1="4" x2="52" y2="42" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6a7d94"/><stop offset=".26" stop-color="#2c3a4c"/><stop offset=".68" stop-color="#141b25"/><stop offset="1" stop-color="#070a0f"/>
+      <stop offset="0" stop-color="#f87171"/><stop offset=".26" stop-color="#dc2626"/><stop offset=".68" stop-color="#991b1b"/><stop offset="1" stop-color="#450a0a"/>
     </linearGradient>
     <linearGradient id="njg-hood-in" x1="26" y1="16" x2="44" y2="36" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#334257"/><stop offset="1" stop-color="#0a0e14"/>
+      <stop offset="0" stop-color="#b91c1c"/><stop offset="1" stop-color="#450a0a"/>
     </linearGradient>
     <linearGradient id="njg-suit" x1="24" y1="33" x2="46" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3a4d60"/><stop offset=".4" stop-color="#18212c"/><stop offset="1" stop-color="#080b10"/>
+      <stop offset="0" stop-color="#ef4444"/><stop offset=".4" stop-color="#b91c1c"/><stop offset="1" stop-color="#5c0d0d"/>
     </linearGradient>
     <linearGradient id="njg-limb" x1="0" y1="0" x2=".15" y2="1">
-      <stop offset="0" stop-color="#3a4d60"/><stop offset=".55" stop-color="#161d27"/><stop offset="1" stop-color="#070a10"/>
+      <stop offset="0" stop-color="#ef4444"/><stop offset=".55" stop-color="#b91c1c"/><stop offset="1" stop-color="#5c0d0d"/>
     </linearGradient>
     <linearGradient id="njg-scarf" x1="16" y1="10" x2="80" y2="26" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffc8b6"/><stop offset=".42" stop-color="#ff6b4a"/><stop offset="1" stop-color="#c02922"/>
+      <stop offset="0" stop-color="#64748b"/><stop offset=".42" stop-color="#1e293b"/><stop offset="1" stop-color="#090d16"/>
     </linearGradient>
     <linearGradient id="njg-scarf-fold" x1="68" y1="16" x2="80" y2="28" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ff8a6c"/><stop offset="1" stop-color="#9a1a18"/>
+      <stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#090d16"/>
     </linearGradient>
     <linearGradient id="njg-bag" x1="51" y1="32" x2="72" y2="60" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#3aafa3"/><stop offset=".36" stop-color="#0f766e"/><stop offset="1" stop-color="#0a4743"/>
@@ -47,18 +47,18 @@ const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
     <path d="M30.2 51.2c-2.4.2-4.1 1.8-3.8 4.2l1.6 12.8c.24 1.7 1.6 2.5 3.3 2.3l3.1-.3c1.55-.18 2.3-1.5 2-3L34.4 54.8c-.46-2.4-2.4-3.8-4.2-3.6z" fill="url(#njg-limb)"/>
     <ellipse cx="28.8" cy="69.4" rx="5.4" ry="2.5" fill="url(#njg-limb)"/>
     <ellipse cx="28.2" cy="70.5" rx="4.9" ry="1.25" fill="#05070b"/>
-    <path d="M31.2 52.6l1.2 14.4" stroke="#8aa0b4" stroke-width=".55" stroke-linecap="round" opacity=".3"/>
+    <path d="M31.2 52.6l1.2 14.4" stroke="#fca5a5" stroke-width=".55" stroke-linecap="round" opacity=".3"/>
   </g>
   <g class="nj-leg nj-leg-r">
     <path d="M37.8 51.2c2.4.2 4.1 1.8 3.8 4.2l-1.6 12.8c-.24 1.7-1.6 2.5-3.3 2.3l-3.1-.3c-1.55-.18-2.3-1.5-2-3L33.6 54.8c.46-2.4 2.4-3.8 4.2-3.6z" fill="url(#njg-limb)"/>
     <ellipse cx="39.2" cy="69.4" rx="5.4" ry="2.5" fill="url(#njg-limb)"/>
     <ellipse cx="39.8" cy="70.5" rx="4.9" ry="1.25" fill="#05070b"/>
-    <path d="M36.8 52.6l-1.2 14.4" stroke="#8aa0b4" stroke-width=".55" stroke-linecap="round" opacity=".3"/>
+    <path d="M36.8 52.6l-1.2 14.4" stroke="#fca5a5" stroke-width=".55" stroke-linecap="round" opacity=".3"/>
   </g>
 
   <g class="nj-arm nj-arm-l">
     <path d="M27.4 38.2c-3.8 2.6-7.4 7-8.2 12.4" fill="none" stroke="url(#njg-limb)" stroke-width="3.8" stroke-linecap="round"/>
-    <circle cx="18.9" cy="51.2" r="2.25" fill="#151c28"/>
+    <circle cx="18.9" cy="51.2" r="2.25" fill="#991b1b"/>
     <circle cx="19.35" cy="50.65" r=".55" fill="#c5d4e2" opacity=".5"/>
   </g>
 
@@ -71,7 +71,7 @@ const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
 
   <g class="nj-arm nj-arm-r">
     <path d="M41 38.2c3.8 2.6 7.4 7 8.2 12.4" fill="none" stroke="url(#njg-limb)" stroke-width="3.8" stroke-linecap="round"/>
-    <circle cx="49.6" cy="51.2" r="2.25" fill="#151c28"/>
+    <circle cx="49.6" cy="51.2" r="2.25" fill="#991b1b"/>
     <circle cx="50.05" cy="50.65" r=".55" fill="#c5d4e2" opacity=".5"/>
   </g>
 
@@ -91,7 +91,7 @@ const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
           <circle cx="28.3" cy="23.95" r=".8" fill="#fff"/>
           <circle cx="29.55" cy="25.6" r=".26" fill="#fff" opacity=".65"/>
         </g>
-        <ellipse class="nj-lid-l" cx="28.3" cy="24.5" rx="4.55" ry="5.05" fill="#0b0f15"/>
+        <ellipse class="nj-lid-l" cx="28.3" cy="24.5" rx="4.55" ry="5.05" fill="#7f1d1d"/>
       </g>
       <g class="nj-eye nj-eye-r">
         <ellipse cx="40.3" cy="24.5" rx="5.15" ry="5.7" fill="#0b0f15"/>
@@ -110,8 +110,8 @@ const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
     <ellipse cx="34.2" cy="21.6" rx="15" ry="15.2" fill="url(#njg-hl)"/>
     <path d="M21.8 15.5c4.4-3 8.4-3.95 12.4-3.95 4.1 0 8.3 1.1 12.6 3.95" fill="none" stroke="url(#njg-scarf)" stroke-width="2.65" stroke-linecap="round"/>
     <path d="M22 14.75c4.3-2.7 8.2-3.5 12.2-3.5" fill="none" stroke="#ffe4da" stroke-width=".7" stroke-linecap="round" opacity=".5"/>
-    <ellipse cx="47.15" cy="15.55" rx="1.9" ry="1.7" fill="#ff6b4a"/>
-    <ellipse cx="47.35" cy="15.1" rx=".7" ry=".5" fill="#ffd6c8"/>
+    <ellipse cx="47.15" cy="15.55" rx="1.9" ry="1.7" fill="#1e293b"/>
+    <ellipse cx="47.35" cy="15.1" rx=".7" ry=".5" fill="#94a3b8"/>
   </g>
 
   <g class="nj-bag">

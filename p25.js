@@ -26,7 +26,7 @@ function pathFor(c){const [t,a]=c;
   if(t==='search'){const q=$('#q')?.value.trim();return '/search'+keepQS({q})}
   if(t==='cat'&&CATS[a])return '/category/'+slug(CATS[a][0])+keepQS();
   if(t==='sec'&&SECTIONS[a])return '/collection/'+slug(SECTIONS[a][0])+keepQS();
-  if(t==='shop'&&a){const s=S.shops.find(x=>String(x.id)===String(a));return '/shop/'+(s?shopSlug(s):encodeURIComponent(a))+keepQS()}
+  if(t==='shop'&&a){const s=S.shops.find(x=>String(x.id)===String(a));const base='/shop/'+(s?shopSlug(s):encodeURIComponent(a));return (location.pathname.startsWith(base+'/')?location.pathname:base)+keepQS()}
   if(t==='order'&&a)return '/orders/'+encodeURIComponent(a)+keepQS();
   if(INFO.includes(t)||SIMPLE.includes(t))return '/'+t+keepQS();
   return null}

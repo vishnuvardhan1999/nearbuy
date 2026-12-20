@@ -1058,3 +1058,7 @@ header.top .acw .acb.p29out{
   header.top .acw .acb .t,
   header.top .acw .acb.p29out .t{display:none!important}
 }
+
+/* ShopNip Typography: Inter UI + tabular-nums for crisp UK pricing */
+body,.sp,.sn-h,.sn-shop,.sp-cat,.sp-pc,.sp-order{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.sp-pf b,.sp-sub b,.sp-lines b,.sp-sq,.sp-mbar span,.sn-sc-grid span{font-variant-numeric:tabular-nums}
