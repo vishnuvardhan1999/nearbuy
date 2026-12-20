@@ -10,7 +10,9 @@ const css=`.hx{display:inline-flex;align-items:center;gap:10px}
 .acm.open{display:block}.acm:before{content:"";position:absolute;right:22px;top:-6px;width:12px;height:12px;background:#fff;transform:rotate(45deg)}
 .acm .hd{padding:8px 12px 10px;border-bottom:1px solid #eef0f3;margin-bottom:6px;font-size:13px;color:#64748b}.acm .hd b{display:block;color:#0f172a;font-size:14px}
 .acm button,.acm a.acd{text-decoration:none;box-sizing:border-box;display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;color:#0f172a;cursor:pointer}
-.acm button:hover,.acm a.acd:hover{background:#f4f6f8}.acm button.so{color:#e11d48}
+.acm button:hover,.acm a.acd:hover{background:#f4f6f8}.acm button.so{color:#e11d48}.acm .acsep{height:1px;background:#eef0f3;margin:6px 4px}
+header.top .hx{overflow:visible!important}
+@media(hover:hover) and (min-width:768px){.acw:hover:not(.acshut) .acm{display:block}}
 @media(max-width:767px){.acb{width:36px;height:36px;padding:0;justify-content:center;border-radius:50%;background:rgba(255,255,255,.1)}.acb .t{display:none}.acb svg{width:20px;height:20px}.hx{gap:6px}.hx .navab{display:none}}
 .si{max-width:440px;margin:28px auto 48px}
 .si .card{background:#fff;border:1px solid #e8ebf0;border-radius:22px;box-shadow:0 24px 60px rgba(15,23,42,.10);padding:32px 28px}
@@ -36,9 +38,11 @@ const ic='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c
 const first=()=>{const n=(A.profile?.full_name||'').trim();return n?n.split(/\s+/)[0]:(A.user?.email||'').split('@')[0]};
 const hx=document.querySelector('header .hx');const w=document.createElement('span');w.className='acw';hx&&hx.appendChild(w);
 function paint(){window.LOC&&LOC.apply();if(!w)return;
-  if(!A.user){w.innerHTML=`<button class="acb" data-acc="signin" aria-label="Sign in to your account">${ic}<span class="t"><small>Hello, sign in</small><b>Account &amp; orders</b></span></button>`;return}
-  w.innerHTML=`<button class="acb" data-acc="menu" aria-haspopup="true" aria-expanded="false" aria-label="Your account">${ic}<span class="t"><small>Hi, ${esc(first())}</small><b>Account &amp; orders ▾</b></span></button>
-  <div class="acm" role="menu"><div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="orders" role="menuitem">Your orders</button><button data-acc="account" role="menuitem">Your account</button>${(A.shop||A.profile?.role==='owner')?`<a class="acd" role="menuitem" href="${window.SELLER_URL?SELLER_URL('overview'):'seller.html'}">Go to my shop dashboard</a>`:''}<button class="so" data-acc="out" role="menuitem">Sign out</button></div>`}
+  /* Account button: always labelled "Account" and opens a dropdown (signed out: Sign in / My Account / More settings; signed in: My Account / Orders / More settings / Sign out) */
+  const items=A.user
+   ?`<div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="account" role="menuitem">My Account</button><button data-acc="orders" role="menuitem">Orders</button><button data-acc="settings" role="menuitem">More settings</button>${(A.shop||A.profile?.role==='owner')?`<a class="acd" role="menuitem" href="${window.SELLER_URL?SELLER_URL('overview'):'seller.html'}">Switch to seller dashboard</a>`:''}<div class="acsep" role="separator"></div><button class="so" data-acc="out" role="menuitem">Sign out</button>`
+   :`<button data-acc="signin" role="menuitem">Sign in</button><button data-acc="account" role="menuitem">My Account</button><button data-acc="settings" role="menuitem">More settings</button>`;
+  w.innerHTML=`<button class="acb" data-acc="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Account">${ic}<span class="t"><b>Account</b></span></button><div class="acm" role="menu" aria-label="Account menu">${items}</div>`}
 const close=()=>{const m=w.querySelector('.acm');if(m){m.classList.remove('open');w.querySelector('.acb').setAttribute('aria-expanded','false')}};
 document.addEventListener('click',async e=>{if(e.target.closest('.acd'))return;const el=e.target.closest('[data-acc]');if(!el){close();return}e.preventDefault();e.stopPropagation();const a=el.dataset.acc;
   if(a==='menu'){const m=w.querySelector('.acm'),o=!m.classList.contains('open');m.classList.toggle('open',o);el.setAttribute('aria-expanded',o);return}
@@ -46,11 +50,16 @@ document.addEventListener('click',async e=>{if(e.target.closest('.acd'))return;c
   if(a==='signin'||a==='new'){A.tab=a==='new'?'signup':'login';A.msg='';A.authPage=true;sessionStorage.removeItem('nb_next');return route('account')}
   if(a==='login'){A.tab='login';A.msg='';A.authPage=true;return route('account')}
   if(a==='orders')return route('orders');
-  if(a==='account'){A.authPage=false;return route('account')}
+  if(a==='account'||a==='settings'){A.authPage=false;if(!A.user){A.tab='login';A.authPage=true}return route('account')}
   if(a==='cont'){A.authPage=false;P.toast('Signed in as '+A.user.email);return route('home')}
   if(a==='switch'){await P.DB.signOut();window.CK&&CK.clear();window.LOC&&LOC.clear();if(window.S){S.basket=[];localStorage.nb_basket='[]';document.querySelectorAll('[data-bc]').forEach(e=>{e.textContent=0;e.classList.add('hidden')})}A.user=null;A.shop=null;A.profile=null;A.tab='signup';A.msg='';A.authPage=true;P.toast('Signed out');route('account');setTimeout(()=>document.querySelectorAll('.si input').forEach(i=>i.value=''),0);return}
   if(a==='out'){await P.DB.signOut();A.authPage=false;A.user=null;A.shop=null;A.profile=null;P.toast('Signed out');return route('home')}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=w.querySelector('.acm.open');close();if(m)w.querySelector('.acb')?.focus()}});
+/* close on Escape / outside click even while the pointer is hovering the button (hover preview is suppressed until the pointer leaves) */
+const shut=()=>{close();if(w.matches(':hover'))w.classList.add('acshut')};
+w.addEventListener('mouseleave',()=>w.classList.remove('acshut'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+document.addEventListener('pointerdown',e=>{if(!w.contains(e.target))shut()},true);
 /* customer sign-in page */
 const fld=(id,l,at)=>`<label class="fl"><span>${l}</span><input id="${id}" ${at}></label>`;
 const _acc=V.account;

@@ -964,8 +964,8 @@ header.top .wrap.top-in{
   gap:8px 12px;
   padding-top:8px;
   padding-bottom:8px;
-  grid-template-columns:auto minmax(0,1fr) auto auto auto!important;
-  grid-template-areas:"b s l a k"!important;
+  grid-template-columns:auto auto minmax(0,1fr) auto auto!important;
+  grid-template-areas:"b l s a k"!important;
 }
 header.top .brand{grid-area:b}
 header.top .search{

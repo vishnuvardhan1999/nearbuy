@@ -221,7 +221,7 @@ V.shop=function(id){const s=A.view;if(!s||s.id!==id){loadShop(id);return '<div c
   <section class="sinfo"><div class="dash-logo big">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="${esc(s.name)} logo">`:esc(s.name[0])}</div><h1>${esc(s.name)}</h1>
    <div class="meta">${dist?`<span>${dist}</span><span class="dot"></span>`:''}<span>${esc(s.postcode||'')}</span></div>
    <div class="tags">${d.collect!==false?'<span class="tg">Click & collect</span>':''}${d.delivery?`<span class="tg">Delivery ${+d.delivery_radius_miles?'within '+(+d.delivery_radius_miles)+' mi':''}${d.delivery_fee!=null?' · '+gbp(d.delivery_fee):''}</span>`:''}</div>
-   ${(typeof ownPriceNote==='function'?ownPriceNote('shop'):'<p class="own-price shop">Prices are the shop’s own, not marked up by ShopNip.</p>')}
+   
    ${note}
    <div class="panel"><div class="line"><span>Address</span><span>${esc(s.address||'')}</span></div>${weekLine(s.opening_hours)}${s.phone?`<div class="line"><span>Phone</span><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></div>`:''}</div></section>
   <section class="sec"><div class="sh"><h2>${A.viewL.length} products</h2></div><div class="grid">${A.viewL.map(l=>pcard({listing_id:l.id,sku:l.sku,name:l.name,images:[l.image||'icon-192.png'],price:l.retail_price,shop_id:s.id})).join('')||'<div class="empty">No products yet</div>'}</div></section>`};
@@ -249,13 +249,13 @@ async function busy(btn,fn){const t=btn?.innerHTML;if(btn){btn.disabled=true;btn
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;if(f.dataset.form==='order')return;e.preventDefault();const btn=f.querySelector('button.btn:last-of-type')||f.querySelector('.btn');A.msg='';
   const v=id=>(f.querySelector('#'+id)?.value||'').trim();
   if(f.dataset.form==='contact'){window.CK&&CK.set({name:v('cd_name'),phone:v('cd_phone'),addr:v('cd_addr')});A.editDet=false;toast('Details saved');return route('account')}
-  if(f.dataset.form==='login')return busy(btn,async()=>{await DB.signIn(v('f_email'),v('f_pw'));await refresh();A.authPage=false;route('account');toast('Logged in')});
+  if(f.dataset.form==='login')return busy(btn,async()=>{await DB.signIn(v('f_email'),v('f_pw'));await refresh();A.authPage=false;route(window.P3&&P3.after?'account':'shops');toast('Logged in')});
   if(f.dataset.form==='signup')return busy(btn,async()=>{const role='shopper';let r,loc=null;
     if(f.querySelector('#f_pc')){const g=await lookupPostcode(v('f_pc')).catch(()=>{throw new Error('We could not find that UK postcode. Please check it and try again.')});loc={pc:g.pc,lat:g.lat,lng:g.lng}}
     try{r=await DB.signUp(v('f_email'),v('f_pw'),role,v('f_name'),loc)}catch(err){if(/already (registered|exists)|already has an account/i.test(err.message)){A.tab='login';A.msg=DUP;route('account');setTimeout(()=>{const i=document.querySelector('#f_email');if(i)i.value=v('f_email')||''});return}throw err}
     // If Supabase 'Confirm email' is off, signUp returns a session: log straight in. Otherwise fall back to the email step.
     if(!MOCK&&!r.session){A.tab='login';A.msg='Check your email to confirm your account, then log in.';return route('account')}
-    await refresh();if(MOCK)A.profile={role,full_name:v('f_name')};A.authPage=false;route('account');toast('Welcome to ShopNip')});
+    await refresh();if(MOCK)A.profile={role,full_name:v('f_name')};A.authPage=false;route(window.P3&&P3.after?'account':'shops');toast('Welcome to ShopNip')});
   if(f.dataset.form==='shop')return busy($('#s_submit'),async()=>{
     const pc=await lookupPostcode(v('s_pc')).catch(()=>{throw new Error('We could not find that UK postcode.')});
     const pin=f.querySelector('#s_pc');const precise=pin&&pin.dataset.lat;

@@ -82,7 +82,7 @@ async function go(v){
   if(BUSY)return;BUSY=true;const b=document.getElementById('wl-go');if(b)b.classList.add('busy');
   try{
     const same=S.pc&&S.me&&fmtPc(S.pc)===fmtPc(v);
-    if(!same){const r=await lookupPostcode(v);S.me={lat:r.lat,lng:r.lng};S.pc=r.pc;localStorage.nb_me=JSON.stringify(S.me);localStorage.nb_pc=r.pc;try{window.LOC&&LOC.set&&LOC.set(S.me,r.pc)}catch(e){}if(window.P4&&P4.regroup)P4.regroup()}
+    if(!same){const r=await lookupPostcode(v);S.me={lat:r.lat,lng:r.lng};S.pc=r.pc;try{window.LOC&&LOC.set&&LOC.set(S.me,r.pc)}catch(e){}if(window.P4&&P4.regroup)P4.regroup()}
     WERR='';BUSY=false;route('shops');
   }catch(e){BUSY=false;WERR='Sorry, we could not find that postcode.';if(cur[0]==='home'){render();const i=document.getElementById('wl-pc');if(i){i.value=fmtPc(v);i.focus()}}}
 }

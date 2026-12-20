@@ -20,7 +20,7 @@ function fix(){
   /* header: secondary "For shops" link (seller sign in), primary "Sign in" for shoppers */
   const sk=document.querySelector('header .sellk');if(sk){const owner=!!(A.shop||A.profile?.role==='owner');sk.href=SU(owner?'overview':'');sk.setAttribute('aria-label',owner?'Seller account':'Become a seller');set(sk,owner?'<span>Seller account</span>':'<span>Become a seller</span>');sk.classList.toggle('p29',owner)}
   const b=document.querySelector('.acw .acb');
-  if(b&&b.dataset.acc==='signin'){b.classList.add('p29out');b.setAttribute('aria-label','Sign in to shop');set(b.querySelector('.t'),'<b>Sign in</b>')}
+  if(b&&b.dataset.acc==='menu'&&!A.user){b.classList.add('p29out');b.setAttribute('aria-label','Account');set(b.querySelector('.t'),'<b>Account</b>')}
   if(b&&b.dataset.acc==='menu'){b.classList.remove('p29out');const d=document.querySelector('.acm a.acd');if(d){d.classList.add('p29sw');if(d.textContent!=='Switch to seller dashboard')d.textContent='Switch to seller dashboard'}}
   /* customer account page */
   const v=document.getElementById('view');

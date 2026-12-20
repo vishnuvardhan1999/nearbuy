@@ -64,7 +64,7 @@ function headHTML(s){
         <div class="st-meta">${pill}${next?`<span class="st-next">${esc(next)}</span>`:close?`<span class="st-next">${esc(close)}</span>`:''}${dist!=null?`<span>${dist<0.1?'Under 0.1 miles':dist.toFixed(1)+' miles'}</span>`:''}</div>
         ${ready?`<p class="st-ready">${esc(ready)}</p>`:''}
         <div class="st-tags">${d.collect!==false?'<span>Click &amp; collect</span>':''}${deliv?`<span>${esc(deliv+fee)}</span>`:''}</div>
-        ${(typeof ownPriceNote==='function'?ownPriceNote('shop'):'<p class="own-price shop">Prices are the shop’s own, not marked up by ShopNip.</p>')}
+        
       </div>
     </section>
     ${hs&&!hs.unknown&&!hs.open?`<div class="st-closed" role="status"><b>${esc(hs.label||'This shop is closed')}</b><p>You can still browse and place an order. It will be ready after opening.</p></div>`:''}

@@ -34,7 +34,7 @@ function card(p){const o=p.offers||[],soon=p.demo&&!p.listing_id,s=!soon&&shopOf
   const price=soon?'':o.length>1?`<span class="pr"><small>From</small> ${gbp(p.price)}</span>`:`<span class="pr">${gbp(p.price)}</span>`;
   const btn=soon?`<button class="ntf ${on?'on':''}" data-ntf="${esc(p.sku)}">${on?svg('check')+'Notified':'Notify me'}</button>`:qtyBtn(p);
   return `<div class="pc ${soon?'soon':''}" data-psku="${esc(p.sku)}" data-lid="${esc(p.listing_id||'')}"><div class="pim"><img loading="lazy" src="${esc(p.images[0])}" alt="${esc(p.name)}" data-fb></div>
-<div class="pb"><div class="pn">${esc(p.name)}</div>${meta}<div class="pf">${price}${btn}</div>${soon?'':(typeof ownPriceNote==='function'?ownPriceNote():'<p class="own-price">Prices are the shop’s own, not marked up by ShopNip.</p>')}</div></div>`}
+<div class="pb"><div class="pn">${esc(p.name)}</div>${meta}<div class="pf">${price}${btn}</div></div></div>`}
 
 function notify(sku){const n=NT(),i=n.indexOf(sku);i<0?n.push(sku):n.splice(i,1);localStorage.nb_notify=JSON.stringify(n);
   toast(i<0?"Saved. We'll flag it here when a shop near you lists it":'Removed from your notify list');
@@ -75,33 +75,70 @@ function okOffer(o){const d=o.shop.delivery_options||{};
   if(F.stock&&!o.stock)return false;if(F.dist&&(o.dist==null||o.dist>F.dist))return false;
   if(F.ful==='delivery'&&!(d.delivery&&(o.dist==null||!d.delivery_radius_miles||o.dist<=d.delivery_radius_miles)))return false;if(F.ful==='collect'&&d.collect===false)return false;
   if(F.min!==''&&o.price<+F.min)return false;if(F.max!==''&&o.price>+F.max)return false;return true}
+let SFOPEN=false;
+const slugS=x=>String(x||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+const shopHref=s=>{const b=slugS(s.name);return '/shop/'+(S.shops.filter(x=>slugS(x.name)===b).length>1?b+'-'+String(s.id).slice(0,8):b)};
+const norm=x=>String(x||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function wordHit(w,words,hay){if(hay.includes(w))return true;if(w.length<4)return false;return words.some(x=>x.length>=3&&(x.startsWith(w)||w.startsWith(x)||lev(w,x)<=(w.length>=5?2:1)))}
+function shopMatches(s,t){if(!t.length)return false;const hay=norm([s.name,s.category,s.postcode,s.town,s.area,s.city,s.address].filter(Boolean).join(' ')),words=hay.split(' ').filter(Boolean);
+  return t.every(w=>wordHit(norm(w).replace(/s$/,''),words,hay)||wordHit(norm(w),words,hay))}
+function shopBadges(s){const st=typeof shopStatus==='function'?shopStatus(s):null,d=s.delivery_options||{},b=[];
+  if(st&&!st.unknown)b.push('<span class="ssm-b '+(st.open?'ok':'off')+'">'+esc(st.open?'Open now':(st.label||'Closed'))+'</span>');
+  if(d.delivery)b.push('<span class="ssm-b">'+svg('bolt')+'Delivery</span>');if(d.collect!==false)b.push('<span class="ssm-b">'+svg('bag')+'Click &amp; collect</span>');return b.join('')}
+function shopResult(s){const d=dOf(s),img=s.logo_url||s.cover_url||'',href=shopHref(s);
+  const n=(S.L||[]).filter(l=>String(l.shop_id)===String(s.id)&&l.active!==false).length;
+  return '<article class="ssm"><a class="ssm-logo" href="'+href+'" data-shop="'+esc(s.id)+'" aria-label="'+esc(s.name)+'">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="">':'<b>'+esc((s.name||'?')[0])+'</b>')+'</a>'
+   +'<div class="ssm-in"><a class="ssm-name" href="'+href+'" data-shop="'+esc(s.id)+'">'+esc(s.name)+'</a><div class="ssm-meta">'+[d!=null?fmi(d)+' away':'',s.postcode||'',n?n+' product'+(n===1?'':'s'):''].filter(Boolean).map(esc).join(' · ')+'</div><div class="ssm-bs">'+shopBadges(s)+'</div></div>'
+   +'<a class="ssm-go" href="'+href+'" data-shop="'+esc(s.id)+'">Visit shop</a></article>'}
 V.search=function(){const q=$('#q').value.trim(),t=q.toLowerCase().split(/\s+/).filter(Boolean);
   const live=S.products.filter(p=>p.offers);
   const catOf=p=>window.canonCat?canonCat(p.category):p.category;
-  let res=live.filter(p=>(!t.length||match(p,t))&&(!F.cat||catOf(p)===F.cat)).map(p=>{const of=p.offers.filter(okOffer);if(!of.length)return null;
+  const mShops=q?S.shops.filter(s=>!s.demo&&shopMatches(s,t)).sort((a,b)=>(dOf(a)??1e9)-(dOf(b)??1e9)).slice(0,6):[];
+  const mIds=new Set(mShops.map(s=>String(s.id)));
+  let res=live.filter(p=>(!t.length||match(p,t)||p.offers.some(o=>mIds.has(String(o.shop_id))))&&(!F.cat||catOf(p)===F.cat)).map(p=>{let of=p.offers.filter(okOffer);if(!of.length)return null;
+    if(mIds.size&&!match(p,t)){const mo=of.filter(o=>mIds.has(String(o.shop_id)));if(mo.length)of=mo}
     return {...p,offers:of,listing_id:of[0].listing_id,shop_id:of[0].shop_id,stock:of[0].stock,price:Math.min(...of.map(o=>o.price)),dist:of.reduce((m,o)=>o.dist!=null&&(m==null||o.dist<m)?o.dist:m,null)}}).filter(Boolean);
   const so={nearest:(a,b)=>(a.dist??1e9)-(b.dist??1e9)||a.price-b.price,price:(a,b)=>a.price-b.price,price_desc:(a,b)=>b.price-a.price,newest:(a,b)=>(b.updated||'')<(a.updated||'')?-1:1}[F.sort];res.sort(so);
-  const have=new Set(live.map(p=>p.sku));
+  if(mIds.size)res.sort((a,b)=>(b.offers.some(o=>mIds.has(String(o.shop_id)))?1:0)-(a.offers.some(o=>mIds.has(String(o.shop_id)))?1:0));
   const soon=[];
   const cats=[...new Set([...live,...CAT].map(p=>catOf(p)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en-GB'));
   const nf=[F.cat,F.min,F.max,F.dist,F.stock,F.ful].filter(Boolean).length;
   const rec=REC();
-  const chips=`${rec.length?`<div class="sgrp"><div class="sl"><span>Recent</span><a href="#" data-fclr="rec">Clear</a></div><div class="qchips">${rec.map(r=>`<button data-fq="${esc(r)}">${svg('search')}${esc(r)}</button>`).join('')}</div></div>`:''}
-   <div class="sgrp"><div class="sl"><span>Popular</span></div><div class="qchips pop">${POP.map(r=>`<button data-fq="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>`;
-  const fil=`<div class="filters">
-   <div class="frow"><label class="fsel"><span>Category</span><select data-fs="cat"><option value="">All</option>${cats.map(c=>`<option ${c===F.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
-    <label class="fsel"><span>Sort</span><select data-fs="sort">${[['nearest','Nearest'],['price','Price: low to high'],['price_desc','Price: high to low'],['newest','Newest']].map(([v,l])=>`<option value="${v}" ${v===F.sort?'selected':''}>${l}</option>`).join('')}</select></label></div>
-   <div class="fchips">${[1,3,5,10].map(r=>`<button data-fd="${r}" class="${F.dist===r?'on':''}">${r} mi</button>`).join('')}<span class="sep"></span>
-    <button data-ff="stock" class="${F.stock?'on':''}">In stock</button><button data-ff="collect" class="${F.ful==='collect'?'on':''}">${svg('bag')}Collect</button><button data-ff="delivery" class="${F.ful==='delivery'?'on':''}">${svg('bolt')}Delivery</button></div>
-   <div class="frow price"><span>Price</span><label class="pf2">£<input data-fs="min" inputmode="decimal" placeholder="Min" value="${esc(F.min)}"></label><i>–</i><label class="pf2">£<input data-fs="max" inputmode="decimal" placeholder="Max" value="${esc(F.max)}"></label>${nf?`<a href="#" data-fclr="all">Clear ${nf} filter${nf>1?'s':''}</a>`:''}</div>
-   ${F.dist&&!S.me?'<p class="note" style="margin:6px 0 0">Set your postcode to filter by distance. <a href="#" id="setpc2">Set postcode</a></p>':''}</div>`;
-  const qHits=!q||live.some(p=>match(p,t));
-  if(q&&!qHits)return `<section class="sec ssearch"><div class="sh"><h2>Search</h2></div><div class="empty">${svg('search')}<br><b>No products found for “${esc(q)}”</b><br><span class="note">Try a different word, or browse all products.</span><br><a class="btn" href="/products" data-go="/products" style="margin-top:14px">Browse all products</a></div></section>`;
-  const body=res.length?`<div class="grid">${res.slice(0,60).map(card).join('')}</div>`:live.length?`<div class="empty">${svg('search')}<br>No shop near you matches${nf?' these filters':''} yet</div>`:'';
-  return `<section class="sec ssearch"><div class="sh"><h2>${q?`Results for “${esc(q)}”`:'Search'}</h2><span class="note" style="margin:0">${res.length} at shops${soon.length?` · ${soon.length} not stocked nearby`:''}</span></div>
-   ${q?'':chips}${fil}${body}
-   ${soon.length?`<div class="sh soonh"><h2>Not stocked nearby yet</h2></div><p class="note" style="margin:-6px 0 12px">Not sold by a ShopNip shop near you yet. Tap Notify me and we'll flag it when one does.</p><div class="grid">${soon.map(card).join('')}</div>`:''}
-   ${!q&&!F.cat&&!res.length&&!live.length?`<div class="empty">${svg('search')}<br>Type to search the catalogue</div>`:''}</section>`};
+  const chips=(rec.length?'<div class="sgrp"><div class="sl"><span>Recent</span><a href="#" data-fclr="rec">Clear</a></div><div class="qchips">'+rec.map(r=>'<button data-fq="'+esc(r)+'">'+svg('search')+esc(r)+'</button>').join('')+'</div></div>':'')
+   +'<div class="sgrp"><div class="sl"><span>Popular</span></div><div class="qchips pop">'+POP.map(r=>'<button data-fq="'+esc(r)+'">'+esc(r)+'</button>').join('')+'</div></div>';
+  const fil='<div class="filters ssb-fil">'
+   +'<div class="frow"><label class="fsel"><span>Sort</span><select data-fs="sort">'+[['nearest','Nearest'],['price','Price: low to high'],['price_desc','Price: high to low'],['newest','Newest']].map(([v,l])=>'<option value="'+v+'" '+(v===F.sort?'selected':'')+'>'+l+'</option>').join('')+'</select></label></div>'
+   +'<div class="frow"><label class="fsel"><span>Category</span><select data-fs="cat"><option value="">All</option>'+cats.map(c=>'<option '+(c===F.cat?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div>'
+   +'<div class="ssb-grp"><span class="ssb-l">Distance</span><div class="fchips">'+[1,3,5,10].map(r=>'<button data-fd="'+r+'" class="'+(F.dist===r?'on':'')+'">'+r+' mi</button>').join('')+'</div></div>'
+   +'<div class="ssb-grp"><span class="ssb-l">Availability</span><div class="fchips"><button data-ff="stock" class="'+(F.stock?'on':'')+'">In stock</button><button data-ff="collect" class="'+(F.ful==='collect'?'on':'')+'">'+svg('bag')+'Collect</button><button data-ff="delivery" class="'+(F.ful==='delivery'?'on':'')+'">'+svg('bolt')+'Delivery</button></div></div>'
+   +'<div class="frow price"><span>Price</span><label class="pf2">£<input data-fs="min" inputmode="decimal" placeholder="Min" value="'+esc(F.min)+'"></label><i>–</i><label class="pf2">£<input data-fs="max" inputmode="decimal" placeholder="Max" value="'+esc(F.max)+'"></label></div>'
+   +(nf?'<a href="#" class="ssb-clr" data-fclr="all">Clear '+nf+' filter'+(nf>1?'s':'')+'</a>':'')
+   +(F.dist&&!S.me?'<p class="note" style="margin:6px 0 0">Set your postcode to filter by distance. <a href="#" id="setpc2">Set postcode</a></p>':'')+'</div>';
+  const body=res.length?'<div class="grid">'+res.slice(0,60).map(card).join('')+'</div>':live.length?'<div class="empty">'+svg('search')+'<br>'+(q&&!mShops.length?'No products or shops found for “'+esc(q)+'”':'No shop near you matches'+(nf?' these filters':'')+' yet')+'</div>':'';
+  const shopsHTML=mShops.length?'<div class="ssm-sec"><div class="sh"><h2>Matching shops</h2><span class="note" style="margin:0">'+mShops.length+' shop'+(mShops.length>1?'s':'')+'</span></div><div class="ssm-list">'+mShops.map(shopResult).join('')+'</div></div>':'';
+  return '<section class="sec ssearch"><div class="sh"><h2>'+(q?'Results for “'+esc(q)+'”':'Search')+'</h2><span class="note" style="margin:0">'+res.length+' at shops'+(soon.length?' · '+soon.length+' not stocked nearby':'')+'</span></div>'
+   +(q?'':chips)
+   +'<div class="ssb"><aside class="ssb-side" aria-label="Filters"><button type="button" class="ssb-toggle" data-sftoggle aria-expanded="'+SFOPEN+'" aria-controls="ssb-panel">'+svg('tag')+'Filters'+(nf?' <b>'+nf+'</b>':'')+'<span class="ssb-cv" aria-hidden="true">▾</span></button><div class="ssb-panel'+(SFOPEN?' open':'')+'" id="ssb-panel">'+fil+'</div></aside>'
+   +'<div class="ssb-main">'+shopsHTML+'<div class="sh ssb-ph"><h2>Products</h2><span class="note" style="margin:0">'+res.length+' item'+(res.length===1?'':'s')+'</span></div>'+body+'</div></div>'
+   +(!q&&!F.cat&&!res.length&&!live.length?'<div class="empty">'+svg('search')+'<br>Type to search the catalogue</div>':'')+'</section>'};
+
+const ssbCSS=[
+'.ssb{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}.ssb-side{min-width:0}.ssb-main{min-width:0}',
+'.ssb-toggle{display:flex;align-items:center;gap:8px;width:100%;border:1.5px solid var(--line,#e5e7eb);background:#fff;border-radius:12px;padding:10px 14px;font:700 14px inherit;color:#0f172a;cursor:pointer}.ssb-toggle svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}.ssb-toggle b{background:#0f766e;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px}.ssb-cv{margin-left:auto;transition:transform .15s}.ssb-toggle[aria-expanded=true] .ssb-cv{transform:rotate(180deg)}',
+'.ssb-panel{display:none;margin-top:8px}.ssb-panel.open{display:block}.ssb-fil{margin:0}.ssb-fil .frow{flex-wrap:wrap}.ssb-fil .fsel{flex:1 1 100%}.ssb-fil .fchips{flex-wrap:wrap;overflow:visible}',
+'.ssb-grp{display:grid;gap:6px}.ssb-l{font-size:11px;font-weight:700;color:var(--mut,#64748b);text-transform:uppercase;letter-spacing:.04em}.ssb-clr{font-size:13px;font-weight:700;color:#ff6b4a;text-decoration:none}',
+'.ssm-sec{margin:0 0 18px}.ssm-list{display:grid;gap:10px}.ssm{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e2eaee;border-radius:16px;padding:12px 14px}',
+'.ssm-logo{flex:none;width:56px;height:56px;border-radius:12px;background:#f0fdfa;border:1px solid #d5eee9;display:grid;place-items:center;overflow:hidden;text-decoration:none}.ssm-logo img{width:100%;height:100%;object-fit:cover}.ssm-logo b{font-size:22px;color:#0f766e}',
+'.ssm-in{flex:1;min-width:0}.ssm-name{font-weight:800;font-size:16px;color:#0f172a;text-decoration:none}.ssm-meta{font-size:13px;color:#64748b;margin-top:2px}.ssm-bs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}',
+'.ssm-b{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#334155;background:#f1f5f9;border-radius:999px;padding:3px 9px}.ssm-b svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2}.ssm-b.ok{background:#dcfce7;color:#166534}.ssm-b.off{background:#fee2e2;color:#991b1b}',
+'.ssm-go{flex:none;background:#0f766e;color:#fff;font-weight:700;font-size:13.5px;border-radius:10px;padding:9px 14px;text-decoration:none}.ssm-go:hover{background:#0b5d57}',
+'.ssb-ph{margin-top:0}',
+'@media(max-width:520px){.ssm{flex-wrap:wrap}.ssm-go{width:100%;text-align:center}}',
+'@media(min-width:860px){.ssb{grid-template-columns:240px minmax(0,1fr);gap:22px}.ssb-side{position:sticky;top:84px}.ssb-toggle{display:none}.ssb-panel{display:block!important;margin-top:0}.ssb-fil .fchips button{padding:5px 10px}}'
+].join('\n');
+{const st=document.createElement('style');st.id='ssbcss';st.textContent=ssbCSS;document.head.appendChild(st)}
+addEventListener('click',e=>{const b=e.target.closest('[data-sftoggle]');if(!b)return;e.preventDefault();SFOPEN=!SFOPEN;const p=document.getElementById('ssb-panel');if(p)p.classList.toggle('open',SFOPEN);b.setAttribute('aria-expanded',String(SFOPEN))},true);
 
 // ---------- info pages ----------
 const pg=(t,body,sub='')=>`<article class="info"><div class="ih"><div class="tag">ShopNip</div><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div>${body}</article>${foot()}`;

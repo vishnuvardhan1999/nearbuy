@@ -134,9 +134,9 @@ function paintCats(){
 function featured(){
   const L=mixCats(stocked(),16);
   if(!L.length)return '';
-  return `<section class="sn-sec sn-full" id="todays-deals" aria-label="Today's Deals">
+  return `<section class="sn-sec sn-full" id="todays-deals" aria-label="Deals near you">
     <div class="sn-h">
-      <h2 class="sn-ht"><svg class="sn-hic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Today's Deals</span></h2>
+      <h2 class="sn-ht"><svg class="sn-hic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Deals near you</span></h2>
       <a class="sn-more" href="#all-products">View all &rarr;</a>
     </div>
     <div class="sn-row-wrap">
@@ -194,6 +194,7 @@ function shopCard(s,mode){
   const freeOver=d.free_delivery_over!=null&&+d.free_delivery_over>0?+d.free_delivery_over:null;
   const minOrd=d.min_order!=null&&+d.min_order>0?+d.min_order:null;
   let eta='Ready in 30 mins';
+  if(isClosed){const lb=String(st.label||'').trim();eta=lb&&!/^closed$/i.test(lb)&&!/not set/i.test(lb)?lb.replace(/^Opens at /i,'Opens ').replace(/\b(am|pm)\b/gi,x=>x.toUpperCase()):'Closed'}
   if(isDel){
     if(d.delivery_start&&d.delivery_end)eta=fmt12(d.delivery_start)+'–'+fmt12(d.delivery_end);
     else if(d.order_cutoff)eta='Order by '+fmt12(d.order_cutoff);
@@ -225,9 +226,35 @@ function shopCard(s,mode){
     </div>
   </a>`;
 }
+function exampleCard(name,mode,closed,eta,dist,minTxt,feeTxt,letter){
+  const isDel=mode==='delivery';
+  return '<div class="sn-shop sn-scard sn-example'+(closed?' is-closed':'')+'" aria-label="'+esc(name)+' (example)">'
+    +'<div class="sn-sc-top"><span class="sn-shop-ph"><b>'+letter+'</b></span><div class="sn-sc-head">'
+    +'<div class="sn-sc-row"><strong>'+esc(name)+'</strong><span class="sn-tag '+(closed?'off':'ok')+'">'+(closed?'Closed':'Open')+'</span><span class="sn-expill">Example · Coming soon</span></div>'
+    +'<small class="sn-sc-area">Example shop preview</small>'
+    +'<div class="sn-sc-grid">'
+    +'<span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'+esc(eta)+'</span>'
+    +'<span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'+esc(dist)+'</span>'
+    +'<span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>'+esc(minTxt)+'</span>'
+    +'<span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>'+esc(feeTxt)+'</span>'
+    +'</div></div></div>'
+    +'<div class="sn-sc-foot"><span class="sn-sc-btn ghost">'+(closed?'View Store':isDel?'Shop Delivery':'Click & Collect')+' &rarr;</span><span class="sn-sc-promo">Local shops joining soon</span></div>'
+    +'</div>';
+}
+function exampleShopsSec(){
+  const title=S.pc?'Local shops near '+esc(S.pc):'Local shops on ShopNip';
+  const g=(label,c,html)=>'<div class="sn-sgrp"><h3 class="sn-sgrp-h '+c+'">'+label+' <span>(1)</span></h3><div class="sn-shops">'+html+'</div></div>';
+  return '<section class="sn-sec sn-shops-sec" id="shops" aria-label="'+title+'">'
+    +'<div class="sn-h sn-h-stack"><h2>'+title+'</h2><p class="sn-h-sub">No local shops are listed here yet. These example cards show how shops will appear.</p></div>'
+    +g('Stores for delivery','is-del',exampleCard('Shop A','delivery',false,'9:30am–6pm','0.8 mi','Min £10','£2.99 delivery','A'))
+    +g('Stores for click &amp; collect','is-col',exampleCard('Shop B','collect',false,'Collect in 30 mins','1.2 mi','No min order','Free pickup','B'))
+    +g('Closed right now','is-cls',exampleCard('Shop C','collect',true,'Opens 9:30 AM','1.6 mi','No min order','Free pickup','C'))
+    +'</section>';
+}
+
 function shopsSec(){
   const list=listShops();
-  if(!list.length)return '';
+  if(!list.length)return exampleShopsSec();
   const title=S.pc?`Local shops near ${esc(S.pc)}`:'Local shops on ShopNip';
   const del=[],col=[],cls=[];
   list.forEach(s=>{
@@ -391,7 +418,7 @@ function snFooter(){
       </div>
       <div class="sn-foot-col">
         <h3>Shop</h3>
-        <a href="#todays-deals">Today's Deals</a>
+        <a href="#todays-deals">Deals near you</a>
         <a href="#featured-banner">Featured Essentials</a>
         <a href="#best-sellers">Best Sellers</a>
         <a href="#all-products">All Products</a>
@@ -439,7 +466,7 @@ V.home=function(){
   paintCats();
   /* the postcode welcome now lives at / (welcome.js); /shops shows the full local shops home even before a postcode is set */
   return `<div class="sn"><h1 class="sr">ShopNip: order from local shops for pickup or local delivery</h1>
-    ${locStrip()}${S.pc?shopsSec():''}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${S.pc?'':shopsSec()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
+    ${locStrip()}${shopsSec()}${featured()}${collectionsGrid()}${promoBanner()}${bestSellers()}${sellBanner()}${nearby()}${catalogue()}${trustStrip()}${newsletterBar()}</div>${snFooter()}`;
 };
 
 async function applyPostcode(v){
@@ -507,7 +534,7 @@ document.addEventListener('error',e=>{
 },true);
 addEventListener('nb:auth',paintPc);
 
-const css=`
+let css=`
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 html,body{overflow-x:clip}
@@ -799,6 +826,7 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-pc .add:hover{background:#0f766e!important;color:#ffffff!important}
 @media(max-width:640px){.sn-hero-in{padding:24px 14px 28px!important;gap:10px!important}.sn-hero-sub{font-size:13.5px}.sn-hero-card{padding:10px!important;border-radius:16px!important}.sn-pcf{flex-wrap:wrap;gap:8px}.sn-pc-ic{padding-left:4px}.sn-pcf input{height:44px;font-size:15px!important}.sn-pcf button[type=submit]{width:100%;height:46px}}
 `;
+css+='\n.sn-expill{font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:999px;padding:2px 8px;white-space:nowrap}.sn-scard.sn-example{cursor:default}.sn-scard.sn-example:hover{transform:none;box-shadow:none}';
 const st=document.createElement('style');st.id='sncss';st.textContent=css;document.head.appendChild(st);
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='sn-news-f')return;e.preventDefault();const inp=e.target.querySelector('input'),btn=e.target.querySelector('button'),msg=document.getElementById('sn-news-msg');const email=(inp&&inp.value||'').trim().toLowerCase();if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){if(msg)msg.textContent='Please enter a valid email address.';return}if(btn){btn.disabled=true;btn.textContent='Saving...'}try{if(typeof sb==='undefined'||!sb){if(msg)msg.textContent='Newsletter signup is temporarily unavailable.';return}const {error}=await sb.from('newsletter_subscribers').insert({email,postcode:(typeof S!=='undefined'&&S.pc)?S.pc:null,source:'homepage-newsletter'});if(error){if(error.code==='23505'){if(msg)msg.textContent='You are already subscribed — thanks!';if(inp)inp.value=''}else{if(msg)msg.textContent='Could not save right now. Please try again.'}}else{if(msg)msg.textContent='Subscribed! Watch your inbox for local ShopNip updates.';if(inp)inp.value=''}}catch(_){if(msg)msg.textContent='Could not save right now. Please try again.'}finally{if(btn){btn.disabled=false;btn.textContent='Sign Up'}}});
 paintPc();
