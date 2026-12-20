@@ -56,8 +56,9 @@ document.body.appendChild(drawer);
 
 /* ---------- shell state ---------- */
 function syncShell(){
-  const isWelcome=!!cur&&cur[0]==='home';
-  document.body.classList.toggle('is-welcome',isWelcome);
+  /* before boot routes, cur is still the default ['home']; trust boot.js's <html> flag until then (e.g. /?view=login opens account) */
+  const isWelcome=!!cur&&cur[0]==='home'&&(document.body.classList.contains('nb-ready')||document.documentElement.classList.contains('is-welcome'));
+  document.documentElement.classList.toggle('is-welcome',isWelcome);
   if(isWelcome){const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--wl-hh',hd.offsetHeight+'px')}
   if(!isWelcome)closeDrawer();
   const n=S.basket.reduce((a,b)=>a+(+b.qty||0),0);

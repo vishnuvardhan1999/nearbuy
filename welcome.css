@@ -1,36 +1,36 @@
-/* welcome.css: ShopNip clean welcome screen (body.is-welcome) + mobile menu drawer */
-body.is-welcome,html:has(body.is-welcome){background:#fff!important}
-body.is-welcome{padding-bottom:0!important;overflow-x:hidden}
+/* welcome.css: ShopNip clean welcome screen (html.is-welcome from boot.js, kept in sync by welcome.js) + mobile menu drawer */
+html.is-welcome,html:has(html.is-welcome){background:#fff!important}
+html.is-welcome{padding-bottom:0!important;overflow-x:hidden}
 body.wl-drawer-open{overflow:hidden}
 
 /* header on welcome: logo only + hamburger (mobile) / Basket + Login (desktop) */
 .wl-burger,.wl-acts{display:none}
-body.is-welcome header.top{background:#fff!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;position:relative!important}
-body.is-welcome header.top .top-in{display:flex!important;align-items:center;justify-content:space-between;gap:16px;max-width:1200px;padding-top:14px!important;padding-bottom:14px!important}
-body.is-welcome header.top .search,
-body.is-welcome header.top .loc,
-body.is-welcome header.top .hx,
-body.is-welcome header.top .hbtn,
-body.is-welcome header.top .mnav,
-body.is-welcome header.top #sn-catbar,
-body.is-welcome #sn-catbar,
-body.is-welcome .mnav,
-body.is-welcome nav.tabs,
-body.is-welcome #tabs,
-body.is-welcome #nbchat,
-body.is-welcome .cb-fab,
-body.is-welcome .sn-foot,
-body.is-welcome footer,
-body.is-welcome #p28inst,
-body.is-welcome .nb-install{display:none!important}
-body.is-welcome header.top .brand .word{color:#111827!important;text-shadow:none!important;font-size:24px!important;font-weight:800}
-body.is-welcome header.top .brand .word b{color:#ff6b4a!important}
-body.is-welcome header.top .brand .mark{width:34px!important;height:34px!important;flex-basis:34px!important}
-body.is-welcome main#view{max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
+html.is-welcome header.top{background:#fff!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;position:relative!important}
+html.is-welcome header.top .top-in{display:flex!important;align-items:center;justify-content:space-between;gap:16px;max-width:1200px;padding-top:14px!important;padding-bottom:14px!important}
+html.is-welcome header.top .search,
+html.is-welcome header.top .loc,
+html.is-welcome header.top .hx,
+html.is-welcome header.top .hbtn,
+html.is-welcome header.top .mnav,
+html.is-welcome header.top #sn-catbar,
+html.is-welcome #sn-catbar,
+html.is-welcome .mnav,
+html.is-welcome nav.tabs,
+html.is-welcome #tabs,
+html.is-welcome #nbchat,
+html.is-welcome .cb-fab,
+html.is-welcome .sn-foot,
+html.is-welcome footer,
+html.is-welcome #p28inst,
+html.is-welcome .nb-install{display:none!important}
+html.is-welcome header.top .brand .word{color:#111827!important;text-shadow:none!important;font-size:24px!important;font-weight:800}
+html.is-welcome header.top .brand .word b{color:#ff6b4a!important}
+html.is-welcome header.top .brand .mark{width:34px!important;height:34px!important;flex-basis:34px!important}
+html.is-welcome main#view{max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
 
-@media (max-width:768px){body.is-welcome .wl-burger{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border:0;background:transparent;color:#111827;cursor:pointer;padding:0;margin-right:-8px;border-radius:12px}}
+@media (max-width:768px){html.is-welcome .wl-burger{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border:0;background:transparent;color:#111827;cursor:pointer;padding:0;margin-right:-8px;border-radius:12px}}
 @media (min-width:769px){
- body.is-welcome .wl-acts{display:flex;align-items:center;gap:26px}
+ html.is-welcome .wl-acts{display:flex;align-items:center;gap:26px}
  .wl-act{position:relative;display:inline-flex;align-items:center;gap:9px;border:0;background:transparent;color:#111827;font:600 17px/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;padding:8px 2px;border-radius:10px}
  .wl-act:hover{color:#0f766e}
  .wl-act svg{width:25px;height:25px}
@@ -131,3 +131,5 @@ header.top .brand,.wl-dh .brand{text-decoration:none}
 .wl-bic{position:relative;display:inline-flex;color:#0f766e}
 .wl-bic .wl-badge{top:-8px;left:auto;right:-9px}
 @media (min-width:769px){.wl-drawer{display:none!important}}
+/* before welcome.js mounts: keep the old header controls, tabs and loading skeleton hidden (the plain white header + logo shows) */
+html.is-welcome:not(:has(.wl)) header.top .top-in>:not(.brand),html.is-welcome #view:not(:has(.wl)){visibility:hidden}

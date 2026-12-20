@@ -16,6 +16,9 @@
     location.replace('/seller.html'+(k?'?'+k:'')+(v==='account'||v==='login'?'#login':'#signup'));return}
   /* first paint: the static skeleton in #view only shows the home hero on the home page, so other links never flash a home-shaped page */
   document.documentElement.setAttribute('data-boot',location.pathname.replace(/\/+$/,'')===''?'home':'page');
+  /* welcome screen at /: flag <html> now so the old header, search, tabs and skeleton never paint before welcome.js runs (CSP blocks inline scripts, so this lives in boot.js) */
+  try{var wp=location.pathname.replace(/\/+$/,'')||'/',wh=(location.hash||'').toLowerCase(),wv=new URLSearchParams(location.search).get('view');
+    if((wp==='/'||wp==='/index.html')&&(!wh||wh==='#'||wh==='#home'||wh==='#shops')&&(!wv||wv==='sheet'||wv==='gsheet'||wv==='soon'))document.documentElement.classList.add('is-welcome')}catch(e){}
   /* image fallbacks: <img data-fb> -> app icon, <img data-fbhide> -> hidden */
   addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='IMG')return;
     if(t.hasAttribute('data-fbhide')){t.style.visibility='hidden';return}

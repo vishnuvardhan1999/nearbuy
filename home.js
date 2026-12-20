@@ -791,9 +791,6 @@ body.sn-home-top .sn-catnav{background:#ffffff!important;color:#0f766e!important
 .sn-sc-btn{display:flex;align-items:center;justify-content:center;height:40px;border-radius:11px;background:#0f766e;color:#ffffff;font:700 13.5px/1 inherit;letter-spacing:-.01em}
 .sn-sc-btn.ghost{background:#f1f5f9;color:#334155}
 .sn-sc-promo{text-align:center;font-size:12px;font-weight:700;color:#047857;background:#ecfdf5;padding:5px 8px;border-radius:8px}
-/* Full-screen welcome banner when no postcode is set */
-.sn-welcome{min-height:calc(100dvh - 118px);display:flex;flex-direction:column}
-.sn-welcome .sn-hero{flex:1;min-height:calc(100dvh - 118px)!important;display:flex!important;align-items:center!important;justify-content:center!important;margin-bottom:0!important}
 .sn-hero-sell{margin-top:8px;color:rgba(236,253,245,.9);font:600 13.5px/1.3 inherit;text-decoration:none;border-bottom:1px solid rgba(236,253,245,.35);padding-bottom:2px}
 .sn-hero-sell:hover{color:#ffffff;border-bottom-color:#ffffff}
 /* Refined product card CTA & surface contrast */
