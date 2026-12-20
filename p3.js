@@ -86,9 +86,9 @@ const D=MOCK?{
     /* wallet: place_order_wallet (migration_010) places the order and spends wallet credit in one transaction */
     const {data,error}=a.useWallet?await sb.rpc('place_order_wallet',{...args,p_use_wallet:true}):await sb.rpc('place_order',args);if(error)throw error;if(a.useWallet&&window.WAL)WAL.reset();mailEv(data?.id,'placed');
     if(a.fulfilment==='collect'&&data?.id&&!data.collection_pin){try{const {data:p}=await sb.from('orders').select('collection_pin').eq('id',data.id).maybeSingle();if(p)data.collection_pin=p.collection_pin}catch(e){}}return data},
-  async mine(){const {data,error}=await sb.from('orders').select('*,shops(name,phone,address),order_items(*)').eq('customer_id',A.user.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;return data},
+  async mine(){const {data,error}=await sb.from('orders').select('*,shops!shop_id(name,phone,address),order_items(*)').eq('customer_id',A.user.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;return data},
   async inbox(){const {data,error}=await sb.from('orders').select('*,order_items(*)').eq('shop_id',A.shop.id).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data},
-  async get(id){const {data,error}=await sb.from('orders').select('*,shops(name,phone,address),order_items(*),order_events(status,note,at)').eq('id',id).single();if(error)throw error;data.order_events?.sort((a,b)=>a.at<b.at?-1:1);return data},
+  async get(id){const {data,error}=await sb.from('orders').select('*,shops!shop_id(name,phone,address),order_items(*),order_events(status,note,at)').eq('id',id).single();if(error)throw error;data.order_events?.sort((a,b)=>a.at<b.at?-1:1);return data},
   async status(id,st,note,cancel){const {error}=await sb.rpc('update_order_status',{p_order:id,p_status:st,p_note:note||null,p_cancel_reason:cancel&&cancel.reason||null});if(error)throw error;mailEv(id,st);if(['accepted','ready','completed','rejected','cancelled','out_for_delivery'].includes(st))alertCust({id},st==='rejected'?'declined':st)},
   live(filter,cb){if(O.ch)sb.removeChannel(O.ch);O.ch=sb.channel('orders-'+filter).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter},cb).subscribe()}
 };

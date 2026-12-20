@@ -402,10 +402,7 @@ function syncToggle(el){
   const sm=el.querySelector('small');
   if(sm)sm.textContent=!w?'Off · turns the running ninja off':r?'On, but a simple hop is used because your device asks for less motion':'On · he runs your items to the basket';
 }
-function toggleRow(){
-  const w=wanted(),r=reduced(),a=w&&!r;
-  return `<button type="button" class="at ${a?'on':''}" data-ninja-toggle aria-pressed="${a?'true':'false'}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M8 8.2h8M9.2 8l-1.2.8M14.8 8l1.2.8"/><path d="M8.5 14.5c0-1.4 1.6-2.5 3.5-2.5s3.5 1.1 3.5 2.5V18c0 1-1.6 1.8-3.5 1.8S8.5 19 8.5 18z"/><path d="M16.5 13.5 19 15M7.5 13.5 5 15"/></svg><span><b>Ninja helper</b><small>${!w?'Off · turns the running ninja off':r?'On, but a simple hop is used because your device asks for less motion':'On · he runs your items to the basket'}</small></span></button>`;
-}
+function toggleRow(){return '';}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-ninja-toggle]');if(!t)return;e.preventDefault();set(!wanted())});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(idleT);if(root&&!busy){root.getAnimations().forEach(a=>a.cancel());hide()}}else scheduleIdle()});

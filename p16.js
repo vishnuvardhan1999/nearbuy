@@ -40,8 +40,8 @@ const hx=document.querySelector('header .hx');const w=document.createElement('sp
 function paint(){window.LOC&&LOC.apply();if(!w)return;
   /* Account button: always labelled "Account" and opens a dropdown (signed out: Sign in / My Account / More settings; signed in: My Account / Orders / More settings / Sign out) */
   const items=A.user
-   ?`<div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="account" role="menuitem">My Account</button><button data-acc="orders" role="menuitem">Orders</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller.html">Seller Portal</a><div class="acsep" role="separator"></div><button class="so" data-acc="out" role="menuitem">Sign out</button>`
-   :`<button data-acc="signin" role="menuitem">Sign in</button><button data-acc="account" role="menuitem">My Account</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller.html">Seller Portal</a>`;
+   ?`<div class="hd">Signed in as<b>${esc(A.user.email)}</b></div><button data-acc="account" role="menuitem">My Account</button><button data-acc="orders" role="menuitem">Orders</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller">Seller Portal</a><div class="acsep" role="separator"></div><button class="so" data-acc="out" role="menuitem">Sign out</button>`
+   :`<button data-acc="signin" role="menuitem">Sign in</button><button data-acc="account" role="menuitem">My Account</button><button data-acc="address" role="menuitem">Delivery address</button><a class="acd" role="menuitem" href="/seller">Seller Portal</a>`;
   w.innerHTML=`<button class="acb" data-acc="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Account">${ic}<span class="t"><b>Account</b></span></button><div class="acm" role="menu" aria-label="Account menu">${items}</div>`}
 const close=()=>{const m=w.querySelector('.acm');if(m){m.classList.remove('open');w.querySelector('.acb').setAttribute('aria-expanded','false')}};
 document.addEventListener('click',async e=>{if(e.target.closest('.acd'))return;const el=e.target.closest('[data-acc]');if(!el){close();return}e.preventDefault();e.stopPropagation();const a=el.dataset.acc;
@@ -80,8 +80,7 @@ V.account=function(...a){if(A.user&&A.authPage&&(LIVE||P.MOCK))return `<section 
   ${su?`<label class="fl"><span>Your postcode</span><input id="f_pc" autocomplete="postal-code" required maxlength="8" placeholder="e.g. WD18 0AA" value="${esc(S.pc||'')}" style="text-transform:uppercase"><small class="hint2">We show you shops near this postcode. Change it any time in your account settings.</small></label>`:''}
   <button class="btn full">${su?'Create shopping account':'Sign in'}</button>${su?'<p class="agree">By creating an account you agree to the <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.</p>':''}</form>
   <div class="or">${su?'Already have an account?':'New to ShopNip?'}</div>
-  <button class="alt" data-acc="${su?'login':'new'}">${su?'Sign in instead':'Create a shopping account'}</button></div>
-  ${window.Ninja?`<div style="margin:16px 0 0">${Ninja.toggleRow()}</div>`:''}</section>`};
+  <button class="alt" data-acc="${su?'login':'new'}">${su?'Sign in instead':'Create a shopping account'}</button><div class="or">Own a local shop?</div><a class="alt" href="/seller" style="display:block;text-align:center;text-decoration:none">${su?'Register or sign in as a seller →':'Go to Seller Portal →'}</a></div></section>`};
 /* refresh header whenever views re-render (login, logout, signup all route) */
 const _r=window.route;window.route=route=function(...a){const r=_r.apply(this,a);paint();return r};
 paint();addEventListener('nb:auth',paint);
