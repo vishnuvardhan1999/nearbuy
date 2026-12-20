@@ -85,7 +85,7 @@ const API=MOCK?{
   async session(){const a=Q.get('as');if(a==='none')return null;return{user:{id:'admin',email:a==='other'?'someone@example.com':(ADMINS[0]||'admin@example.com')}}},
   async serverAdmin(){return Q.get('as')!=='other'},
   async signInPassword(e){if(!isAdminEmail(e))throw new Error('This account is not an admin.');return{user:{email:e}}},async signInOtp(){},async signOut(){},
-  async shops(){return M.shops.map(s=>({...s}))},async listingStats(){return M.L.map(l=>({shop_id:l.shop_id,active:l.active,stock:l.stock}))},
+  async shops(){return M.shops.map(s=>({...s}))},async profiles(){return []},async feeRecords(){return []},async listingStats(){return M.L.map(l=>({shop_id:l.shop_id,active:l.active,stock:l.stock}))},
   async orders(){return M.O},async promos(){return M.promos.map(p=>({...p}))},async subscribers(){return M.subs},async tradeEmails(){return M.wo.map(w=>({trade_email:w.trade_email}))},
   async wholesaleFor(email){return M.wo.filter(w=>w.trade_email.toLowerCase()===String(email||'').toLowerCase())},async stats(){return{customers:M.customers,owners:M.shops.length}},
   async setDelivery(id,options){M.shops.find(s=>s.id===id).delivery_options=options},
@@ -108,6 +108,8 @@ const API=MOCK?{
   async signInOtp(email){const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error)throw error},
   async signOut(){await sb.auth.signOut()},
   async shops(){const {data,error}=await sb.from('shops').select('*').order('created_at',{ascending:false}).limit(2000);if(error)throw error;return data},
+  async profiles(){const {data,error}=await sb.from('profiles').select('id,full_name,email,role').limit(2000);if(error)throw error;return data||[]},
+  async feeRecords(){const {data,error}=await sb.from('listing_fee_records').select('*').order('recorded_at',{ascending:false}).limit(500);if(error)return [];return data||[]},
   async listingStats(){const out=[];for(let f=0;f<50000;f+=1000){const {data,error}=await sb.from('shop_listings').select('shop_id,active,stock').range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
   async orders(){const {data,error}=await sb.from('orders').select('*,order_items(id,sku,name,image,unit_price,qty),order_events(status,note,at)').order('created_at',{ascending:false}).limit(1000);if(error)throw error;
     data.forEach(o=>o.order_events?.sort((a,b)=>a.at<b.at?-1:1));return data},
@@ -139,15 +141,15 @@ const API=MOCK?{
 };
 
 // =================== state ===================
-const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],ls:[],orders:[],promos:[],subs:[],trade:new Set(),stats:null,
-  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',subq:'',drawer:null,promo:null,decide:null,wo:null}};
-const PAGES={overview:['Overview','grid'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
+const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],subs:[],trade:new Set(),stats:null,
+  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',subq:'',drawer:null,promo:null,decide:null,wo:null}};
+const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
 const page=()=>{const h=location.hash.slice(1);return PAGES[h]?h:'overview'};
 const shopById=id=>ST.shops.find(s=>s.id===id);
 const tradeOK=s=>!!s.bluepark_customer_email&&ST.trade.has(s.bluepark_customer_email.toLowerCase().trim());
 function estFee(o){if(!o||o.fulfilment!=='delivery'||DEAD.includes(o.status))return 0;if(typeof window.NBAdmin?.sellingFeeOf==='function')return window.NBAdmin.sellingFeeOf(o);const s=shopById(o.shop_id);return Math.round((+(o.subtotal||0))*(s&&tradeOK(s)?5:10))/100}
 async function loadAll(){const run=async(k,fn)=>{try{ST[k]=await fn();delete ST.err[k]}catch(e){ST.err[k]=e.message||String(e);console.warn('load '+k+':',ST.err[k])}};
-  await Promise.all([run('shops',API.shops),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('subs',API.subscribers),
+  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('subs',API.subscribers),
     run('trade',async()=>new Set((await API.tradeEmails()).map(w=>String(w.trade_email||'').toLowerCase().trim()))),run('stats',API.stats)]);
   if(!(ST.trade instanceof Set))ST.trade=new Set();ST.loaded=true}
 
@@ -169,7 +171,7 @@ function authView(){const m=ST.authMsg,pw=ST.authMode==='password';
    <div class="fine2" style="font-size:12px;opacity:.6">A NuvonHub product · Restricted area</div><div class="orb"></div></div>
   <div class="pane"><div class="box"><h2>Sign in</h2><p class="sub">Admins only. Use your ShopNip admin email.</p>
    ${m?`<div class="msg ${/sent|Check/.test(m)?'ok':'err'}">${esc(m)}</div>`:''}
-   <form id="authf"><label class="fld"><span>Email</span><input type="email" name="email" required autocomplete="username" placeholder="you@nuvonhub.com"></label>
+   <form id="authf"><label class="fld"><span>Email</span><input type="email" name="email" required autocomplete="username" placeholder="vishnuvardhan.kesavarapu@outlook.com"></label>
     ${pw?`<label class="fld"><span>Password</span><input type="password" name="password" required autocomplete="current-password" placeholder="••••••••"></label>`:''}
     <button class="btn full" type="submit">${pw?'Sign in':'Email me a sign-in link'}</button></form>
    <div class="or">or</div><button class="btn ghost full" data-a="authmode">${pw?'Email me a magic link instead':'Use a password instead'}</button>
@@ -180,7 +182,7 @@ const pending=()=>ST.shops.filter(s=>s.status==='pending').length;
 function shell(){const p=page(),[title]=PAGES[p],u=ST.user;
   const nav=(k)=>{const [l,i]=PAGES[k];const n=k==='approvals'?pending():k==='support'?(+window.NBAdmin?.supportUnread?.()||0):0;return `<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${n?`<em>${n}</em>`:''}</a>`};
   return `<div class="L"><aside class="side" id="side"><a class="brand" href="#overview"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Admin</small></a>
-   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Growth</div>${['promotions','subscribers'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
+   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','billing','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Growth</div>${['promotions','subscribers'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
    <div class="me"><span class="av">${esc((u.email||'?')[0].toUpperCase())}</span><div><b>Administrator</b><small>${esc(u.email)}</small></div><button data-a="logout" title="Sign out" aria-label="Sign out">${svg('out')}</button></div></aside>
    <div class="scrim" data-a="menu"></div>
    <div class="main"><header class="top"><button class="ib menu-b" data-a="menu" aria-label="Open menu">${svg('menu')}</button><h1>${esc(title)}</h1>
@@ -228,6 +230,71 @@ function chart(days){const W=640,H=240,P={l:44,r:30,t:12,b:26},iw=W-P.l-P.r,ih=H
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Sales and orders for the last 14 days">${grid}${bars}<polyline points="${pts}" fill="none" stroke="#ff6b4a" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${days.map((d,i)=>`<circle cx="${P.l+i*bw+bw/2}" cy="${yn(d.n)}" r="3" fill="#fff" stroke="#ff6b4a" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}${lbl}</svg>`}
 
 // ---------- approvals ----------
+function ownerOf(s){
+  const p=(ST.profiles||[]).find(x=>x.id===s.owner_id);
+  return {name:p?.full_name||"–",email:p?.email||s.bluepark_customer_email||"–"};
+}
+function chargeInfo(s){
+  const dd=String(s.dd_status||"none").toLowerCase();
+  const sub=String(s.sub_status||"none").toLowerCase();
+  const ddPaid=s.dd_last_paid_at?Date.parse(s.dd_last_paid_at):0;
+  const ddFail=s.dd_failed_at?Date.parse(s.dd_failed_at):0;
+  const rec=(ST.feeRecords||[]).find(r=>r.shop_id===s.id);
+  const hasDD=(dd&&dd!=="none")||!!s.dd_subscription_id||!!ddPaid;
+  const hasSub=(sub&&sub!=="none")||!!s.stripe_subscription_id;
+  const method=hasDD&&hasSub?"Direct Debit + Card":hasDD?"Direct Debit":hasSub?"Stripe Card":rec?"Recorded fee":"None";
+  let state="unpaid",label="Unpaid / Not set up",cls="warn";
+  if(dd==="failed"||(ddFail&&ddFail>=ddPaid)||["past_due","unpaid","incomplete_expired"].includes(sub)){
+    state="failed";label="Failed payment";cls="no";
+  }else if(dd==="active"||(ddPaid&&ddPaid>ddFail)||sub==="active"||!!rec){
+    state="paid";label="Paid / Active";cls="ok";
+  }else if(sub==="trialing"||(s.sub_trial_ends_at&&Date.parse(s.sub_trial_ends_at)>Date.now())){
+    state="trial";label="Free trial";cls="info";
+  }
+  const lastPaid=s.dd_last_paid_at||(rec&&rec.recorded_at)||(sub==="active"?s.sub_current_period_end:null)||null;
+  const nextDate=state==="trial"?s.sub_trial_ends_at:s.sub_current_period_end||null;
+  return {state,label,cls,method,lastPaid,nextDate,rec};
+}
+V.billing=()=>{
+  const q=(ST.ui.bq||"").toLowerCase().trim(),f=ST.ui.bf||"all";
+  const rows=ST.shops.map(s=>({s,o:ownerOf(s),c:chargeInfo(s)}));
+  const cnt={all:rows.length,paid:0,trial:0,unpaid:0,failed:0};
+  rows.forEach(r=>{cnt[r.c.state]=(cnt[r.c.state]||0)+1});
+  const list=rows.filter(r=>{
+    if(f!=="all"&&r.c.state!==f)return false;
+    if(!q)return true;
+    return [r.s.name,r.s.postcode,r.o.name,r.o.email,r.c.label,r.c.method].join(" ").toLowerCase().includes(q);
+  });
+  const pill=(k,lbl)=>`<button type="button" class="pill ${f===k?"on":""}" data-bf="${k}">${lbl}<b>${cnt[k]||0}</b></button>`;
+  const trs=list.map(({s,o,c})=>{
+    const stCls=s.status==="approved"?"ok":s.status==="pending"?"warn":"no";
+    return `<tr class="click" data-shop="${esc(s.id)}">
+      <td class="first"><b>${esc(s.name)}</b><div class="mut">${esc(s.postcode||"No postcode")} · <span class="chip ${stCls}">${esc(s.status||"pending")}</span></div></td>
+      <td data-l="Owner"><b>${esc(o.name)}</b><div class="mut">${esc(o.email)}</div></td>
+      <td data-l="Monthly charge"><span class="chip ${c.cls}">${esc(c.label)}</span></td>
+      <td data-l="Method" class="mut">${esc(c.method)}</td>
+      <td data-l="Last paid">${c.lastPaid?fmtD(c.lastPaid):"<span class=mut>Never</span>"}</td>
+      <td data-l="Next / Trial">${c.nextDate?fmtD(c.nextDate):"<span class=mut>–</span>"}</td>
+      <td data-l="Payouts">${s.stripe_charges_enabled?"<span class=\"chip ok\">Ready</span>":"<span class=chip>Not connected</span>"}</td>
+    </tr>`;
+  }).join("");
+  return `${errBox("shops")}${errBox("profiles")}
+    <div class="ph"><div><h2>Monthly charges &amp; billing</h2><p>Live Direct Debit &amp; Stripe subscription status for every registered shop.</p></div>
+      <button class="btn ghost sm" data-a="csv-billing">${svg("dl")}Export CSV</button></div>
+    <div class="kpis">
+      <div class="card kpi"><div class="lb"><i>${svg("store")}</i>Total shops</div><div class="v">${cnt.all}</div><div class="s">Registered on ShopNip</div></div>
+      <div class="card kpi ok"><div class="lb"><i>${svg("check")}</i>Paid / Active</div><div class="v">${cnt.paid}</div><div class="s">Active monthly charge</div></div>
+      <div class="card kpi info"><div class="lb"><i>${svg("info")}</i>Free trial</div><div class="v">${cnt.trial}</div><div class="s">Currently in trial period</div></div>
+      <div class="card kpi warn"><div class="lb"><i>${svg("pound")}</i>Unpaid / Pending</div><div class="v">${cnt.unpaid}</div><div class="s">No active mandate or card</div></div>
+      <div class="card kpi err"><div class="lb"><i>${svg("alert")}</i>Failed payment</div><div class="v">${cnt.failed}</div><div class="s">Needs follow-up</div></div>
+    </div>
+    <div class="bar"><div class="pills">${pill("all","All")}${pill("paid","Paid")}${pill("trial","Trial")}${pill("unpaid","Unpaid")}${pill("failed","Failed")}</div>
+      <div class="sbox">${svg("search")}<input class="inp" id="bq" type="search" value="${esc(ST.ui.bq||"")}" placeholder="Search shop, owner or email…"></div></div>
+    <div class="card"><div class="hd"><h3>Shops · ${list.length}</h3><span class="mut">Click any shop to inspect details</span></div>
+      ${list.length?`<div class="tw"><table class="t resp"><thead><tr><th>Shop</th><th>Owner</th><th>Monthly charge</th><th>Method</th><th>Last paid</th><th>Renewal / trial end</th><th>Stripe payouts</th></tr></thead><tbody>${trs}</tbody></table></div>`:`<div class="empty">No shops match this filter.</div>`}
+    </div>`;
+};
+
 V.approvals=()=>{const f=ST.ui.af,q=ST.ui.aq.toLowerCase(),A=ST.shops.filter(s=>s.status===f&&(!q||[s.name,s.postcode,s.address,s.bluepark_customer_email].join(' ').toLowerCase().includes(q)));
   return `${errBox('shops')}${errBox('trade')}<div class="ph"><div><h2>Seller approvals</h2><p>Check each shop’s wholesale account before it goes live to customers.</p></div></div>
   <div class="tools"><div class="seg" role="tablist">${['pending','approved','rejected','suspended'].map(k=>`<button role="tab" data-af="${k}" class="${f===k?'on':''}">${SST[k][0]}<em>${ST.shops.filter(s=>s.status===k).length}</em></button>`).join('')}</div>
@@ -453,7 +520,8 @@ function csv(name,rows){const c=v=>{const s=String(v??'');return /[",\n]/.test(s
 
 // =================== events ===================
 document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],input,select,label'))if(e.target.closest('.imp-c,.imp-i,.imp-k,.ostbox'))return;
-  const t=e.target.closest('[data-a],[data-af],[data-shop],[data-order],[data-dec],[data-pe],[data-pd],[data-impopen]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-a],[data-af],[data-bf],[data-shop],[data-order],[data-dec],[data-pe],[data-pd],[data-impopen]');if(!t)return;const d=t.dataset;
+  if(d.bf){ST.ui.bf=d.bf;render();return}
   if(d.impopen){ST.imp.open=d.impopen;render();return}
   if(d.pd){e.preventDefault();e.stopPropagation();if(!confirm('Delete this promotion? This cannot be undone.'))return;try{await API.delPromo(d.pd);ST.promos=await API.promos();ST.ui.promo=null;toast('Promotion deleted');render()}catch(er){toast(er.message)}return}
   if(d.dec){e.preventDefault();e.stopPropagation();ST.ui.decide={id:d.id,status:d.dec};render();setTimeout(()=>$('#decf textarea')?.focus(),30);return}
@@ -484,8 +552,9 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],inp
   if(a==='newpromo'){ST.ui.promo={type:'banner',placement:'hero',theme:'teal',active:true,priority:0,start_at:new Date().toISOString()};render();return}
   if(a==='csv-orders')return csv('shopnip-orders',[['order','shop','customer','email','phone','fulfilment','postcode','status','subtotal','delivery_fee','total','created_at'],...filteredOrders().map(o=>[o.order_number,shopById(o.shop_id)?.name,o.customer_name,o.customer_email,o.customer_phone,o.fulfilment,o.delivery_postcode,o.status,o.subtotal,o.delivery_fee,o.total,o.created_at])]);
   if(a==='csv-shops')return csv('shopnip-shops',[['id','name','status','wholesale_email','address','postcode','phone','created_at','approved_at','direct_debit'],...ST.shops.map(s=>[s.id,s.name,s.status,s.bluepark_customer_email,s.address,s.postcode,s.phone,s.created_at,s.approved_at,s.dd_status||'none'])]);
+  if(a==='csv-billing')return csv('shopnip-monthly-charges',[['shop','shop_status','owner_name','owner_email','charge_status','method','last_paid','next_or_trial_end','stripe_payouts_ready'],...ST.shops.map(s=>{const o=ownerOf(s),c=chargeInfo(s);return[s.name,s.status,o.name,o.email,c.label,c.method,c.lastPaid||'',c.nextDate||'',s.stripe_charges_enabled?'yes':'no']})]);
   if(a==='csv-subs')return csv('shopnip-subscribers',[['email','postcode','source','created_at'],...ST.subs.map(s=>[s.email,s.postcode,s.source,s.created_at])])});
-document.addEventListener('input',e=>{const t=e.target,m={aq:'aq',sq:'sq',oq:'oq',pq:'pq',subq:'subq'};if(m[t.id]){ST.ui[m[t.id]]=t.value;clearTimeout(render._t);render._t=setTimeout(render,120)}});
+document.addEventListener('input',e=>{const t=e.target,m={aq:'aq',sq:'sq',bq:'bq',oq:'oq',pq:'pq',subq:'subq'};if(m[t.id]){ST.ui[m[t.id]]=t.value;clearTimeout(render._t);render._t=setTimeout(render,120)}});
 document.addEventListener('change',async e=>{const t=e.target;if(['sf','orng','os','osh','ofu'].includes(t.id)){ST.ui[t.id]=t.value;render()}
   if(t.id==='impfile'&&t.files[0]){const f=t.files[0];if(f.size>50e6){toast('File too large (50 MB max)');return}impLoad(NBI.decode(await f.arrayBuffer()),f.name);return}
   if(t.id==='ostsel'){ST.ui.ostPick=t.value;return}

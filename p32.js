@@ -256,7 +256,7 @@ function addCtl(l,s){
 }
 function productCard(l,s){
   return `<article class="sp-pc${inStock(l)?'':' is-oos'}" data-psku="${esc(l.sku)}" data-lid="${esc(l.id)}">
-    <div class="sp-ph">${restricted(l)?'<span class="sp-18">18+</span>':''}<img src="${esc(imgOf(l))}" alt="${esc(l.name)}" loading="lazy" data-fb></div>
+    <div class="sp-ph">${restricted(l)?'<span class="sp-18">18+</span>':''}<img src="${esc(imgOf(l))}" alt="${esc(l.name)}" loading="lazy" decoding="async" data-fb></div>
     <h3>${esc(l.name)}</h3>
     <div class="sp-pf"><b>${gbp(priceOf(l))}</b>${addCtl(l,s)}</div>
   </article>`;
@@ -290,7 +290,7 @@ function shelvesRow(s){
 function catImg(c,items){
   const pic=(items||[]).map(imgOf).find(u=>u&&u!=='icon-192.png');
   const src=pic||('/img/cats/'+c+'.webp');
-  return `<img class="sp-cimg" src="${esc(src)}" alt="${esc(catLabel(c))}" loading="lazy">`;
+  return `<img class="sp-cimg" src="${esc(src)}" alt="${esc(catLabel(c))}" loading="lazy" decoding="async">`;
 }
 function catsHTML(){
   const g=catGroups();
