@@ -278,7 +278,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     navigator.geolocation.getCurrentPosition(p=>{const i=document.querySelector('#s_pc');if(i){i.dataset.lat=p.coords.latitude;i.dataset.lng=p.coords.longitude;i.dataset.src='device'}const ok=document.querySelector('#s_hereok');if(ok)ok.textContent='Precise location saved. Submit the form to keep it.';toast('Precise location ready to save')},()=>toast('We could not get this device’s location. The postcode centre will be used.'));return}
   if(a==='tab'){A.tab=val;A.msg='';return route('account')}
   if(a==='go')return go(val);
-  if(a==='logout'){await DB.signOut();A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;toast('Logged out');return route('account')}
+  if(a==='logout'){await DB.signOut();try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;toast('Logged out');return route('account')}
   if(a==='viewshop'){location.hash='shop='+A.shop.id;return route('shop',A.shop.id)}
   if(a==='margin'){$('#marginbox').classList.toggle('hidden');return mprev()}
   if(a==='applymargin')return busy(el,async()=>{const r=marginRows();await DB.bulk(r.map(x=>x.l.id),r.map(x=>({retail_price:x.p})));r.forEach(x=>x.l.retail_price=x.p);toast(`Updated ${r.length} prices`);render()});
@@ -305,7 +305,7 @@ window.CK={k(){const u=A.user?.id;return u?'nb_contact:'+u:'nb_contact:guest'},
   set(o){delete localStorage.nb_contact;const cur=this.get()||{};const nx={...cur,...(o||{})};if(o&&o.addr!=null&&o.house==null&&String(o.addr).trim()!==String(cur.addr||'').trim()){delete nx.house;delete nx.street;delete nx.line2;delete nx.town;delete nx.addrPc;delete nx.notes;delete nx.addrAt}localStorage[this.k()]=JSON.stringify(nx)},
   clear(){delete localStorage[this.k()];delete localStorage.nb_contact;delete localStorage['nb_contact:guest']}};
 /* sign-out on seller.html (same Supabase session in localStorage) signs this tab out too */
-addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue)){A.user=null;A.shop=null;A.profile=null;if(typeof route==='function')route(cur?.[0]||'home')}});
+addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue)){try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}A.user=null;A.shop=null;A.profile=null;if(typeof route==='function')route(cur?.[0]||'home')}});
 /* delivery location is per user (guest choice carries to the next sign-in). Never set without the user's action: no default, no IP lookup, no auto geolocation.
    The old browser-wide nb_pc/nb_me keys leaked one person's postcode to the next account, so they are dropped, not migrated. */
 if(localStorage.nb_pc||localStorage.nb_me){delete localStorage.nb_pc;delete localStorage.nb_me;S.me=null;S.pc=''}
@@ -342,7 +342,7 @@ document.addEventListener('click',e=>{const sb2=e.target.closest('[data-lsaveadd
 document.addEventListener('submit',async e=>{if(!e.target.closest('[data-locf]'))return;e.preventDefault();e.stopPropagation();const v=$('#loc_pc').value.trim();if(!v)return;
   try{const r=await lookupPostcode(v);setMe({lat:r.lat,lng:r.lng},r.pc)}catch(err){$('#loc_err').textContent='Sorry, we could not find that postcode.'}},true);
 window.P2={A,DB,M,MOCK,Q,refresh,toast,go,async init(){if(MOCK)await seedMock();await refresh();
-  /* dual role: customer login on index.html always stays on the customer site, even for shop owners */if(sb&&!MOCK)sb.auth.onAuthStateChange(async(ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='USER_UPDATED'){await refresh();window.LOC&&LOC.apply();dispatchEvent(new Event('nb:auth'));if(['account','myshop','home'].includes(cur?.[0]))render()}});
+  /* dual role: customer login on index.html always stays on the customer site, even for shop owners */if(sb&&!MOCK)sb.auth.onAuthStateChange(async(ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'||ev==='USER_UPDATED'){try{if(window.nbCheckUser){const s0=await DB.session();if(nbCheckUser(s0&&s0.user?s0.user.id:null)&&window.S){S.basket=[];try{localStorage.nb_basket='[]'}catch(_){}}}}catch(_){}await refresh();window.LOC&&LOC.apply();dispatchEvent(new Event('nb:auth'));if(['account','myshop','home'].includes(cur?.[0]))render()}});
   const v=Q.get('view')||(location.hash==='#account'?'account':'');if(v){if(v==='addprod'){await catalog();A.aq=Q.get('q')||'pen'}if(v==='signup')A.tab='signup';if(['signup','login','signin'].includes(v))A.authPage=true;window.P2_START=['signup','login','signin'].includes(v)?'account':v}},
   register(){go('register')}};
 })();

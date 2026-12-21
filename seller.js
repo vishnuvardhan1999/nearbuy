@@ -1,3 +1,19 @@
+
+/* v142: privacy. Same clearing as the shop site (boot.js is not loaded on seller.html). */
+(function(){
+  if(window.clearUserLocalState)return;
+  var KEEP=/^(nb_uid|nb_r|nb_seller_sound|nb_alerts|nb_inst_x|nb_visits|nb_src|nb_subs|nb_ninja)$/;
+  function drop(store){try{Object.keys(store).forEach(function(k){if(/^nb_/.test(k)&&!KEEP.test(k)&&!/^nb_mock/i.test(k))store.removeItem(k)})}catch(e){}}
+  window.clearUserLocalState=function(){drop(localStorage);drop(sessionStorage)};
+  function sessionUid(){try{var ks=Object.keys(localStorage);for(var i=0;i<ks.length;i++){if(!/^sb-.*-auth-token$/.test(ks[i]))continue;var v=JSON.parse(localStorage.getItem(ks[i])||'null');if(v&&v.user&&v.user.id)return v.user.id}}catch(e){}return null}
+  window.nbCheckUser=function(uid){try{var last=localStorage.getItem('nb_uid')||'';
+    if(!uid){if(last&&last!=='guest'){window.clearUserLocalState();localStorage.setItem('nb_uid','guest')}return false}
+    if(last&&last!==uid){window.clearUserLocalState();localStorage.setItem('nb_uid',uid);return true}
+    localStorage.setItem('nb_uid',uid);return false}catch(e){return false}};
+  window.nbSellerUserCheck=function(){nbCheckUser(sessionUid())};
+  if(new URLSearchParams(location.search).get('mock')!=='1')nbCheckUser(sessionUid());
+})();
+
 // ShopNip · Phase 6: "Become a seller" landing + seller dashboard (seller.html).
 // Uses the same Supabase tables, RPCs and RLS as p2/p3/p5 (shops, shop_listings, orders, order_items, order_events,
 // update_order_status). Seller login/sign-up live here (#login, #signup); shop registration stays in index.html (p2.js).
@@ -178,7 +194,7 @@ async function load(){const s=await API.session();D.user=s?.user||null;D.shop=nu
   if(!D.user)return;D.shop=await API.myShop();
   if(D.shop){[D.L,D.O]=await Promise.all([API.listings(),API.orders()]);if(!MOCK)API.live(D.shop.id,onLive);if(window.REL&&REL.startClocks)REL.startClocks(()=>onExpired());else startSellerClocks();try{const r=window.REL&&REL.expireDue?await REL.expireDue():null;if(r&&r.expired){D.O=await API.orders()}}catch(_){}}}
 async function boot(){try{if(MOCK)await seed();await load()}catch(e){console.warn(e);toast(e.message||'Could not load your shop')}
-  if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
+  if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){try{window.nbSellerUserCheck&&nbSellerUserCheck(ev)}catch(_){}await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
   addEventListener('hashchange',()=>{D.ui.drawer=null;if(!AUTH()&&!fromAuth())D.ui.amsg='';render();scrollTo(0,0);if(page()==='overview'&&D.shop&&!MOCK)syncStripeStatus()});
   render();if(D.shop&&!MOCK)syncStripeStatus()}
 const DASH=['overview','orders','runs','products','restock','regulars','deals','billing','settings'];
@@ -610,8 +626,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[
     if(!confirm(`Refund ${gbp(amt)} to ${o.customer_name||'the customer'}’s card?`))return;t.disabled=true;try{await NBPay.refund(d.id,amt);if(!MOCK)D.O=await API.orders();toast(gbp(amt)+' refunded to the card');rerender()}catch(er){toast(er.message||'Refund failed');t.disabled=false}return}
   if(d.a==='wref'){e.preventDefault();const amt=Math.round(+(document.getElementById('wr_amt')?.value||0)*100)/100,why=(document.getElementById('wr_why')?.value||'').trim(),o=D.O.find(x=>x.id===d.id);if(!o)return;
     if(!confirm(`Refund ${gbp(amt)} to ${o.customer_name||'the customer'}’s ShopNip wallet? This is store credit, not a card refund.`))return;t.disabled=true;try{await API.walletRefund(d.id,amt,why);D.O=await API.orders();toast(gbp(amt)+' refunded to the customer’s ShopNip wallet');rerender()}catch(er){toast(er.message||'Refund failed');t.disabled=false}return}
-  if(d.a==='relogin'){e.preventDefault();try{await API.signOut()}catch(_){}D.user=null;D.shop=null;D.ui.amsg='';if(location.hash==='#login')render();else location.hash='login';return}
-  if(d.a==='logout'){e.preventDefault();await API.signOut();if(MOCK)location.href='seller.html'+location.search;else{D.user=null;location.hash='';render()}return}
+  if(d.a==='relogin'){e.preventDefault();try{await API.signOut()}catch(_){}try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}D.user=null;D.shop=null;D.ui.amsg='';if(location.hash==='#login')render();else location.hash='login';return}
+  if(d.a==='logout'){e.preventDefault();await API.signOut();try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}if(MOCK)location.href='seller.html'+location.search;else{D.user=null;location.hash='';render()}return}
   if(d.a==='notif'){Notification.requestPermission().then(rerender);return}
   if(d.a==='sim'){const L=D.L.filter(l=>l.active),n=1000+D.O.length+1,it=[L[n%L.length],L[(n*3)%L.length]],sub=it[0].retail_price*2+it[1].retail_price,ts=new Date().toISOString();
     const o={id:'o'+n,order_number:'NB-'+n,shop_id:D.shop.id,customer_name:'New Customer',customer_phone:'07700 900999',fulfilment:'collect',status:'placed',subtotal:sub,delivery_fee:0,total:sub,payment_method:'pay_on_collection',created_at:ts,
