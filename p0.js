@@ -47,7 +47,8 @@ function decorate(){
     (E.del?'<div class="p0tip"><span class="p0lbl">Driver tip <small>(optional)</small></span><div class="p0seg" role="group" aria-label="Driver tip">'+[0,1,2,3].map(t=>'<button type="button" data-p0tip="'+t+'" class="'+(X.tip===t?'on':'')+'" aria-pressed="'+(X.tip===t)+'">'+(t?'£'+t:'None')+'</button>').join('')+'</div></div>':'')+
     '<div class="p0cp"><label class="p0lbl" for="p0code">Coupon code</label><div class="p0cpr"><input id="p0code" autocomplete="off" maxlength="32" placeholder="Enter code" value="'+esc(X.code)+'"'+(X.applied?' readonly':'')+'><button type="button" class="btn ghost sm" data-p0="'+(X.applied?'cprm':'cp')+'">'+(X.applied?'Remove':'Apply')+'</button></div><p class="p0msg '+(X.msgOk?'ok':'bad')+'" role="status">'+esc(X.msg)+'</p></div>'+
     '<div class="line p0eta"><span>Estimated time</span><b>'+esc(etaText(E))+'</b></div>'+
-    '<div id="p0adj"></div>';
+    '<div id="p0adj"></div>'+
+    '<div id="p0wal"></div>';
   const tot=sum.querySelector('.line.tot');if(tot)sum.insertBefore(box,tot);else sum.appendChild(box);
   // label the existing delivery row clearly
   sum.querySelectorAll('.line > span:first-child').forEach(sp=>{if(sp.textContent.trim()==='Delivery')sp.textContent='Delivery fee'});
@@ -61,11 +62,32 @@ function paint(){const f=document.querySelector('form[data-form="order"]');const
   if(tot.dataset.p0base==null){const base=parseFloat(bs[bs.length-1].textContent.replace(/[^0-9.]/g,''));if(!isFinite(base))return;tot.dataset.p0base=String(base)}
   const adjEl=document.getElementById('p0adj');
   if(adjEl)adjEl.innerHTML=(E.tip>0?'<div class="line"><span>Driver tip</span><span>'+gbp(E.tip)+'</span></div>':'')+(E.disc>0?'<div class="line p0disc"><span>Coupon '+esc(X.applied.code)+'</span><span>−'+gbp(E.disc)+'</span></div>':'');
-  const base=+tot.dataset.p0base;let due=Math.max(0,base+E.adj);
-  // if the wallet already covered the base total, let it cover the tip / bag fee too
+  const base=+tot.dataset.p0base;
+  // v139: wallet. When ticked, p3 already takes the wallet off the base total, so add that back to get the full
+  // order total, then apply the wallet to the full total (incl. tip / bag fee, less coupon). Unticked: no wallet.
   const uw=document.getElementById('usewallet');
-  if(base===0&&E.adj>0&&window.WAL&&(!uw||uw.checked)){try{due=Math.max(0,E.adj-(+WAL.state.balance||0))}catch(_){}}
-  if(base===0&&E.adj<0)due=0;
+  const wbal=window.WAL&&WAL.state?Math.max(0,+WAL.state.balance||0):0;
+  const won=!uw||uw.checked;
+  let p3wal=0;
+  if(uw&&uw.checked&&wbal>0){const wl=f.querySelector('.checkout-sum .line.wline:not(.p0disc) span:last-child');
+    p3wal=wl?Math.abs(parseFloat(wl.textContent.replace(/[^0-9.]/g,''))||0):Math.min(wbal,base)}
+  const gross=Math.max(0,base+p3wal+E.adj);
+  const wuse=won&&wbal>0?Math.min(wbal,gross):0;
+  let due=Math.max(0,gross-wuse);
+  const wb=document.getElementById('p0wal');
+  if(wb){
+    const old=f.querySelector('.checkout-main .wopt');
+    if(old){old.classList.add('p0wopt');wb.appendChild(old)}
+    let info=wb.querySelector('.p0winfo');
+    if(!info){info=document.createElement('div');info.className='line p0winfo';wb.appendChild(info)}
+    info.innerHTML=window.WAL&&!wb.querySelector('.wopt')?'<span>ShopNip wallet balance</span><b>'+gbp(wbal)+'</b>':'';
+    let ap=document.getElementById('p0wap');
+    const adjEl=document.getElementById('p0adj');
+    if(!ap){ap=document.createElement('div');ap.id='p0wap';ap.className='line wline p0disc'}
+    if(adjEl&&adjEl.nextSibling!==ap)adjEl.parentNode.insertBefore(ap,adjEl.nextSibling);
+    f.querySelectorAll('.checkout-sum .line.wline:not(.p0disc)').forEach(l=>{l.hidden=true;const pv=l.previousElementSibling;if(pv&&/Order total/.test(pv.textContent))pv.hidden=true});
+    if(wuse>0){ap.innerHTML='<span>ShopNip wallet</span><span>-'+gbp(wuse)+'</span>';ap.hidden=false}else{ap.hidden=true}
+  }
   bs[bs.length-1].textContent=gbp(due);
   const bar=f.querySelector('.checkout-bar .bk-bar-in b');if(bar)bar.textContent=gbp(due);
   f.querySelectorAll('.placebtn').forEach(b=>{if(!b.disabled&&/Place order/.test(b.textContent))b.textContent='Place order · '+gbp(due)});
@@ -132,7 +154,7 @@ async function expressPay(stripe,ev){
     if(c.error){try{ev.complete('fail')}catch(_){}throw new Error(c.error.message||'Your payment was declined')}
     ev.complete('success');
     if(c.paymentIntent&&c.paymentIntent.status==='requires_action'){c=await stripe.confirmCardPayment(pi.client_secret);if(c.error)throw new Error(c.error.message||'Payment authentication failed')}
-    expressBusy=false;finish(r);
+    expressBusy=false;try{if(r._snAlert){r._snAlert();r._snAlert=null}}catch(_){}finish(r);
   }catch(err){
     expressBusy=false;try{ev.complete('fail')}catch(_){}
     const m=(err&&err.message)||'Could not pay with Apple Pay / Google Pay';
@@ -161,7 +183,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='p0code'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-p0="cp"]')?.click()}});
 document.addEventListener('change',e=>{if(e.target&&(e.target.id==='usewallet'||e.target.name==='pay'))setTimeout(()=>{const b=document.getElementById('p0sum');if(b&&!b.isConnected){}paint()},0)});
 
-const css='#p0sum .p0lbl{display:block;font-weight:700;font-size:14px;margin:10px 0 6px}#p0sum .p0lbl small{font-weight:500;color:#667085}.p0seg{display:flex;gap:6px}.p0seg button{flex:1;border:1px solid #d0d5dd;background:#fff;border-radius:10px;padding:8px 4px;font-weight:700;cursor:pointer}.p0seg button.on{background:#0f766e;border-color:#0f766e;color:#fff}.p0cpr{display:flex;gap:6px}.p0cpr input{flex:1;min-width:0;border:1px solid #d0d5dd;border-radius:10px;padding:8px 10px;text-transform:uppercase}.p0msg{margin:4px 0 0;font-size:13px}.p0msg:empty{display:none}.p0msg.ok{color:#047857}.p0msg.bad{color:#b42318}.p0eta b{text-align:right}.p0disc{color:#047857}#p0x{margin:0 0 10px}#p0xbtn{min-height:48px}.p0or{display:flex;align-items:center;gap:8px;color:#667085;font-size:12px;margin:10px 0 0}.p0or:before,.p0or:after{content:"";flex:1;height:1px;background:#e4e7ec}';
+const css='#p0sum .p0lbl{display:block;font-weight:700;font-size:14px;margin:10px 0 6px}#p0sum .p0lbl small{font-weight:500;color:#667085}.p0seg{display:flex;gap:6px}.p0seg button{flex:1;border:1px solid #d0d5dd;background:#fff;border-radius:10px;padding:8px 4px;font-weight:700;cursor:pointer}.p0seg button.on{background:#0f766e;border-color:#0f766e;color:#fff}.p0cpr{display:flex;gap:6px}.p0cpr input{flex:1;min-width:0;border:1px solid #d0d5dd;border-radius:10px;padding:8px 10px;text-transform:uppercase}.p0msg{margin:4px 0 0;font-size:13px}.p0msg:empty{display:none}.p0msg.ok{color:#047857}.p0msg.bad{color:#b42318}.p0eta b{text-align:right}.p0disc{color:#047857}#p0x{margin:0 0 10px}#p0xbtn{min-height:48px}.p0or{display:flex;align-items:center;gap:8px;color:#667085;font-size:12px;margin:10px 0 0}.p0or:before,.p0or:after{content:"";flex:1;height:1px;background:#e4e7ec}#p0wal .wopt{margin:10px 0 4px}#p0wal .p0winfo{font-size:14px}';
 const st=document.createElement('style');st.id='p0css';st.textContent=css;document.head.appendChild(st);
 
 function run(){hookPlace();try{decorate()}catch(e){console.warn('p0',e)}}

@@ -58,6 +58,9 @@ const ownDriver=()=>{const d=D.shop&&D.shop.delivery_options||{};return !!(d.del
 const mapTo=o=>o.delivery_lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${o.delivery_lat},${o.delivery_lng}`:`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([o.delivery_address,o.delivery_postcode].filter(Boolean).join(', '))}`;
 function jpegBlob(dataUrl){const bin=atob(String(dataUrl).split(',')[1]||'');const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:'image/jpeg'})}
 const chip=s=>`<span class="st ${esc(s)}">${esc(LBL[s]||s)}</span>`;
+// v139: a card order stays hidden from the shop until the card is authorised (the customer is still on the card form).
+const cardWait=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
+const notWaiting=list=>(list||[]).filter(o=>!cardWait(o));
 const D={user:null,shop:null,L:[],O:[],R:null,RO:[],G:null,cat:null,ui:{oq:'',of:'open',pq:'',pf:'all',pn:60,drawer:null,cat:false,newIds:new Set(),stripeErr:'',stripeBusy:false,rq:'',rf:'need',rb:{},rm:{},rful:'delivery',rbusy:false,rload:false,gmsg:'',gdeal:'',gbusy:false,gload:false}};
 const statusLabel=s=>({pending:'Pending approval',approved:'Live',rejected:'Not approved',suspended:'Suspended'}[s]||s||'');
 // ---------- data layer: Supabase (same calls/RLS as p2/p3/p5) or in-memory mock ----------
@@ -67,7 +70,7 @@ const API=MOCK?{
   async signUp(email,pw,name){delete localStorage.nb_mock_out;M.user={id:'u1',email,user_metadata:{role:'owner',full_name:name}};if(Q.get('shop')!=='none')M.shops=[];return{session:{user:M.user}}},
   async signIn(email){delete localStorage.nb_mock_out;M.user={id:'u1',email};return{session:{user:M.user}}},
   async signOut(){M.user=null;localStorage.nb_mock_out='1'},async myShop(){if(Q.get('shop')==='none')return null;if(Q.get('shop')==='buyer')return M.shops.find(s=>s.id==='s5')||null;return M.shops.find(s=>s.id==='s1'&&s.owner_id==='u1')||M.shops.find(s=>s.owner_id==='u1')||null},
-  async listings(){return M.L.filter(l=>l.shop_id===D.shop.id)},async orders(){return M.O.filter(o=>o.shop_id===D.shop.id)},
+  async listings(){return M.L.filter(l=>l.shop_id===D.shop.id)},async orders(){return notWaiting(M.O.filter(o=>o.shop_id===D.shop.id))},
   async updListing(id,ch){Object.assign(M.L.find(l=>l.id===id)||{},ch)},async addListing(l){l.id='l'+Math.random().toString(36).slice(2,8);l.updated_at=new Date().toISOString();M.L.unshift(l);return l},
   async createShop(r){const x={...r,id:'s'+Date.now(),owner_id:'u1',status:'pending'};M.shops.push(x);return x},
   async saveShop(s){const x=M.shops.find(z=>z.id===s.id);Object.assign(x,s);if(s.bluepark_customer_email&&s._tradeChanged)x.status='pending';return x},async upload(f){return URL.createObjectURL(f)},
@@ -105,6 +108,7 @@ const API=MOCK?{
   async myShop(){const {data,error}=await sb.from('shops').select('*').eq('owner_id',D.user.id).maybeSingle();if(error)throw error;return data},
   async listings(){const out=[];for(let f=0;;f+=1000){const {data,error}=await sb.from('shop_listings').select('*').eq('shop_id',D.shop.id).order('updated_at',{ascending:false}).range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
   async orders(){const {data,error}=await sb.from('orders').select('*,order_items(*),order_events(status,note,at)').eq('shop_id',D.shop.id).order('created_at',{ascending:false}).limit(200);if(error)throw error;data.forEach(o=>o.order_events?.sort((a,b)=>a.at<b.at?-1:1));
+for(let i=data.length-1;i>=0;i--)if(cardWait(data[i]))data.splice(i,1); // v139
     await Promise.all(data.filter(o=>o.proof_path).map(async o=>{try{const {data:s}=await sb.storage.from('delivery-proof').createSignedUrl(o.proof_path,3600);if(s&&s.signedUrl)o.proof_photo=s.signedUrl}catch(_){}}));return data},
   async updListing(id,ch){const {error}=await sb.from('shop_listings').update({...ch,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error},
   async addListing(l){const {data,error}=await sb.from('shop_listings').insert(l).select().single();if(error)throw error;return data},
@@ -578,7 +582,10 @@ async function onExpired(){try{if(window.REL&&REL.expireDue)await REL.expireDue(
 function startSellerClocks(){if(window._nbSellClock)return;window._nbSellClock=setInterval(()=>{if(window.REL&&REL.paintAcceptClocks)REL.paintAcceptClocks();
   const due=[...document.querySelectorAll('[data-accept-clock]')].filter(el=>!el.dataset.zeroed&&+el.dataset.deadline&&+el.dataset.deadline<=Date.now());
   if(due.length){due.forEach(el=>el.dataset.zeroed='1');onExpired()}},1000)}
-async function onLive(ev){const isNew=ev.eventType==='INSERT';try{D.O=await API.orders()}catch{}if(isNew)alertNew(ev.new);rerender()}
+async function onLive(ev){const was=new Set(D.O.map(o=>o.id)),n=ev.new||{};try{D.O=await API.orders()}catch{}
+  // v139: alert only when an order becomes visible to the shop (card orders: when the card gets authorised)
+  const fresh=n.id&&!was.has(n.id)&&D.O.some(o=>o.id===n.id)&&!cardWait(n)&&(ev.eventType==='INSERT'||ev.eventType==='UPDATE');
+  if(fresh&&n.status==='placed')alertNew(n);rerender()}
 async function setStatus(id,st){let note=null,pack=null;if(st==='rejected'){note=window.REL&&REL.askRejectReason?await REL.askRejectReason():prompt('Reason for rejecting (shown to the customer)','Sorry, we can’t fulfil this order right now');if(note===null)return}
   else if(st==='cancelled'){pack=window.CancelBox?await CancelBox.ask('seller'):null;if(!pack)return;note=pack.note}
   try{await API.status(id,st,note,pack);D.O=await API.orders();if(DEAD.includes(st))D.L=await API.listings();toast('Order '+LBL[st].toLowerCase());rerender()}catch(e){toast(e.message||'Could not update order')}}
