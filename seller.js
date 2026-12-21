@@ -557,8 +557,22 @@ function billingCard(){const s=D.shop||{};
 PAGES.billing=()=>billingCard();
 // =================== events / realtime ===================
 function rerender(){const y=scrollY,a=document.activeElement,id=a?.id,pos=a?.selectionStart;render();if(id){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}}scrollTo(0,y)}
-function ding(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.6);o.start();o.stop(c.currentTime+.6)}catch{}}
-function alertNew(o){ding();D.ui.newIds.add(o.id);toast('New order '+(o.order_number||'')+' · '+gbp(o.total));
+// v138: loud multi-tone incoming-order chime (Web Audio, no file). Audio unlocks on the first click/tap in the dashboard.
+ let sctx=null;function sAC(){try{if(!sctx)sctx=new (window.AudioContext||window.webkitAudioContext)();if(sctx.state==='suspended')sctx.resume()}catch{}return sctx}
+ document.addEventListener('pointerdown',()=>sAC(),true);document.addEventListener('keydown',()=>sAC(),true);
+ const soundOn=()=>{try{return localStorage.nb_seller_sound!=='off'}catch{return true}};
+ function ding(force){if(!force&&!soundOn())return;try{const c=sAC();if(!c)return;const t0=c.currentTime+.02;
+   [[0,880],[.18,1175],[.36,1568],[.72,880],[.90,1175],[1.08,1568]].forEach(([dt,f])=>{const o=c.createOscillator(),g=c.createGain(),t=t0+dt;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.34)})}catch{}}
+ function newOrderBanner(o){document.getElementById('snNewOrd')?.remove();const d=document.createElement('div');d.id='snNewOrd';d.setAttribute('role','alert');
+   d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:12px;background:#0f766e;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:600 14px system-ui,sans-serif;max-width:calc(100vw - 24px)';
+   d.innerHTML='<span style="font-size:22px">🔔</span><div><b>New order '+esc(o.order_number||'')+'</b><div style="font-weight:500;opacity:.9">'+esc(o.customer_name||'Customer')+' · '+gbp(o.total||0)+' · '+(o.fulfilment==='delivery'?'Delivery':'Click & collect')+'</div></div><button type="button" data-snopen="'+esc(o.id)+'" style="border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#fff;color:#0f766e;cursor:pointer">Open order</button><button type="button" data-snx aria-label="Dismiss" style="border:0;background:none;color:#fff;font-size:20px;cursor:pointer">×</button>';
+   document.body.appendChild(d);clearTimeout(d._t);d._t=setTimeout(()=>d.remove(),30000)}
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-snopen],[data-snx],[data-snsound]');if(!t)return;
+   if(t.hasAttribute('data-snx')){document.getElementById('snNewOrd')?.remove();return}
+   if(t.hasAttribute('data-snsound')){e.preventDefault();const on=!soundOn();try{localStorage.nb_seller_sound=on?'on':'off'}catch{}if(on)ding(true);toast(on?'Sound alerts on':'Sound alerts muted');rerender();return}
+   const id=t.dataset.snopen;document.getElementById('snNewOrd')?.remove();if(location.hash!=='#orders')location.hash='orders';setTimeout(()=>{D.ui.drawer=id;rerender()},60)});
+ const _rrSound=render;render=function(){const x=_rrSound.apply(this,arguments);try{const tb=document.querySelector('header.tb .in');if(tb&&D.shop&&!tb.querySelector('[data-snsound]')){const b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.setAttribute('data-snsound','');b.style.marginLeft='auto';b.textContent=soundOn()?'🔔 Sound alerts: On':'🔕 Sound alerts: Muted';b.title='Turn the incoming-order chime on or off';const bell=tb.querySelector('a.ib[href="#orders"]');if(bell)tb.insertBefore(b,bell);else tb.appendChild(b)}}catch(_){}return x};
+function alertNew(o){ding();D.ui.newIds.add(o.id);toast('New order '+(o.order_number||'')+' · '+gbp(o.total));try{newOrderBanner(o)}catch(_){}
   try{if(Notification.permission==='granted'&&document.hidden)new Notification('New ShopNip order',{body:(o.order_number||'')+' · '+gbp(o.total),icon:'icon-192.png'})}catch{}}
 async function onExpired(){try{if(window.REL&&REL.expireDue)await REL.expireDue();if(!MOCK)D.O=await API.orders();rerender()}catch(_){rerender()}}
 function startSellerClocks(){if(window._nbSellClock)return;window._nbSellClock=setInterval(()=>{if(window.REL&&REL.paintAcceptClocks)REL.paintAcceptClocks();

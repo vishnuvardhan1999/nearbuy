@@ -59,17 +59,22 @@ if(new URLSearchParams(location.search).get('install')==='1')setTimeout(()=>inst
 
 // ---------- 10b. order-ready alerts ----------
 const NOTIF='Notification' in window;
-const READY={ready:'is ready to collect',out_for_delivery:'is out for delivery'};
-function alertBar(){if(!A.user)return '';if(NOTIF&&Notification.permission==='granted')return '';
-  return NOTIF&&Notification.permission!=='denied'?`<div class="p28bar"><b>Get an alert when your order is ready</b><button class="p28btn" data-p28="notif">Turn on alerts</button></div>`
+const READY={accepted:'has been accepted by the shop',picking:'is being picked',ready:'is ready to collect',out_for_delivery:'is out for delivery',delivered:'has been delivered',completed:'is complete',cancelled:'was cancelled',rejected:'could not be accepted by the shop'};
+ function ping(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[988,1319].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.16;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.24)})}catch{}}
+function alertsOn(){try{return NOTIF&&Notification.permission==='granted'&&localStorage.nb_alerts!=='off'}catch{return false}}
+ function alertBar(){if(!A.user)return '';
+   if(alertsOn())return `<div class="p28bar"><b>We’ll alert you when your order status changes</b><button class="p28btn" data-p28="notoff">Alerts on ✓</button></div>`;
+   if(!NOTIF)return `<div class="p28bar"><b>This browser doesn’t support alerts. Keep ShopNip open and we’ll show updates here.</b></div>`;
+   if(Notification.permission==='denied')return `<div class="p28bar"><b>Alerts are blocked in your browser settings. Allow notifications for ShopNip to get order updates.</b></div>`;
+  return NOTIF&&Notification.permission!=='denied'?`<div class="p28bar"><b>Get an alert when your order status changes</b><button class="p28btn" data-p28="notif">Turn on alerts</button></div>`
    :`<div class="p28bar"><b>Keep ShopNip open and we’ll show an alert here when your order is ready.</b></div>`}
 const _ord=V.orders;if(_ord)V.orders=function(...a){const h=_ord.apply(this,a);return alertBar()+h};
-async function notify(o){const t=`${o.order_number||'Your order'} ${READY[o.status]}`,body=o.status==='ready'?'Show your collection PIN at the shop.':'It’s on its way to you.';
-  let shown=false;if(NOTIF&&Notification.permission==='granted'){try{const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification(t,{body,icon:'/icon-192.png',tag:'order-'+o.id,data:{url:'/orders/'+o.id}});shown=true}else{new Notification(t,{body,icon:'/icon-192.png'});shown=true}}catch{}}
+async function notify(o){const t=`${o.order_number||'Your order'} ${READY[o.status]}`,body=({ready:'Show your collection PIN at the shop.',out_for_delivery:'It’s on its way to you.',accepted:'The shop is getting it ready.',picking:'The shop is picking your items.',completed:'Thanks for ordering with ShopNip.',delivered:'Thanks for ordering with ShopNip.',cancelled:'Open the order to see why.',rejected:'Open the order to see why.'})[o.status]||'';
+  let shown=false;ping();if(alertsOn()){try{const r=await navigator.serviceWorker?.getRegistration();if(r){await r.showNotification(t,{body,icon:'/icon-192.png',tag:'order-'+o.id,data:{url:'/orders/'+o.id},renotify:true});shown=true}else{new Notification(t,{body,icon:'/icon-192.png',tag:'order-'+o.id});shown=true}}catch{}}
   if(!shown||!document.hidden){document.getElementById('p28al')?.remove();const d=document.createElement('div');d.id='p28al';d.setAttribute('role','alert');
     d.innerHTML=`<div><b>${esc(t)}</b><small>${esc(body)}</small></div><a class="p28btn" href="/orders/${encodeURIComponent(o.id)}" data-p28="alx">View</a>`;document.body.appendChild(d);setTimeout(()=>d.remove(),15000)}}
 let ch=null,seen={};
-function watch(){if(MOCK||!sb||!A.user||ch)return;ch=sb.channel('p28-ready-'+A.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'orders',filter:'customer_id=eq.'+A.user.id},ev=>{const o=ev.new;if(READY[o.status]&&seen[o.id]!==o.status){seen[o.id]=o.status;notify(o)}}).subscribe()}
+function watch(){if(MOCK||!sb||!A.user||ch)return;ch=sb.channel('p28-ready-'+A.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'orders',filter:'customer_id=eq.'+A.user.id},ev=>{const o=ev.new,prev=ev.old&&ev.old.status;if(READY[o.status]&&prev!==o.status&&seen[o.id]!==o.status){seen[o.id]=o.status;notify(o)}}).subscribe()}
 setInterval(watch,5000);setTimeout(watch,1500);
 if(MOCK&&new URLSearchParams(location.search).get('ready')==='1')setTimeout(()=>notify({id:'o1',order_number:'NB-1001',status:'ready'}),1200);
 
@@ -103,7 +108,9 @@ V.partner=function(){
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-p28]');if(!t)return;const k=t.dataset.p28;
   if(k==='inst'){e.preventDefault();document.getElementById('p28inst')?.remove();if(bip){bip.prompt();try{await bip.userChoice}catch{}bip=null}return}
   if(k==='instx'){e.preventDefault();document.getElementById('p28inst')?.remove();document.body.classList.remove('nb-inst');localStorage.nb_inst_x=Date.now()+180*864e5;return}
-  if(k==='notif'){e.preventDefault();try{const p=await Notification.requestPermission();toast(p==='granted'?'Alerts on. We’ll tell you when your order is ready':'Alerts are off. We’ll show them here while ShopNip is open')}catch{}render();return}
+  if(k==='notoff'){e.preventDefault();try{localStorage.nb_alerts='off'}catch{}toast('Order alerts turned off');render();return}
+   if(k==='notif'){e.preventDefault();try{const p=NOTIF?await Notification.requestPermission():'unsupported';if(p==='granted'){try{localStorage.nb_alerts='on'}catch{}ping();toast('Alerts on ✓ We’ll tell you when your order status changes')}else toast(p==='denied'?'Alerts are blocked in your browser settings':'Alerts are off. We’ll show updates here while ShopNip is open');render();return}catch{}return}
+   if(0){try{const p='';toast(p==='granted'?'Alerts on. We’ll tell you when your order is ready':'Alerts are off. We’ll show them here while ShopNip is open')}catch{}render();return}
   if(k==='copy'){e.preventDefault();try{await navigator.clipboard.writeText(t.dataset.v);toast('Copied')}catch{toast('Could not copy')}return}
   if(k==='alx'){document.getElementById('p28al')?.remove()}});
 if(cur&&cur[0]==='partner')render();
