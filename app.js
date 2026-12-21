@@ -101,8 +101,13 @@ function shopsSection(){
   if(S.me)list=list.filter(s=>s.dist!=null&&s.dist<=S.radius).sort((a,b)=>a.dist-b.dist);
   const n=list.length,head=S.me?(n?`${n} shop${n>1?'s':''} near you`:'Shops near you'):(n?`All shops (${n})`:'Shops');
   const filt=S.me?`<div class="dist">${[1,3,5,10].map(r=>`<button data-r="${r}" class="${r===S.radius?'on':''}">${r} mi</button>`).join('')}<button class="geo" id="geo">${svg('target')}Use my location</button></div>`:`<div class="noshops" style="padding:14px"><p style="margin:0 0 10px">Showing all shops. Set your location to see distances and shops near you.</p><button class="btn" id="setpc2">Set your location</button> <button class="btn ghost" id="geo">Use my current location</button></div>`;
-  const stamped=list.map(s=>({...s,_st:shopStatus(s)})),visible=S.openOnly?stamped.filter(s=>s._st.open):stamped,openN=stamped.filter(s=>s._st.open).length;
-  const hoursFilt=n?`<div class="dist" role="group" aria-label="Open now"><button type="button" data-openf="all" class="${S.openOnly?'':'on'}">All shops</button><button type="button" data-openf="open" class="${S.openOnly?'on':''}">Open now (${openN})</button></div>`:'';
+  const stamped=list.map(s=>({...s,_st:shopStatus(s)})),openN=stamped.filter(s=>s._st.open).length;
+  const shSort=S.shopSort||'nearest';
+  let visible=(S.openOnly?stamped.filter(s=>s._st.open):stamped).slice();
+  if(shSort==='open_first')visible.sort((a,b)=>(b._st.open?1:0)-(a._st.open?1:0)||(a.dist??1e9)-(b.dist??1e9));
+  else if(shSort==='az')visible.sort((a,b)=>(a.name||'').localeCompare(b.name||'','en-GB'));
+  else visible.sort((a,b)=>(a.dist??1e9)-(b.dist??1e9));
+  const hoursFilt=n?`<div class="dist" style="align-items:center;justify-content:space-between;flex-wrap:wrap" role="group" aria-label="Filter and sort shops"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-openf="all" class="${S.openOnly?'':'on'}">All shops</button><button type="button" data-openf="open" class="${S.openOnly?'on':''}">Open now (${openN})</button></div><label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#475569"><span>Sort:</span><select data-shopsort aria-label="Sort shops" style="border:1px solid #d0d5dd;border-radius:10px;padding:6px 10px;font:inherit;background:#fff"><option value="nearest"${shSort==='nearest'?' selected':''}>Nearest</option><option value="open_first"${shSort==='open_first'?' selected':''}>Open now first</option><option value="az"${shSort==='az'?' selected':''}>Featured / A–Z</option></select></label></div>`:'';
   const body=!n?`<div class="noshops"><div class="ic">${svg('store')}</div><h4>No ShopNip shops near you yet</h4>
    <p>${S.me?`Nothing within ${S.radius} miles of ${esc(S.pc)}. Try a wider distance.`:'Set your location to find registered shops nearby.'}</p>${S.me?'':'<button class="btn" id="setpc2">Set your location</button>'}</div>`
     :!visible.length?`<div class="noshops"><div class="ic">${svg('store')}</div><h4>No shops open right now</h4><p>Show every shop to see when they open. You can still browse a closed shop.</p><button type="button" class="btn" data-openf="all">Show all shops</button></div>`
@@ -167,3 +172,5 @@ $('#sf').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();route('
 $('#q').addEventListener('input',()=>{if($('#q').value.length>1)route('search')});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 load();
+
+document.addEventListener('change',e=>{if(e.target&&e.target.matches('[data-shopsort]')){S.shopSort=e.target.value;render()}});

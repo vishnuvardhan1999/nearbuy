@@ -375,7 +375,10 @@ function itemLine(i){if(window.REL&&REL.paintOrderItem){const p=REL.paintOrderIt
 
 const actBtns=(o,cls='sm')=>nexts(o).map(([s,l])=>`<button class="btn ${cls} ${s==='rejected'?'ghost danger':''}" data-st="${s}" data-id="${esc(o.id)}">${l}</button>`).join('')+(['accepted','picking','ready','out_for_delivery'].includes(o.status)?`<button class="btn ghost ${cls} danger" data-st="cancelled" data-id="${esc(o.id)}">Cancel</button>`:'');
 PAGES.orders=()=>{const u=D.ui,q=u.oq.toLowerCase(),L=D.O.filter(FIL[u.of][1]).filter(o=>!q||(o.order_number+' '+o.customer_name+' '+(o.customer_phone||'')).toLowerCase().includes(q));
-  return `<div class="ph"><div><h2>Orders</h2><p>${D.O.length} orders · customers pay by card or at the shop</p></div><div class="acts"><span class="live"><i></i>${MOCK?'Live updates (preview)':'Live: new orders appear automatically'}</span>
+  if(u.counter){const openO=D.O.filter(o=>OPEN.includes(o.status)).sort((a,b)=>(a.status==='placed'?0:1)-(b.status==='placed'?0:1)||(Date.parse(a.created_at)-Date.parse(b.created_at)));
+    return `<div class="ct-wrap"><div class="ct-bar"><div><b style="font-size:20px">${esc(D.shop?.name||'ShopNip')} · Counter</b><span class="live" style="margin-left:12px"><i></i>Live</span></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="ctClock" class="ct-clk">${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span><button type="button" class="btn ghost sm" data-snsound>${soundOn()?'🔔 Sound: On':'🔕 Muted'}</button><button type="button" class="btn sm" data-a="counter-off">Exit counter mode</button></div></div>
+    ${openO.length?`<div class="ct-grid">${openO.map(o=>`<div class="ct-card ${o.status==='placed'?'isnew':''}"><div class="ct-h"><div><b>${esc(o.order_number)}</b> <span class="chip ${o.status==='placed'?'low':'ok'}">${esc(LBL[o.status]||o.status)}</span></div><b>${gbp(o.total)}</b></div><div class="ct-m">${esc(o.customer_name)} · ${esc(o.customer_phone||'')} · <b>${o.fulfilment==='delivery'?'Delivery':'Click &amp; collect'}</b></div>${sellerClock(o)}<div class="ct-items">${(o.order_items||[]).map(i=>`<div>${i.qty} × ${esc(i.name)}</div>`).join('')}</div><div class="ct-acts">${actBtns(o,'lg')}</div></div>`).join('')}</div>`:'<div class="empty" style="padding:60px 20px;font-size:18px"><b>All clear — waiting for orders</b><br><span class="mut">New orders appear here automatically with a loud chime.</span></div>'}</div>`}
+  return `<div class="ph"><div><h2>Orders</h2><p>${D.O.length} orders · customers pay by card or at the shop</p></div><div class="acts"><span class="live"><i></i>${MOCK?'Live updates (preview)':'Live: new orders appear automatically'}</span><button class="btn sm" data-a="counter-on">Counter mode</button>
    ${'Notification' in window&&Notification.permission==='default'?`<button class="btn ghost sm" data-a="notif">${svg('bell')}Enable alerts</button>`:''}${MOCK?`<button class="btn ghost sm" data-a="sim">${svg('plus')}Simulate order</button>`:''}</div></div>
   ${verifyBox()}
   <div class="tools"><div class="seg">${Object.entries(FIL).map(([k,[l,f]])=>`<button data-of="${k}" class="${u.of===k?'on':''}">${l}<em>${D.O.filter(f).length}</em></button>`).join('')}</div>
@@ -488,7 +491,7 @@ PAGES.restock=()=>{if(!canRestock())return PAGES.overview();const u=D.ui,q=u.rq,
    <button class="btn coral" data-a="rplace" ${!bask.n||!ok||u.rbusy?'disabled':''}>${u.rbusy?'Placing…':'Place order with Suman Bros'}</button></div>`};
 const PF={all:['All',()=>true],live:['Live',l=>l.active],hidden:['Hidden',l=>!l.active],low:['Low stock',l=>l.stock>0&&l.stock<=LOW],out:['Out of stock',l=>l.stock<=0],auto:['Auto-listed',l=>!['manual','own'].includes(l.source)],own:['My own',l=>l.source==='own'],nophoto:['No photo',l=>!l.image]};
 PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]).filter(l=>!q||(l.name+' '+l.sku).toLowerCase().includes(q)),L=all.slice(0,u.pn);
-  return `<div class="ph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add your own product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button></div></div>
+  return `<div class="ph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm ghost" data-a="scan-bc">📷 Scan barcode</button><button class="btn sm ghost" data-a="csv-open">↑ Bulk CSV import</button><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add your own product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button></div></div>
   <div class="tools"><div class="seg">${Object.entries(PF).map(([k,[l,f]])=>`<button data-pf="${k}" class="${u.pf===k?'on':''}">${l}<em>${D.L.filter(f).length}</em></button>`).join('')}</div>
    <label class="srch">${svg('search')}<input id="pq" placeholder="Search name or SKU" value="${esc(u.pq)}"></label></div>
   <div class="card">${L.length?`<table class="tbl resp prod"><thead><tr><th>Product</th><th class="num">Trade</th><th>Retail price</th><th>Was price</th><th>Stock</th><th>Margin</th><th>Live</th></tr></thead><tbody>
@@ -760,3 +763,118 @@ document.addEventListener('submit',async e=>{if(e.target&&e.target.id==='cpform'
   delete dop.coupons_paused[code];
   dop.coupons[code]=kind==='amount'?{amount:val,...(min>0?{min}:{})}:{pct:Math.min(100,val),...(min>0?{min}:{})};
   try{const x=await API.saveShop({id:s.id,delivery_options:dop});D.shop={...s,...x,delivery_options:dop};toast('Coupon '+code+' added');rerender()}catch(er){toast(er.message||'Could not save coupon')}}});
+
+// =================== P2: Barcode Scanner, Bulk CSV Import & Counter Mode ===================
+let _snStream=null,_snScanT=null,_snWake=null,_snClk=null,_csvRows=[];
+function stopScanner(){if(_snScanT){clearInterval(_snScanT);_snScanT=null}if(_snStream){_snStream.getTracks().forEach(t=>t.stop());_snStream=null}document.getElementById('p2ScanMod')?.remove()}
+async function handleBarcode(raw){
+  const code=String(raw||'').replace(/[^0-9A-Za-z-]/g,'').trim();if(!code)return;
+  stopScanner();
+  const hit=D.L.find(l=>(l.barcode&&String(l.barcode).trim()===code)||(l.sku&&String(l.sku).trim()===code));
+  if(hit){
+    D.ui.pf='all';D.ui.pq=hit.sku||hit.name;rerender();
+    setTimeout(()=>{const tr=document.querySelector('[data-l-id="'+hit.id+'"]');if(tr){tr.classList.add('p2-hi');tr.scrollIntoView({behavior:'smooth',block:'center'});tr.querySelector('[data-f=stock]')?.focus();setTimeout(()=>tr.classList.remove('p2-hi'),3000)}},80);
+    return toast('Found in your shop: '+hit.name);
+  }
+  toast('Looking up barcode '+code+'…');
+  let foundName='';
+  try{const cat=await catalog();const m=cat.find(p=>(p.barcode&&String(p.barcode)===code)||(p.sku&&String(p.sku)===code));if(m&&m.name)foundName=m.name}catch(_){}
+  if(!foundName&&/^\d{8,14}$/.test(code)){
+    try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),3500);
+      const r=await fetch('https://world.openfoodfacts.org/api/v0/product/'+encodeURIComponent(code)+'.json',{signal:ac.signal}).then(x=>x.json());clearTimeout(tm);
+      if(r&&r.status===1&&r.product){foundName=[r.product.brands,r.product.product_name,r.product.quantity].filter(Boolean).join(' ').trim().slice(0,120)}
+    }catch(_){}
+  }
+  const ownBtn=document.querySelector('[data-a="lp-own"]');
+  if(ownBtn){ownBtn.click();setTimeout(()=>{const bc=document.getElementById('lp_bc');const nm=document.getElementById('lp_name');if(bc)bc.value=code;if(nm&&foundName&&!nm.value)nm.value=foundName;toast(foundName?'Pre-filled: '+foundName:'Barcode '+code+' ready — enter product details')},120)}
+  else toast('Scanned '+code+(foundName?' ('+foundName+')':''));
+}
+async function openScanner(){
+  stopScanner();
+  const m=document.createElement('div');m.id='p2ScanMod';m.className='mod on';
+  m.innerHTML='<div class="bg" data-p2="scan-x"></div><div class="box" style="max-width:480px"><div class="dh"><h3 style="flex:1">Scan UK EAN barcode</h3><button class="ib" data-p2="scan-x" aria-label="Close">×</button></div><div class="db" style="display:grid;gap:12px"><video id="p2Vid" autoplay playsinline muted style="width:100%;max-height:260px;background:#0f172a;border-radius:12px;object-fit:cover"></video><p id="p2ScanSt" class="mut" style="margin:0;font-size:13px">Starting rear camera…</p><form id="p2BcForm" style="display:flex;gap:8px"><input id="p2BcIn" inputmode="numeric" placeholder="Or type EAN / barcode manually" style="flex:1;padding:10px 12px;border:1px solid #d0d5dd;border-radius:10px;font:inherit"><button class="btn sm" type="submit">Lookup</button></form></div></div>';
+  document.body.appendChild(m);
+  const st=document.getElementById('p2ScanSt'),vid=document.getElementById('p2Vid');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(st)st.textContent='Camera not available — enter barcode manually below.';return}
+  try{
+    _snStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    if(vid)vid.srcObject=_snStream;
+    if('BarcodeDetector' in window){
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+      if(st)st.textContent='Point camera at a barcode…';
+      _snScanT=setInterval(async()=>{if(!vid||vid.readyState<2)return;try{const res=await det.detect(vid);if(res&&res[0]&&res[0].rawValue)handleBarcode(res[0].rawValue)}catch(_){}},250);
+    }else if(st){st.textContent='Live camera active, but this browser lacks BarcodeDetector — type the barcode numbers below.'}
+  }catch(_){if(st)st.textContent='Camera permission denied — type the barcode numbers below.'}
+}
+function parseCSV(text){
+  const rows=[];let cur=[],cell='',q=false;const s=String(text||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  for(let i=0;i<s.length;i++){const ch=s[i];
+    if(q){if(ch==='"'&&s[i+1]==='"'){cell+='"';i++}else if(ch==='"')q=false;else cell+=ch}
+    else{if(ch==='"')q=true;else if(ch===','){cur.push(cell.trim());cell=''}else if(ch==='\n'){cur.push(cell.trim());if(cur.some(Boolean))rows.push(cur);cur=[];cell=''}else cell+=ch}}
+  if(cell.length||cur.length){cur.push(cell.trim());if(cur.some(Boolean))rows.push(cur)}
+  return rows;
+}
+function buildCsvPreview(text){
+  const rows=parseCSV(text);if(rows.length<2){_csvRows=[];return '<p class="mut">Need a header row and at least 1 product row.</p>'}
+  const hdr=rows[0].map(h=>h.toLowerCase().replace(/[^a-z0-9_]/g,''));
+  const idx=k=>hdr.indexOf(k);
+  const out=[],errs=[];
+  for(let r=1;r<rows.length;r++){
+    const a=rows[r],g=k=>{const i=idx(k);return i>=0?(a[i]||'').trim():''};
+    const name=g('name'),price=+(g('price').replace(/[^0-9.]/g,'')),wasRaw=g('was_price').replace(/[^0-9.]/g,''),was=wasRaw?+wasRaw:null,stock=Math.max(0,Math.round(+(g('stock')||10))),cat=g('category')||'General',sku=(g('sku')||('CSV-'+Date.now().toString(36).toUpperCase()+'-'+r)).slice(0,48),bc=g('barcode').replace(/[^0-9A-Za-z-]/g,'').slice(0,24)||null;
+    if(!name){errs.push('Row '+(r+1)+': missing name');continue}
+    if(!(price>0)){errs.push('Row '+(r+1)+' ('+name+'): price must be > 0');continue}
+    out.push({shop_id:D.shop.id,name,retail_price:price,compare_at_price:(was&&was>price)?was:null,stock,category:cat,sku,barcode:bc,active:true,source:'own',updated_at:new Date().toISOString()});
+  }
+  _csvRows=out;
+  return '<p><b>'+out.length+' valid</b>'+(errs.length?' · <span style="color:#b42318">'+errs.length+' error(s)</span>':'')+'</p>'+
+    (errs.length?'<div class="alert" style="max-height:90px;overflow:auto;font-size:12px">'+errs.slice(0,8).map(esc).join('<br>')+'</div>':'')+
+    (out.length?'<div style="max-height:180px;overflow:auto"><table class="tbl"><thead><tr><th>Name</th><th>Price</th><th>Stock</th><th>SKU</th></tr></thead><tbody>'+out.slice(0,25).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+gbp(x.retail_price)+'</td><td>'+x.stock+'</td><td>'+esc(x.sku)+'</td></tr>').join('')+'</tbody></table></div>':'')+
+    (out.length?'<button class="btn full" style="margin-top:10px" data-p2="csv-go">Import '+out.length+' product'+(out.length===1?'':'s')+'</button>':'');
+}
+function openCsvModal(){
+  document.getElementById('p2CsvMod')?.remove();_csvRows=[];
+  const m=document.createElement('div');m.id='p2CsvMod';m.className='mod on';
+  m.innerHTML='<div class="bg" data-p2="csv-x"></div><div class="box" style="max-width:600px"><div class="dh"><h3 style="flex:1">Bulk CSV import</h3><button class="ib" data-p2="csv-x" aria-label="Close">×</button></div><div class="db" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="mut" style="font-size:13px">Columns: name,price,was_price,stock,category,sku,barcode,description</span><button type="button" class="btn ghost sm" data-p2="csv-tpl">↓ Download CSV template</button></div><input type="file" id="p2CsvFile" accept=".csv,text/csv"><div id="p2CsvPrev"><p class="mut" style="margin:0;font-size:13px">Choose a CSV file to preview rows before importing.</p></div></div></div>';
+  document.body.appendChild(m);
+}
+async function setCounterMode(on){
+  D.ui.counter=!!on;
+  document.body.classList.toggle('counter-mode',!!on);
+  if(_snClk){clearInterval(_snClk);_snClk=null}
+  if(on){
+    try{if('wakeLock' in navigator&&navigator.wakeLock)_snWake=await navigator.wakeLock.request('screen')}catch(_){}
+    _snClk=setInterval(()=>{const c=document.getElementById('ctClock');if(c)c.textContent=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})},1000);
+  }else{
+    try{if(_snWake){await _snWake.release();_snWake=null}}catch(_){}
+  }
+  rerender();
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a="scan-bc"],[data-a="csv-open"],[data-a="counter-on"],[data-a="counter-off"],[data-p2]');
+  if(!t)return;
+  if(t.dataset.a==='scan-bc'){e.preventDefault();openScanner();return}
+  if(t.dataset.a==='csv-open'){e.preventDefault();openCsvModal();return}
+  if(t.dataset.a==='counter-on'){e.preventDefault();setCounterMode(true);return}
+  if(t.dataset.a==='counter-off'){e.preventDefault();setCounterMode(false);return}
+  const p2=t.dataset.p2;
+  if(p2==='scan-x'){e.preventDefault();stopScanner();return}
+  if(p2==='csv-x'){e.preventDefault();document.getElementById('p2CsvMod')?.remove();return}
+  if(p2==='csv-tpl'){e.preventDefault();const csv='name,price,was_price,stock,category,sku,barcode,description\nA4 Lined Notebook 160pp,2.49,2.99,24,Stationery,NB-A4-160,5012345678900,Ruled A4 notebook\nBIC Cristal Pens 10 Pack,3.20,,40,Stationery,BIC-10-BLK,3086123456789,Black ballpoint pens\n';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shopnip-products-template.csv';a.click();return}
+  if(p2==='csv-go'){e.preventDefault();if(!_csvRows.length)return;t.disabled=true;t.textContent='Importing…';
+    try{let done=0;
+      if(MOCK||!sb){for(const row of _csvRows){await API.addListing(row);done++}}
+      else{for(let i=0;i<_csvRows.length;i+=50){const chunk=_csvRows.slice(i,i+50);
+        let {error}=await sb.from('shop_listings').upsert(chunk,{onConflict:'shop_id,sku'});
+        if(error&&/constraint|on conflict|barcode/i.test(error.message||'')){
+          const clean=chunk.map(r=>{const c={...r};if(/barcode/i.test(error.message||''))delete c.barcode;return c});
+          const r2=await sb.from('shop_listings').insert(clean);error=r2.error;
+        }
+        if(error)throw error;done+=chunk.length;
+      }}
+      D.L=await API.listings();document.getElementById('p2CsvMod')?.remove();toast('Imported '+done+' product'+(done===1?'':'s'));rerender();
+    }catch(er){toast(er.message||'CSV import failed');t.disabled=false;t.textContent='Import '+_csvRows.length+' products'}return}
+});
+document.addEventListener('submit',e=>{if(e.target&&e.target.id==='p2BcForm'){e.preventDefault();handleBarcode(document.getElementById('p2BcIn')?.value)}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='p2CsvFile'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{const el=document.getElementById('p2CsvPrev');if(el)el.innerHTML=buildCsvPreview(fr.result)};fr.readAsText(e.target.files[0])}});

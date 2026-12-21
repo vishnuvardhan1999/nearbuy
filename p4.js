@@ -80,7 +80,15 @@ const slugS=x=>String(x||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u
 const shopHref=s=>{const b=slugS(s.name);return '/shop/'+(S.shops.filter(x=>slugS(x.name)===b).length>1?b+'-'+String(s.id).slice(0,8):b)};
 const norm=x=>String(x||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-function wordHit(w,words,hay){if(hay.includes(w))return true;if(w.length<4)return false;return words.some(x=>x.length>=3&&(x.startsWith(w)||w.startsWith(x)||lev(w,x)<=(w.length>=5?2:1)))}
+function wordHit(w,words,hay){if(!w)return true;if(hay.includes(w)||hay.replace(/\s+/g,'').includes(w))return true;if(w.length<4)return false;const maxD=w.length>=6?2:1;return words.some(x=>x.length>=3&&(x.startsWith(w)||w.startsWith(x)||lev(w,x)<=maxD))}
+function fuzzyProdScore(p,t){if(!t.length)return 1;const name=norm(p.name||''),cat=norm((p.category||'')+' '+(p.brand||'')+' '+(p.sku||'')),hay=(name+' '+cat).trim(),joined=hay.replace(/\s+/g,''),words=hay.split(' ').filter(Boolean);
+  let sc=0;
+  for(const raw of t){const w=norm(raw),ws=w.replace(/s$/,'');if(!w)continue;
+    if(name.includes(w)||name.replace(/\s+/g,'').includes(w))sc+=4;
+    else if(hay.includes(w)||joined.includes(w))sc+=3;
+    else if(wordHit(w,words,hay)||wordHit(ws,words,hay))sc+=1;
+    else return 0;
+  }return sc;}
 function shopMatches(s,t){if(!t.length)return false;const hay=norm([s.name,s.category,s.postcode,s.town,s.area,s.city,s.address].filter(Boolean).join(' ')),words=hay.split(' ').filter(Boolean);
   return t.every(w=>wordHit(norm(w).replace(/s$/,''),words,hay)||wordHit(norm(w),words,hay))}
 function shopBadges(s){const st=typeof shopStatus==='function'?shopStatus(s):null,d=s.delivery_options||{},b=[];
@@ -96,10 +104,11 @@ V.search=function(){const q=$('#q').value.trim(),t=q.toLowerCase().split(/\s+/).
   const catOf=p=>window.canonCat?canonCat(p.category):p.category;
   const mShops=q?S.shops.filter(s=>!s.demo&&shopMatches(s,t)).sort((a,b)=>(dOf(a)??1e9)-(dOf(b)??1e9)).slice(0,6):[];
   const mIds=new Set(mShops.map(s=>String(s.id)));
-  let res=live.filter(p=>(!t.length||match(p,t)||p.offers.some(o=>mIds.has(String(o.shop_id))))&&(!F.cat||catOf(p)===F.cat)).map(p=>{let of=p.offers.filter(okOffer);if(!of.length)return null;
-    if(mIds.size&&!match(p,t)){const mo=of.filter(o=>mIds.has(String(o.shop_id)));if(mo.length)of=mo}
-    return {...p,offers:of,listing_id:of[0].listing_id,shop_id:of[0].shop_id,stock:of[0].stock,price:Math.min(...of.map(o=>o.price)),dist:of.reduce((m,o)=>o.dist!=null&&(m==null||o.dist<m)?o.dist:m,null)}}).filter(Boolean);
+  let res=live.map(p=>{const fs=t.length?fuzzyProdScore(p,t):1;const shHit=p.offers.some(o=>mIds.has(String(o.shop_id)));if((!fs&&!shHit)||(F.cat&&catOf(p)!==F.cat))return null;let of=p.offers.filter(okOffer);if(!of.length)return null;
+    if(mIds.size&&!fs){const mo=of.filter(o=>mIds.has(String(o.shop_id)));if(mo.length)of=mo}
+    return {...p,_rel:fs+(shHit?2:0),offers:of,listing_id:of[0].listing_id,shop_id:of[0].shop_id,stock:of[0].stock,price:Math.min(...of.map(o=>o.price)),dist:of.reduce((m,o)=>o.dist!=null&&(m==null||o.dist<m)?o.dist:m,null)}}).filter(Boolean);
   const so={nearest:(a,b)=>(a.dist??1e9)-(b.dist??1e9)||a.price-b.price,price:(a,b)=>a.price-b.price,price_desc:(a,b)=>b.price-a.price,newest:(a,b)=>(b.updated||'')<(a.updated||'')?-1:1}[F.sort];res.sort(so);
+  if(t.length&&F.sort==='nearest')res.sort((a,b)=>(b._rel||0)-(a._rel||0)||(a.dist??1e9)-(b.dist??1e9));
   if(mIds.size)res.sort((a,b)=>(b.offers.some(o=>mIds.has(String(o.shop_id)))?1:0)-(a.offers.some(o=>mIds.has(String(o.shop_id)))?1:0));
   const soon=[];
   const cats=[...new Set([...live,...CAT].map(p=>catOf(p)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en-GB'));
