@@ -19,6 +19,7 @@ function declineBox(o){const shop=(o.shops&&o.shops.name)||O.lastShop||'The shop
   const title=timeout?`${shop} didn’t accept this order in time`:`${shop} couldn’t take this order`;
   return `<div class="accept-box bad decline-box"><b>${esc(title)}</b>${at?`<p>Declined by ${esc(shop)} at ${hmOf(at)}</p>`:''}${why?`<p>Reason: ${esc(why)}</p>`:''}<p>${esc(payMsg(o))}</p><button class="btn full" data-t="home">Browse nearby shops</button></div>`}
 function statusFollowup(o,shop){if(!o)return '';if(o.status==='placed')return acceptBox(o,shop);if(o.status==='rejected')return declineBox(o);
+  if(o.status==='cancelled'&&unpaidExpired(o))return `<div class="accept-box bad decline-box"><b>Card payment not finished in time</b><p>This order wasn’t paid within 15 minutes, so it was cancelled. Nothing was charged, and your items are back in your basket.</p><button class="btn full" data-t="basket">Go to basket</button></div>`;
   if(o.status==='cancelled')return `<div class="accept-box bad decline-box"><b>Order cancelled</b><p>${esc(payMsg(o))}</p><button class="btn full" data-t="home">Browse nearby shops</button></div>`;
   if(o.awaiting_customer)return `<div class="accept-box" style="background:#fff7e6;color:#8a5300"><b>The shop found something out of stock</b><p>They have not completed your order. Choose below what you would like to do, or the shop will contact you. Your total only goes down.</p></div>`;
   const lbl={accepted:'Accepted',picking:'The shop is picking your items',ready:'Ready to collect',out_for_delivery:'Out for delivery',completed:o.fulfilment==='delivery'?'Delivered':'Collected'}[o.status];
@@ -191,16 +192,25 @@ async function prepCheckout(){if(window.WAL&&A.user)await WAL.load();CO.shop=awa
   CO.here=null;
   if(d.delivery){if(CO.shop.lat==null)CO.deliv={ok:false,why:'This shop has not set its location yet'};else if(!S.me)CO.deliv={ok:false,why:'Set your postcode to check delivery'};else{const mi=miles(S.me,CO.shop);CO.deliv={ok:mi<=(+d.delivery_radius_miles||0),mi,why:`You're ${mi.toFixed(1)} mi away; ${esc(CO.shop.name)} delivers within ${+d.delivery_radius_miles||0} mi`}}}
   if(d.collect===false)CO.f=CO.deliv?.ok?'delivery':'collect';
-  if(!(window.NBPay&&NBPay.shopReady(CO.shop)))CO.pay='shop';else if(!CO.pay)CO.pay='card';
+  if(!(window.NBPay&&NBPay.shopReady(CO.shop)))CO.pay='shop';else if(!CO.pay||CO.f==='delivery')CO.pay='card';
   CO.reg=false;if(A.user&&CO.shop&&window.NBReg){try{CO.reg=!!await NBReg.get(CO.shop.id)}catch(_){CO.reg=false}}}
 function cardsOn(){return !!(window.NBPay&&NBPay.shopReady(CO.shop))}
+/* Click & collect: Pay by card or Pay at the store. Local delivery: Pay by card only. */
+function payOptions(due){
+  const card=`<label class="opt ${CO.pay==='card'?'on':''}"><input type="radio" name="pay" value="card" ${CO.pay==='card'?'checked':''}>${svg('tag')}<span><b>Pay by card</b><small>Card, Apple Pay or Google Pay. Taken when the shop accepts, and only the final total.</small></span></label>`;
+  if(CO.f==='delivery'){
+    if(!(due>0))return `<div class="opt on">${svg('tag')}<span><b>Paid with your ShopNip wallet</b><small>Nothing left to pay.</small></span></div>`;
+    if(cardsOn())return card+'<p class="hint" style="margin:8px 0 0">Local delivery orders are paid by card.</p>';
+    return `<div class="alert" role="status">This shop can’t take card payments yet, so local delivery isn’t available. Choose Click &amp; collect and pay at the store.</div>`}
+  const store=on=>`<label class="opt ${on?'on':''}"><input type="radio" name="pay" value="shop" ${on?'checked':''}>${svg('bag')}<span><b>Pay at the store</b><small>${due>0?'Pay when you collect.':'Fully paid with your ShopNip wallet.'}</small></span></label>`;
+  return cardsOn()?card+store(CO.pay!=='card'):store(true)}
 function payHold(r){const due=r.amount_due!=null?+r.amount_due:+r.total,ready=!!r.client_secret;
   return `<section class="sec narrow checkout-pad"><div class="sh"><h2>Pay by card</h2></div><div class="panel"><h3 class="ft">${esc(r.order_number||'Your order')}</h3>
-  <p class="hint">The shop is paid when they accept. If the total goes down, only the lower amount is taken. Apple Pay and Google Pay are offered when this device supports them.</p>
   <p><b>${gbp(due)}</b></p>${ready?'<div id="pay-element"></div>':''}
   ${CO.err?`<div class="alert">${esc(CO.err)}</div>`:''}
   ${ready?`<button class="btn full big" type="button" data-o="paygo">Pay ${gbp(due)}</button>`:`<button class="btn full big" type="button" data-o="payretry">Try card payment again</button>`}
-  <button class="btn ghost full" type="button" data-o="paylater" style="margin-top:8px">I'll finish the card in a moment</button></div></section>`}
+  <button class="btn ghost full" type="button" data-o="paylater" style="margin-top:8px">I'll finish the card in a moment</button>
+  <p class="hint c" style="margin:8px 0 0">We hold this order for 15 minutes. If the card isn’t finished by then, the order is cancelled and your items go back in your basket.</p></div></section>`}
 V.checkout=function(){
   if(CO.paying)return payHold(CO.paying);
   if(!B().length)return V.basket();if(!CO.shop)return '<div class="empty">Loading…</div>';
@@ -226,7 +236,7 @@ V.checkout=function(){
    <label class="opt"><input type="checkbox" id="c_regulars" ${CO.reg?'checked':''}><span><b>Get texts from ${esc(s.name)} about their deals and messages</b><small>Optional, and off unless you switch it on. You can change this in your account.</small></span></label></div>
   ${windowPicker()}
   ${CO.f==='delivery'&&deliveryBy(s)==='shop'?'<p class="hint">The shop will deliver your order with their own drivers.</p>':''}
-  <div class="panel"><h3 class="ft">Payment</h3>${cardsOn()?`<label class="opt ${CO.pay==='card'?'on':''}"><input type="radio" name="pay" value="card" ${CO.pay==='card'?'checked':''}>${svg('tag')}<span><b>Pay by card</b><small>Card, Apple Pay or Google Pay. Taken when the shop accepts, and only the final total.</small></span></label><label class="opt ${CO.pay!=='card'?'on':''}"><input type="radio" name="pay" value="shop" ${CO.pay!=='card'?'checked':''}>${svg('bag')}<span><b>Pay at the shop</b><small>${CO.f==='delivery'?'Pay when the order is delivered.':'Pay when you collect.'}</small></span></label>`:`<div class="opt on">${svg('tag')}<span><b>Pay at the shop</b><small>${due>0?(CO.f==='delivery'?'Pay when the order is delivered.':'Pay when you collect.'):'Fully paid with your ShopNip wallet.'}</small></span></div>`}${wbal>0?`<label class="wopt"><input type="checkbox" id="usewallet" ${CO.useW?'checked':''}><span><b>Use ShopNip wallet balance (${gbp(wbal)} available)</b><small>${CO.useW?gbp(wuse)+' from your ShopNip wallet'+(due>0?', '+gbp(due)+' left to pay':', nothing left to pay'):'Your ShopNip credit from refunds'}</small></span></label>`:''}</div>
+  <div class="panel"><h3 class="ft">Payment</h3>${payOptions(due)}${wbal>0?`<label class="wopt"><input type="checkbox" id="usewallet" ${CO.useW?'checked':''}><span><b>Use ShopNip wallet balance (${gbp(wbal)} available)</b><small>${CO.useW?gbp(wuse)+' from your ShopNip wallet'+(due>0?', '+gbp(due)+' left to pay':', nothing left to pay'):'Your ShopNip credit from refunds'}</small></span></label>`:''}</div>
   </div><aside class="checkout-sum"><div class="panel"><h3 class="ft">Summary · ${esc(s.name)}</h3>${B().map(b=>`<div class="line"><span>${b.qty} × ${esc(b.name)}</span><span>${gbp(b.price*b.qty)}</span></div>`).join('')}
    ${CO.f==='delivery'&&deliveryBy(s)==='shopnip'?`<div class="line"><span>Delivery window</span><b id="cowindow">${esc(CO.window||'Choose a window above')}</b></div>`:''}${eta?`<div class="line"><span>${deliveryBy(s)==='shopnip'&&slot?'Trip':'Promised by'}</span><b>${deliveryBy(s)==='shopnip'&&slot?hmOf(windowEnd(slot)):eta.hm}</b></div><p class="hint">${CO.deliv.mi.toFixed(1)} miles from the shop. ${eta.prep} min to pack and ${eta.travel} min to drive.${deliveryBy(s)==='shopnip'&&slot?' Promised by the end of the window you pick.':''}</p>`:''}<div class="line"><span>Subtotal</span><span>${gbp(sub())}</span></div>${welcome?(shopFee?`<div class="line"><span>Delivery</span><span><s>${gbp(shopFee)}</s></span></div>`:'')+`<div class="line"><span>Free delivery on your first order</span><b>Free</b></div>`:(fee?`<div class="line"><span>Delivery</span><span>${gbp(fee)}</span></div>`:'')}${wuse>0?`<div class="line"><span>Order total</span><span>${gbp(sub()+fee)}</span></div><div class="line wline"><span>ShopNip wallet</span><span>−${gbp(wuse)}</span></div>`:''}<div class="line tot"><b>Total to pay ${cardsOn()&&CO.pay==='card'?'by card':CO.f==='delivery'?'on delivery':'on collection'}</b><b>${gbp(due)}</b></div></div>
   <button type="submit" class="btn full big placebtn" id="placebtn"${paused?' disabled':''}>${paused?(d&&d.closed_perm?'Shop permanently closed':'Shop temporarily closed'):`Place order · ${gbp(due)}`}</button><p class="hint c">By placing this order you agree to the <a href="/terms">Terms of Use</a>. The shop will confirm it, and you can cancel until it is accepted. After you order, the total can only go down.</p></aside></div>
@@ -312,6 +322,25 @@ function alertNew(o){ding();let b=$('#nbanner');if(!b){b=document.createElement(
 // v140: same guard as seller.js. A card order stays hidden until the card is authorised.
 const cardWait=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
 const cardTodo=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
+// v145: expire_unaccepted_orders cancels unpaid card orders after 15 minutes with this note
+const unpaidExpired=o=>!!o&&o.payment_method==='card'&&o.status==='cancelled'&&!(+o.amount_paid>0)&&/card payment not finished/i.test(o.cancel_note||'');
+const RESTORED_LS=()=>'nb_restored:'+(A.user?.id||'guest');
+async function restoreExpired(){if(MOCK||!window.sb||!A.user)return;
+  let done;try{done=JSON.parse(localStorage[RESTORED_LS()]||'[]')}catch(_){done=[]}
+  const since=new Date(Date.now()-48*3600e3).toISOString();
+  const {data,error}=await sb.from('orders').select('id,shop_id,order_number,payment_method,status,amount_paid,cancel_note,created_at,shops!shop_id(name),order_items(listing_id,sku,name,image,unit_price,qty)')
+    .eq('customer_id',A.user.id).eq('status','cancelled').eq('payment_method','card').gte('created_at',since).order('created_at',{ascending:false}).limit(10);
+  if(error||!data)return;
+  const due=data.filter(o=>unpaidExpired(o)&&!done.includes(o.id));if(!due.length)return;
+  const o=due[0];let restored=false;
+  if(!bShop()||bShop()===o.shop_id){
+    (o.order_items||[]).forEach(x=>{const have=B().find(b=>String(b.listing_id)===String(x.listing_id));
+      if(have)have.qty=Math.max(have.qty,+x.qty||1);
+      else S.basket.push({shop_id:o.shop_id,shop_name:o.shops?.name||'',listing_id:x.listing_id,sku:x.sku,name:x.name,price:+x.unit_price||0,image:x.image||'icon-192.png',qty:Math.max(1,+x.qty||1)})});
+    saveB();restored=true}
+  done.push(...due.map(x=>x.id));try{localStorage[RESTORED_LS()]=JSON.stringify(done.slice(-50))}catch(_){}
+  toast(restored?`Your unpaid order ${o.order_number||''} expired after 15 minutes. Its items are back in your basket.`:`Your unpaid order ${o.order_number||''} expired after 15 minutes. Your basket has items from another shop, so we left it as it is.`);
+  if(['basket','home','orders','order','placed','orderdetail'].includes(cur[0]))render()}
 async function onOwnerChange(p){const was=new Set(O.inbox.map(o=>o.id)),n=p.new||{};await loadInbox();
   const row=O.inbox.find(o=>o.id===n.id);
   // alert only when an order first becomes visible to the shop (card orders: when the card gets authorised), never twice
@@ -319,6 +348,7 @@ async function onOwnerChange(p){const was=new Set(O.inbox.map(o=>o.id)),n=p.new|
 function watching(){return ['placed','order','orderdetail','orders'].includes(cur[0])}
 async function refreshCustomer(force){try{if(!MOCK&&window.REL&&REL.expireDue)await REL.expireDue()}catch(_){}
   if(A.user)try{await loadMine()}catch(_){}
+  try{await restoreExpired()}catch(_){}
   const id=(O.cur&&O.cur.id)||(O.lastPlaced&&O.lastPlaced.id);
   if(id){try{const x=await D.get(id);O.cur=x;if(O.lastPlaced&&O.lastPlaced.id===id)O.lastPlaced=Object.assign({},O.lastPlaced,x)}catch(_){}}
   if(force||watching())render()}
@@ -367,7 +397,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
     M.orders.unshift({id,order_number:'NB-'+(2001+M.orders.length),shop_id:A.shop.id,customer_id:'u9',customer_name:'Tom Reed',customer_phone:'07700 900456',fulfilment:'delivery',delivery_address:'4 Mill Lane',delivery_postcode:'LE1 6AB',status:'placed',subtotal:l.reduce((t,x)=>t+x.retail_price,0),delivery_fee:2.5,total:l.reduce((t,x)=>t+x.retail_price,0)+2.5,payment_method:'pay_on_delivery',created_at:new Date().toISOString(),order_items:l.map(x=>({listing_id:x.id,name:x.name,image:x.image,unit_price:x.retail_price,qty:1})),order_events:[{status:'placed',at:new Date().toISOString()}]});
     return onOwnerChange({eventType:'INSERT',new:{id}})}
 });
-document.addEventListener('change',e=>{if(e.target.id==='c_window'){CO.window=e.target.value;const t=$('#cowindow');if(t)t.textContent=CO.window||'Choose a window above';return}if(e.target.name==='ful'){CO.f=e.target.value;CO.window='';render()}if(e.target.name==='pay'){CO.pay=e.target.value;render()}if(e.target.id==='usewallet'){CO.useW=e.target.checked;render()}
+document.addEventListener('change',e=>{if(e.target.id==='c_window'){CO.window=e.target.value;const t=$('#cowindow');if(t)t.textContent=CO.window||'Choose a window above';return}if(e.target.name==='ful'){CO.f=e.target.value;CO.window='';if(CO.f==='delivery'&&cardsOn())CO.pay='card';render()}if(e.target.name==='pay'){CO.pay=e.target.value;render()}if(e.target.id==='usewallet'){CO.useW=e.target.checked;render()}
   if(e.target.id==='c_pc'){const v=e.target.value.trim();if(CO.here?.src==='device'&&CO.here.pc&&v.replace(/\s/g,'').toUpperCase()===CO.here.pc.replace(/\s/g,'').toUpperCase())return;
     lookupPostcode(v).then(g=>{CO.here={lat:g.lat,lng:g.lng,pc:g.pc,src:'postcode'};if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat:g.lat,lng:g.lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away`}}if(cur[0]==='checkout')render()}).catch(()=>{})}});
 document.addEventListener('submit',async e=>{const form=e.target&&e.target.closest?e.target.closest('[data-form="order"]'):(e.target&&e.target.dataset&&e.target.dataset.form==='order'?e.target:null);if(!form)return;e.preventDefault();e.stopImmediatePropagation();
@@ -381,7 +411,7 @@ document.addEventListener('submit',async e=>{const form=e.target&&e.target.close
   if(a.fulfilment==='delivery'&&a.addrParts){const why=NBAddr.problem(a.addrParts);if(why){CO.err=why;restore();render();return}a.address=NBAddr.line(a.addrParts);a.postcode=NBAddr.normPc(a.addrParts.pc);if(a.addrParts.notes)a.note=[a.note,'Delivery notes: '+a.addrParts.notes].filter(Boolean).join('\n')}
   CO.phoneErr='';if(!a.phone){CO.phoneErr='Mobile number is required.';CO.err=CO.phoneErr;return render()}
   if(!/^[0-9+\s()-]{10,16}$/.test(a.phone)){CO.phoneErr='Enter a valid UK mobile number, for example 07700 900123.';CO.err=CO.phoneErr;return render()}
-  if(wantCard&&!(window.NBPay&&NBPay.shopReady(CO.shop))){CO.err='This shop is not taking cards yet. Choose Pay at the shop.';CO.pay='shop';return render()}
+  if(wantCard&&!(window.NBPay&&NBPay.shopReady(CO.shop))){CO.err='This shop is not taking cards yet. Choose Pay at the store.';CO.pay='shop';return render()}
   document.querySelectorAll('#placebtn,.placebtn').forEach(b=>{b.disabled=true;b.textContent='Placing order…'});
   try{const r=await placeOrder(a);scrollTo(0,0);
     if(r&&r._needCard&&window.NBPay){CO.paying=r;CO.err='';
@@ -402,6 +432,7 @@ async function placeOrder(a){const shop=await D.shop(a.shop),d=shop?.delivery_op
   if(window.LPAge&&LPAge.need()&&LPAge.ok())a.note=(a.note||'')+'\n[[age:18]]';
   if(a.fulfilment==='delivery'){if(a.lat==null||a.lng==null){const g=await lookupPostcode(a.postcode).catch(()=>{throw new Error('We could not find that postcode.')});a.lat=g.lat;a.lng=g.lng;a.postcode=g.pc}}
   if(a.fulfilment==='delivery'&&a.addrParts&&window.NBAddr){NBAddr.save(a.addrParts,{name:a.name,phone:a.phone});NBAddr.clearDraft('c_')}else window.CK&&CK.set({...(window.CK?CK.get():{}),name:a.name,phone:a.phone,addr:a.address||(window.CK?CK.get().addr:'')||''});
+  if(window.NBPhone)NBPhone.save(a.phone);
   const alertItems=B().map(b=>({name:b.name,qty:b.qty,unit_price:b.price}));
   const r=await D.place(a);
   try{const payload={...r,fulfilment:a.fulfilment,delivery_window:a.delivery_window,note:a.note,order_items:r.order_items||alertItems,total:r.total};
@@ -427,7 +458,8 @@ window.P3={cur:()=>O.cur,checkoutShop:()=>CO.shop,deliveryBy,deliveryWindows,ord
     if(!S.shops.find(s=>s.id==='s1')&&M.shops[0])S.shops.push({...M.shops[0]});
     M.listings.forEach(l=>{if(!S.products.find(p=>p.listing_id===l.id)&&l.active)S.products.push({listing_id:l.id,sku:l.sku,name:l.name,images:[l.image],price:l.retail_price,shop_id:l.shop_id,stock:l.stock,category:l.category})})}
   if(A.shop)loadInbox();startLive();
-  if(sb&&!MOCK)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'){O.loaded=false;setTimeout(()=>{startLive();if(A.shop)loadInbox();if(P3.after){const t=P3.after;P3.after=null;t==='checkout'?prepCheckout().then(()=>route('checkout')):route(t)}},400)}if(ev==='SIGNED_OUT'){O.mine=[];O.inbox=[];O.loaded=false;badge()}});
+  setTimeout(()=>restoreExpired().catch(()=>{}),1500);
+  if(sb&&!MOCK)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'){O.loaded=false;setTimeout(()=>{startLive();restoreExpired().catch(()=>{});if(A.shop)loadInbox();if(P3.after){const t=P3.after;P3.after=null;t==='checkout'?prepCheckout().then(()=>route('checkout')):route(t)}},400)}if(ev==='SIGNED_OUT'){O.mine=[];O.inbox=[];O.loaded=false;badge()}});
   const v=Q.get('view');
   if(v==='checkout'){await prepCheckout();window.P2_START='checkout'}
   if(v==='inbox'){O.inbox=await D.inbox();O.iloaded=true;window.P2_START='inbox'}

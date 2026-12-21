@@ -1,5 +1,5 @@
-// ShopNip v138 · checkout summary upgrade (driver tip, coupon, bag fee, ETA) + Apple Pay / Google Pay express button.
-// Adds to the existing checkout (p3.js). Pay at the shop and the standard card step are unchanged.
+// ShopNip v145 · checkout summary upgrade (driver tip, coupon, bag fee, ETA) + Apple Pay / Google Pay express button.
+// Adds to the existing checkout (p3.js). Also blocks card orders under Stripe's UK minimum (£0.30) and fills the saved mobile number.
 (function(){
 'use strict';
 const gbp=n=>'£'+(Number(n)||0).toFixed(2);
@@ -54,6 +54,8 @@ function decorate(){
   sum.querySelectorAll('.line > span:first-child').forEach(sp=>{if(sp.textContent.trim()==='Delivery')sp.textContent='Delivery fee'});
   const pb=f.querySelector('#placebtn');
   if(pb&&!f.querySelector('#p0x')){const x=document.createElement('div');x.id='p0x';x.hidden=true;x.innerHTML='<div id="p0xbtn"></div><p class="p0or"><span>or pay another way below</span></p>';pb.parentNode.insertBefore(x,pb)}
+  const ph=f.querySelector('#c_phone');
+  if(ph&&!ph.value.trim()&&window.NBPhone){const v=NBPhone.get();if(v)ph.value=v}
   paint();mountExpress();
 }
 function enforceDeliveryCard(f){
@@ -194,6 +196,17 @@ document.addEventListener('click',e=>{
     else{X.code=(document.getElementById('p0code')?.value||'').trim();const r=checkCoupon(shop(),X.code);X.msg=r.msg;X.msgOk=r.ok;if(r.ok)X.applied={code:r.code}}
     document.getElementById('p0sum')?.remove();decorate()}
 });
+// Stripe's UK minimum card charge is £0.30. Window capture runs before p3's document-level submit handler.
+const CARD_MIN=0.30;
+function cardDue(f){if(document.getElementById('p0sum'))return dueNow;
+  const t=f.querySelector('.checkout-sum .line.tot b:last-child');const n=t?parseFloat(t.textContent.replace(/[^0-9.]/g,'')):NaN;return isFinite(n)?n:dueNow}
+window.addEventListener('submit',e=>{
+  const f=e.target&&e.target.closest?e.target.closest('form[data-form="order"]'):null;if(!f)return;
+  const pay=f.querySelector('input[name=pay]:checked');if(!pay||pay.value!=='card')return;
+  const due=cardDue(f);if(!(due>0.009&&due<CARD_MIN))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  showErr('Card payments need to be at least '+gbp(CARD_MIN)+' and this order is '+gbp(due)+' to pay by card. '+(ful()==='delivery'?'Add another item to reach '+gbp(CARD_MIN)+'.':'Add another item, or choose Pay at the store for Click & collect.'));
+},true);
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='p0code'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-p0="cp"]')?.click()}});
 document.addEventListener('change',e=>{if(e.target&&(e.target.id==='usewallet'||e.target.name==='pay'||e.target.name==='ful'))setTimeout(()=>{const b=document.getElementById('p0sum');if(b&&!b.isConnected){}paint()},0)});
 

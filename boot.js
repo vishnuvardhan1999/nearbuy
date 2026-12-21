@@ -30,7 +30,7 @@
 
   /* v142: privacy. Clear everything tied to a signed-in customer on sign-out and when a different account signs in on this browser. */
   (function(){
-    var KEEP=/^(nb_uid|nb_r|nb_seller_sound|nb_alerts|nb_inst_x|nb_visits|nb_src|nb_subs|nb_ninja)$/;
+    var KEEP=/^(nb_uid|nb_r|nb_seller_sound|nb_alerts|nb_inst_x|nb_visits|nb_src|nb_subs|nb_ninja|nb_restored:[\w-]+)$/;
     function drop(store){try{Object.keys(store).forEach(function(k){if(/^nb_/.test(k)&&!KEEP.test(k)&&!/^nb_mock/i.test(k))store.removeItem(k)})}catch(e){}}
     window.clearUserLocalState=function(){
       drop(localStorage);drop(sessionStorage);

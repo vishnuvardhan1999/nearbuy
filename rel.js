@@ -256,7 +256,7 @@ function custInit(){
     pending={pref:(f.querySelector('input[name=relpref]:checked')||{}).value||'ask',cancel_if_key:keys.length>0,shop_id:sid,shop_name:bk[0]&&bk[0].shop_name,fulfilment:ful,delivery_window:(f.querySelector('#c_window')||{}).value||null,driver:ful==='delivery'?'shop':null,
       items:bk.map((b,i)=>({name:b.name,qty:b.qty,unit_price:+b.price,listing_id:b.listing_id,key:keys.includes(i)}))}},true);
   // "Order placed" screen -> register order
-  const onPlacedView=()=>{const n=document.querySelector('.done-c');if(!n||!pending)return;const mm=n.textContent.match(/NB-\d+/);if(!mm)return;const num=mm[0];if(get(num)){pending=null;return}
+  const onPlacedView=()=>{const n=document.querySelector('.done-c');if(!n||!pending)return;const mm=n.textContent.match(/\b[A-Z][A-Z0-9]{1,5}-\d{3,}\b/);if(!mm)return;const num=mm[0];if(get(num)){pending=null;return}
     const m=window.P2&&P2.M&&(P2.M.orders||[]).find(o=>o.order_number===num);
     const sub=pending.items.reduce((t,i)=>t+lineTotal(i),0),fee=m?+m.delivery_fee||0:0,total=m?+m.total:sub+fee;
     const snap=Object.assign({num,subtotal:sub,delivery_fee:fee,total,total_at_place:total,id:m&&m.id,distance_miles:m&&m.distance_miles!=null?+m.distance_miles:pending.distance_miles,promised_at:m&&m.promised_at?Date.parse(m.promised_at):pending.promised_at,driver:(m&&m.driver)||(m&&m.delivery_window?'shopnip':pending.driver)},pending);

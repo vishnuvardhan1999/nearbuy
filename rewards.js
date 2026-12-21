@@ -29,7 +29,7 @@ async function load(force){const u=user();if(!u){P.bal=null;P.rows=null;P.uid=nu
    P.err=false}catch(e){P.err=true;P.bal=null}
   P.uid=u.id;P.busy=false;decorate()}
 
-const LABEL={order_earned:'Order completed',order_redeemed:'Redeemed for wallet credit',manual_bonus:'Bonus'};
+const LABEL={order_earned:'Order completed',order_redeemed:'Redeemed for wallet credit',manual_bonus:'Bonus',order_reversed:'Order cancelled, points removed'};
 function block(){const bal=P.bal,val=bal==null?0:Math.floor(Math.max(0,bal)/100);
   const opts=[];for(let p=100;p<=Math.max(0,bal||0)&&opts.length<20;p+=100)opts.push(p);
   const recent=(P.rows||[]).filter(r=>r.points<0||r.reason!=='order_earned');

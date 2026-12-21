@@ -206,7 +206,7 @@ async function doImport(){
 const _prod=PAGES.products;
 PAGES.products=function(...a){
   let h=_prod.apply(this,a);
-  return h.replace('Add your own product</button>','Add your own product</button><button class="btn sm ghost" data-snp="scanopen">Scan barcode</button><button class="btn sm ghost" data-snp="suman">Import from Suman Bros</button>');
+  return h.replace('Add from catalogue</button>','Add from catalogue</button><button class="btn sm ghost" data-snp="suman">Import from Suman Bros</button>');
 };
 function paintOos(){
   document.querySelectorAll('tr[data-l-id]').forEach(tr=>{

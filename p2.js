@@ -249,7 +249,7 @@ async function go(v){A.msg='';if(v==='addprod')await catalog();
 async function busy(btn,fn){const t=btn?.innerHTML;if(btn){btn.disabled=true;btn.innerHTML='Please wait…'}try{await fn()}catch(e){A.msg=e.message||String(e);render();toast(A.msg)}finally{if(btn&&document.body.contains(btn)){btn.disabled=false;btn.innerHTML=t}}}
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;if(f.dataset.form==='order')return;e.preventDefault();const btn=f.querySelector('button.btn:last-of-type')||f.querySelector('.btn');A.msg='';
   const v=id=>(f.querySelector('#'+id)?.value||'').trim();
-  if(f.dataset.form==='contact'){if(window.NBAddr&&f.querySelector('#cd_house')){const ap=NBAddr.readForm('cd_');if(NBAddr.has(ap)&&ap.pc&&!NBAddr.validPc(ap.pc)){toast('Enter a full UK postcode, for example WD18 0QF.');return}NBAddr.save(ap,{name:v('cd_name'),phone:v('cd_phone')});NBAddr.clearDraft('cd_')}else window.CK&&CK.set({name:v('cd_name'),phone:v('cd_phone'),addr:v('cd_addr')});A.editDet=false;toast('Details saved');return route('account')}
+  if(f.dataset.form==='contact'){if(v('cd_phone')&&!/^[0-9+\s()-]{10,16}$/.test(v('cd_phone'))){toast('Enter a valid UK mobile number, for example 07700 900123.');return}if(window.NBAddr&&f.querySelector('#cd_house')){const ap=NBAddr.readForm('cd_');if(NBAddr.has(ap)&&ap.pc&&!NBAddr.validPc(ap.pc)){toast('Enter a full UK postcode, for example WD18 0QF.');return}NBAddr.save(ap,{name:v('cd_name'),phone:v('cd_phone')});NBAddr.clearDraft('cd_')}else window.CK&&CK.set({name:v('cd_name'),phone:v('cd_phone'),addr:v('cd_addr')});window.NBPhone&&NBPhone.save(v('cd_phone'));A.editDet=false;toast('Details saved');return route('account')}
   if(f.dataset.form==='login')return busy(btn,async()=>{await DB.signIn(v('f_email'),v('f_pw'));await refresh();A.authPage=false;route(window.P3&&P3.after?'account':'shops');toast('Logged in')});
   if(f.dataset.form==='signup')return busy(btn,async()=>{const role='shopper';let r,loc=null;
     if(f.querySelector('#f_pc')){const g=await lookupPostcode(v('f_pc')).catch(()=>{throw new Error('We could not find that UK postcode. Please check it and try again.')});loc={pc:g.pc,lat:g.lat,lng:g.lng}}
@@ -301,9 +301,19 @@ document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset.f)re
 /* saved checkout contact details are per user id (never global, so they can't leak between accounts in one browser) */
 window.CK={k(){const u=A.user?.id;return u?'nb_contact:'+u:'nb_contact:guest'},
   get(){const k=this.k();if(A.user&&!localStorage[k]){const old=localStorage.nb_contact||localStorage['nb_contact:guest'];if(old)localStorage[k]=old;delete localStorage.nb_contact;delete localStorage['nb_contact:guest']}
-    try{return JSON.parse(localStorage[k]||'{}')}catch(e){return{}}},
+    let o;try{o=JSON.parse(localStorage[k]||'{}')}catch(e){o={}}
+    if(!o.phone&&A.user?.user_metadata?.phone)o.phone=A.user.user_metadata.phone;
+    return o},
   set(o){delete localStorage.nb_contact;const cur=this.get()||{};const nx={...cur,...(o||{})};if(o&&o.addr!=null&&o.house==null&&String(o.addr).trim()!==String(cur.addr||'').trim()){delete nx.house;delete nx.street;delete nx.line2;delete nx.town;delete nx.addrPc;delete nx.notes;delete nx.addrAt}localStorage[this.k()]=JSON.stringify(nx)},
   clear(){delete localStorage[this.k()];delete localStorage.nb_contact;delete localStorage['nb_contact:guest']}};
+/* mobile number is saved once on the account (auth user_metadata.phone) and in this user's local contact details */
+window.NBPhone={
+  get(){return String((window.CK&&CK.get().phone)||A.user?.user_metadata?.phone||'').trim()},
+  save(p){p=String(p||'').trim();if(!/^[0-9+\s()-]{10,16}$/.test(p))return;
+    if(window.CK&&CK.get().phone!==p)CK.set({phone:p});
+    const u=A.user;if(!u||u.user_metadata?.phone===p)return;
+    u.user_metadata={...(u.user_metadata||{}),phone:p};
+    if(window.sb&&!MOCK)sb.auth.updateUser({data:{phone:p}}).catch(()=>{})}};
 /* sign-out on seller.html (same Supabase session in localStorage) signs this tab out too */
 addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue)){try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}A.user=null;A.shop=null;A.profile=null;if(typeof route==='function')route(cur?.[0]||'home')}});
 /* delivery location is per user (guest choice carries to the next sign-in). Never set without the user's action: no default, no IP lookup, no auto geolocation.
