@@ -177,7 +177,7 @@ async function boot(){try{if(MOCK)await seed();await load()}catch(e){console.war
   if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
   addEventListener('hashchange',()=>{D.ui.drawer=null;if(!AUTH()&&!fromAuth())D.ui.amsg='';render();scrollTo(0,0);if(page()==='overview'&&D.shop&&!MOCK)syncStripeStatus()});
   render();if(D.shop&&!MOCK)syncStripeStatus()}
-const DASH=['overview','orders','runs','products','restock','regulars','deals','settings'];
+const DASH=['overview','orders','runs','products','restock','regulars','deals','billing','settings'];
 function page(){const h=location.hash.slice(1);if(h==='dash')return 'overview';if(h==='runs'&&!ownDriver())return 'overview';if(h==='restock'&&!canRestock())return 'overview';return DASH.includes(h)?h:''}
 const AUTH=()=>{const h=location.hash.slice(1);return h==='login'||h==='signup'?h:''};
 const fromAuth=()=>/access_token=|type=signup|type=magiclink/.test(location.hash);
@@ -290,8 +290,8 @@ function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>
   ${window.NBFooter?NBFooter({seller:1}):''}
   <div class="stick">${has?`<a class="btn coral" href="#dash">Seller dashboard</a>`:signed?`<a class="btn coral" href="${RG}">Register your shop</a>`:`<a class="btn ghost" href="${LI}">Sign in</a><a class="btn coral" href="${SU}">Start selling</a>`}</div>`}
 // =================== DASHBOARD ===================
-const TITLE={overview:'Overview',orders:'Orders',runs:'Today’s deliveries',products:'Products & stock',restock:'Restock from Suman Bros',regulars:'Regulars',deals:'Deals',settings:'Shop settings'};
-const navItems=()=>{const n=[['overview','grid'],['orders','orders']];if(ownDriver())n.push(['runs','pin']);n.push(['products','box']);if(canRestock())n.push(['restock','sync']);n.push(['regulars','users'],['deals','tag'],['settings','cog']);return n};
+const TITLE={overview:'Overview',orders:'Orders',runs:'Today’s deliveries',products:'Products & stock',restock:'Restock from Suman Bros',regulars:'Regulars',deals:'Deals',settings:'Shop settings',billing:'Billing & Invoices (ShopNip)'};
+const navItems=()=>{const n=[['overview','grid'],['orders','orders']];if(ownDriver())n.push(['runs','pin']);n.push(['products','box']);if(canRestock())n.push(['restock','sync']);n.push(['regulars','users'],['deals','tag'],['billing','pound'],['settings','cog']);return n};
 const newCount=()=>D.O.filter(o=>o.status==='placed').length;
 function gate(){const brand=`<a class="brand" href="${home()}"><span class="mark">S</span><span>Shop<b>Nip</b></span></a>`;
   if(!D.user)return `<div class="gate"><div class="card">${brand}<h2>Seller sign in</h2><p>Sign in with your shop owner account to manage orders, products and your shop.</p>
@@ -309,7 +309,7 @@ function dash(p){
    ${s?`<a class="ib" href="#orders" aria-label="${n} new orders">${svg('bell')}${n?'<span class="dot"></span>':''}</a>`:''}<span class="av">${esc((D.user.email||'?')[0].toUpperCase())}</span><div class="who"><b>${esc(s?.name||'')}</b><small>${esc(D.user.email)}</small></div></div></header>`;
   const phone=ownDriver()?[['overview','grid','Overview'],['runs','pin','Deliveries'],['orders','orders','Orders'],['products','box','Products']]:[['overview','grid','Overview'],['orders','orders','Orders'],['products','box','Products'],['settings','cog','Settings']];
   const bn=s?`<nav class="bnav" aria-label="Dashboard sections">${phone.map(([k,i,l])=>`<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${k==='orders'&&n?`<span class="cnt">${n}</span>`:''}${k==='runs'&&D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length?`<span class="cnt">${D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length}</span>`:''}</a>`).join('')}<a href="#" data-a="menu" class="${['deals','settings','payouts','restock','regulars'].includes(p)?'on':''}">${svg('dots')}More</a></nav>`:'';
-  return `<div class="dl">${side}<div class="main">${tb}<div class="pg">${statusBanner(p)}${p==='overview'?getPaidCard():''}${(PAGES[p]||PAGES.overview)()}</div><footer class="dfoot">ShopNip, a Suman Bros product, built by NuvonHub</footer></div>${bn}${drawer()}${catModal()}</div>`}
+  return `<div class="dl">${side}<div class="main">${tb}<div class="pg">${statusBanner(p)}${p==='overview'?availCard()+getPaidCard():''}${(PAGES[p]||PAGES.overview)()}</div><footer class="dfoot">ShopNip, a Suman Bros product, built by NuvonHub</footer></div>${bn}${drawer()}${catModal()}</div>`}
 function statusBanner(p){const s=D.shop;if(!s)return '';
   if(s.status==='pending')return `<div class="bnr">${svg('clock')}<div><b>Your shop is awaiting approval</b>We review new shops within a working day. You can set prices and stock now; customers will see your shop once it’s approved.</div></div>`;
   if(s.status==='rejected'||s.status==='suspended')return `<div class="bnr bad">${svg('alert')}<div><b>Your shop is ${statusLabel(s.status).toLowerCase()}</b>Customers can’t see your shop. Contact <a href="mailto:${esc(MAIL)}">${esc(MAIL)}</a>.</div></div>`;return ''}
@@ -498,7 +498,7 @@ PAGES.settings=()=>{const s=D.shop,d=s.delivery_options||{};
     <p class="mut"><button type="button" class="btn ghost sm" data-a="shophere">Use this device’s location</button> Saves the exact spot, not only the postcode centre.</p>
     <div class="fld"><span>Opening hours</span>${HoursPicker.html('opening_hours',s.opening_hours)}</div>
     <label class="fld"><span>Wholesale account email</span><input name="bluepark_customer_email" type="email" value="${esc(s.bluepark_customer_email||'')}"><small class="mut">Products ordered with this account are listed automatically. Changing it sends your shop for re-approval.</small></label></div></div>
-   ${(()=>{const al=(d.order_alerts||{}),mob=esc(al.mobile||'');return `<div class="card fs"><div class="chd"><h3>New order alerts</h3></div><div class="cb">
+   ${(()=>{const al=(d.order_alerts||{}),mob=esc(al.mobile||'');return `<div class="fs" style="grid-column:1/-1">${availCard()}</div><div class="card fs"><div class="chd"><h3>New order alerts</h3></div><div class="cb">
      <p class="mut" style="margin:0 0 12px">We’ll contact this number when a customer places an order, even if this app isn’t open.</p>
      <label class="fld"><span>Mobile number</span><input name="alert_mobile" type="tel" autocomplete="tel" inputmode="tel" placeholder="07700 900123" value="${mob}"></label>
      <label class="tg"><span><b>Text message (SMS)</b><small>A short text with the order total and a link to accept</small></span><span class="sw"><input type="checkbox" name="alert_sms" ${al.sms!==false?'checked':''}><i></i></span></label>
@@ -517,6 +517,45 @@ PAGES.settings=()=>{const s=D.shop,d=s.delivery_options||{};
      <div class="upl"><span class="lgp">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>Logo</b><small class="mut">Square, at least 256px</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="logo" hidden></label></div>
      <div class="upl"><span class="cvp">${s.cover_url?`<img src="${esc(s.cover_url)}" alt="">`:''}</span><div><b>Cover image</b><small class="mut">Wide, shown on your shop page</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="cover" hidden></label></div></div></div></div>
    <div class="savebar wide"><span class="mut">Status: <b>${statusLabel(s.status)}</b></span><button class="btn" type="submit">Save changes</button></div></form>`};
+// Shop availability: open / temporarily closed (delivery_options.paused, same flag as Pause / busy) / permanently closed (delivery_options.closed_perm)
+function shopAvail(){const s=D.shop||{},d=s.delivery_options||{};return d.closed_perm?'perm':(d.paused||d.busy)?'temp':'open'}
+function availCard(){const s=D.shop;if(!s)return '';const a=shopAvail();
+  const opts=[['open','Open (normal hours)','Customers can order during your opening hours'],['temp','Temporarily closed','Paused for a while. Shoppers see “Temporarily closed” and can’t order until you reopen'],['perm','Permanently closed','Shoppers see “Permanently closed” and can’t order. Switch back to Open any time']];
+  const chip=a==='open'?'<span class="chip ok">OPEN</span>':a==='temp'?'<span class="chip low">TEMPORARILY CLOSED</span>':'<span class="chip">PERMANENTLY CLOSED</span>';
+  return '<div class="card" id="shopavail" style="margin:0 0 16px"><div class="chd"><h3>Shop availability</h3>'+chip+'</div><div class="cb"><div style="display:grid;gap:8px">'+opts.map(([k,l,h])=>'<button type="button" class="btn '+(a===k?'':'ghost')+'" data-avail="'+k+'" aria-pressed="'+(a===k)+'" style="display:block;text-align:left;width:100%;padding:10px 14px" '+(D.ui.availBusy?'disabled':'')+'><b>'+(a===k?'✓ ':'')+l+'</b><small style="display:block;font-weight:500;opacity:.8">'+h+'</small></button>').join('')+'</div><small class="mut" style="display:block;margin-top:8px">Outside your opening hours your shop shows as closed automatically.</small></div></div>'}
+async function setAvail(k){const s=D.shop;if(!s||!['open','temp','perm'].includes(k)||shopAvail()===k)return;
+  if(k==='perm'&&!confirm('Mark your shop as permanently closed? Shoppers will see “Permanently closed” and can’t place orders. You can switch back to Open any time.'))return;
+  const dop={...(s.delivery_options||{}),paused:k!=='open',closed_perm:k==='perm'};
+  D.ui.availBusy=true;
+  try{const x=await API.saveShop({id:s.id,delivery_options:dop});D.shop={...s,...x,delivery_options:dop};
+    toast(k==='open'?'Your shop is open (normal hours)':k==='temp'?'Your shop is temporarily closed':'Your shop is marked permanently closed')}
+  catch(er){toast(er.message||'Could not update shop availability')}
+  D.ui.availBusy=false;rerender()}
+// Billing & Invoices (ShopNip monthly merchant plan)
+function billingCard(){const s=D.shop||{};
+  const dd=String(s.dd_status||'none').toLowerCase(),sub=String(s.sub_status||'none').toLowerCase();
+  const paid=s.dd_last_paid_at?Date.parse(s.dd_last_paid_at):0,fail=s.dd_failed_at?Date.parse(s.dd_failed_at):0;
+  const fd=v=>{const t=Date.parse(v);return v&&!isNaN(t)?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''};
+  let label='Direct Debit not set up',cls='low';
+  if(dd==='failed'||(fail&&fail>=paid)||['past_due','unpaid','incomplete_expired'].includes(sub)){label='Payment failed';cls=''}
+  else if(dd==='active'||(paid&&paid>fail)||sub==='active'){label='Active';cls='ok'}
+  else if(sub==='trialing'||(s.sub_trial_ends_at&&Date.parse(s.sub_trial_ends_at)>Date.now())){label='Trial';cls=''}
+  else if(dd==='pending'||dd==='submitted'){label='Direct Debit pending';cls='low'}
+  const method=(dd!=='none'||s.dd_subscription_id||paid)?'Direct Debit (Bacs)':(sub!=='none'||s.stripe_subscription_id)?'Card':'Not set up yet';
+  const trial=s.sub_trial_ends_at&&Date.parse(s.sub_trial_ends_at)>Date.now();
+  const row=(l,v)=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span class="mut">'+l+'</span><b style="text-align:right">'+v+'</b></div>';
+  return '<div class="ph"><div><h2>Billing &amp; Invoices (ShopNip)</h2><p>Your monthly ShopNip merchant plan, payment method and invoices.</p></div></div>'+
+  '<div class="cards"><div class="card"><div class="chd"><h3>ShopNip Merchant Plan</h3><span class="chip '+cls+'">'+label+'</span></div><div class="cb">'+
+  row('Plan','ShopNip Merchant Plan — £10.00 / month')+
+  row('Billed to','ShopNip')+
+  row('Payment method',method)+
+  (trial?row('Trial ends',fd(s.sub_trial_ends_at)):'')+
+  (s.sub_current_period_end?row('Next billing date',fd(s.sub_current_period_end)):'')+
+  (s.dd_last_paid_at?row('Last payment',fd(s.dd_last_paid_at)):'')+
+  (dd==='failed'&&s.dd_failed_at?row('Payment failed on',fd(s.dd_failed_at)):'')+
+  '<p class="mut" style="margin:10px 0 0">Questions about billing? Email <a href="mailto:'+esc(MAIL)+'">'+esc(MAIL)+'</a>.</p></div></div>'+
+  '<div class="card"><div class="chd"><h3>Invoices</h3></div><div class="cb"><p class="mut" style="margin:0">No invoices issued yet — monthly £10.00 invoices will appear here once Direct Debit billing starts.</p></div></div></div>'}
+PAGES.billing=()=>billingCard();
 // =================== events / realtime ===================
 function rerender(){const y=scrollY,a=document.activeElement,id=a?.id,pos=a?.selectionStart;render();if(id){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}}scrollTo(0,y)}
 function ding(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.6);o.start();o.stop(c.currentTime+.6)}catch{}}
@@ -542,6 +581,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[
   if(d.a==='menu'){e.preventDefault();$('#side')?.classList.toggle('on');document.body.classList.toggle('sbo');return}
   if(t.closest('.side a'))document.body.classList.remove('sbo');
   if(d.a==='close'){D.ui.drawer=null;D.ui.cat=false;rerender();return}
+  if(d.avail){e.preventDefault();setAvail(d.avail);return}
   if(d.a==='stripe'){e.preventDefault();if(!window.NBPay){D.ui.stripeErr='Card payments are not loaded';return rerender()}
     D.ui.stripeBusy=true;D.ui.stripeErr='';rerender();
     try{await NBPay.connect();if(MOCK){D.ui.stripeBusy=false;rerender()}else{D.shop=await API.myShop();D.ui.stripeBusy=false;rerender()}}

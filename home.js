@@ -207,11 +207,12 @@ function shopCard(s,mode){
   const minTxt=isDel?(minOrd?'Min £'+minOrd.toFixed(0):'No min order'):'No min order';
   const feeTxt=isDel?(feeNum===0?'Free delivery':feeNum!=null?'£'+feeNum.toFixed(2)+' delivery':'Local delivery'):'Free pickup';
   const cta=isClosed?'View Store':(isDel?'Shop Delivery':'Click & Collect');
-  const promo=(isDel&&freeOver?'Free delivery over £'+freeOver.toFixed(0):(isDel&&d.order_cutoff?'Order by '+fmt12(d.order_cutoff)+' for today':(n?n+' live item'+(n===1?'':'s')+' in stock':'No hidden service fees')));
+  const promo=(isDel&&freeOver?'Free delivery over £'+freeOver.toFixed(0):(isDel&&d.order_cutoff?'Order by '+fmt12(d.order_cutoff)+' for today':(n?n+' live item'+(n===1?'':'s')+' in stock':'')));
   const ctaLabel=isClosed?'View store':(isDel?'Deliver to me':'Click & Collect');
   const ctaIcon=isDel
     ?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>'
     :'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
+  const hrsTxt=shopHoursText(s,st);
   const pillHtml=!st.unknown
     ?`<span class="sn-lpill ${st.open?'is-open':'is-off'}"><i></i>${st.open?'Open':'Closed'}</span>`
     :'';
@@ -230,11 +231,29 @@ function shopCard(s,mode){
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>${esc(distTxt)}</span>
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>${esc(minTxt)}</span>
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>${esc(feeTxt)}</span>
+        ${hrsTxt?`<span class="sn-v2-hrs"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>${esc(hrsTxt)}</span>`:''}
       </div>
       <span class="sn-v2-cta${isClosed?' is-ghost':''}">${ctaIcon}<span>${ctaLabel}</span><em aria-hidden="true">→</em></span>
-      <span class="sn-v2-perk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>${esc(promo)}</span>
+      ${promo?`<span class="sn-v2-perk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>${esc(promo)}</span>`:''}
     </div>
   </a>`;
+}
+function h24(t){const m=String(t||'').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);if(!m)return /midnight/i.test(t)?'00:00':String(t||'');let h=+m[1];const ap=(m[3]||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;return String(h).padStart(2,'0')+':'+(m[2]||'00')}
+function shopHoursText(s,st){
+  const d=s.delivery_options||{};
+  if(d.closed_perm)return 'Permanently closed';
+  if(d.paused||d.busy||s.paused)return 'Temporarily closed';
+  if(!st||st.unknown)return '';
+  if(st.open){
+    try{const H=window.ShopHours,p=H.parse(s.opening_hours),L=H.london(H.now()),sch=H.daySchedule(p,L.iso);
+      if(sch&&sch.all)return 'Open today 24 hours';
+      if(sch){const z=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');return 'Open today '+z(sch.start)+'\u2013'+z(sch.end)}}
+    catch(_){}
+    return st.closesAt?'Open today \u00b7 closes '+h24(st.closesAt):'Open today';
+  }
+  const lb=String(st.label||'').trim();
+  if(!lb||/^closed$/i.test(lb))return 'Closed today';
+  return lb.replace(/^Opens at /i,'Opens today at ').replace(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi,x=>h24(x));
 }
 function exampleCard(name,mode,closed,eta,dist,minTxt,feeTxt,letter){
   const isDel=mode==='delivery';
@@ -277,7 +296,7 @@ function shopsSec(){
   });
   const grp=(label,clsName,items,mode,always)=>(items.length||always)?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3>${items.length?`<div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div>`:`<p class="sn-sgrp-empty">No shops registered yet</p>`}</div>`:'';
   return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="${title}">
-    <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order direct from independent local shops &mdash; no hidden service fees.</p></div>
+    <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order direct from independent local shops.</p></div>
     ${grp('Stores for delivery','is-del',del,'delivery',true)}
     ${grp('Stores for click &amp; collect','is-col',col,'collect',true)}
     ${grp('Closed right now','is-cls',cls,'collect',false)}

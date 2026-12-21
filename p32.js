@@ -234,6 +234,7 @@ function gridItems(){
 }
 
 function hoursLine(s){
+  const dd=s.delivery_options||{};if(dd.closed_perm)return 'Permanently closed';if(dd.paused||dd.busy)return 'Temporarily closed';
   const hs=window.ShopHours?ShopHours.status(s.opening_hours):null;
   if(!hs||hs.unknown)return '';
   if(hs.open)return hs.closesAt?('Open · closes '+hs.closesAt):'Open';

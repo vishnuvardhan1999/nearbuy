@@ -148,7 +148,7 @@ V.account=function(){
     ${field('cd_name','Name','autocomplete="name"',ck.name||nm)}${field('cd_phone','Phone','type="tel" autocomplete="tel"',ck.phone)}${window.NBAddr?`<p class="hint" style="margin:10px 0 0">Delivery address</p>${NBAddr.formHTML('cd_',NBAddr.withDraft('cd_',{...NBAddr.get(),pc:NBAddr.get().pc||S.pc||''}))}<p class="hint">Saved for faster checkout. You can change it any time.</p>`:field('cd_addr','Delivery address','autocomplete="street-address"',ck.addr)}
     <div class="two"><button class="btn">Save details</button><button type="button" class="btn ghost" data-act="details">Cancel</button></div></form>`:''}
    ${regularsAccountHTML()}
-   ${owner?`<div class="shopc"><div><b>Your shop</b><small>${A.shop?esc(A.shop.name)+' · '+statusLabel(A.shop.status):'Manage your shop on ShopNip'}</small></div><a class="btn" href="${dash}">Go to my shop dashboard</a></div>`:''}
+   ${owner?`<div class="shopc"><div><b>Your shop</b><small>${A.shop?esc(A.shop.name)+' · '+statusLabel(A.shop.status):'Manage your shop on ShopNip'}</small></div><a class="btn" href="${dash}" target="_blank" rel="noopener">Go to my shop dashboard</a></div>`:''}
    <button class="btn ghost full" data-act="logout" style="margin-top:16px">Log out</button>
    <p class="foot"><a href="/delete-account.html">Delete your account</a> — this cannot be undone</p>
    ${owner?'':`<p class="foot">Own a shop? <a href="${land}">Sell on ShopNip</a></p>`}</section>`};
@@ -213,7 +213,8 @@ V.addprod=function(){const q=(A.aq||'').toLowerCase(),have=new Set(A.listings.ma
    ${have.has(p.sku)?'<span class="added">Listed</span>':`<button class="add" data-act="addsku" data-v="${esc(p.sku)}" aria-label="Add">${svg('plus')}</button>`}</div>`).join('')}</div></section>`};
 V.shop=function(id){const s=A.view;if(!s||s.id!==id){loadShop(id);return '<div class="empty">Loading shop…</div>'}
   const d=s.delivery_options||{},dist=S.me&&s.lat!=null?miles(S.me,s).toFixed(1)+' mi away':'';
-  const hs=window.ShopHours?ShopHours.status(s.opening_hours):null;
+  let hs=window.ShopHours?ShopHours.status(s.opening_hours):null;
+  {const dd=s.delivery_options||{},off=dd.closed_perm?'Permanently closed':(dd.paused||dd.busy)?'Temporarily closed':'';if(off)hs={...(hs||{}),open:false,unknown:false,openingSoon:false,closingSoon:false,label:off,notice:off==='Permanently closed'?'This shop is permanently closed.':'This shop is temporarily closed and isn’t taking orders right now.'}}
   const clk='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>';
   const hsCls=hs?(hs.unknown?'unknown':(hs.openingSoon||hs.closingSoon)?'soon':hs.open?'live':'closed'):'';
   const note=hs?`<div class="hours-status ${hsCls}" role="status"><span class="hs-pill">${clk}${esc(hs.label)}</span>${hs.notice?`<p>${esc(hs.notice)}</p>`:''}</div>`:'';
