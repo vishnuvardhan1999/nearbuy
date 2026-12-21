@@ -12,7 +12,7 @@ function deadlineOf(o){return (window.REL&&REL.acceptDeadline)?REL.acceptDeadlin
 function fmtLeft(ms){return (window.REL&&REL.mmss)?REL.mmss(ms):(function(s){s=Math.max(0,Math.ceil(s/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})(+ms||0)}
 function payMsg(o){return (window.REL&&REL.payMsg)?REL.payMsg(o):'You pay nothing. Nothing was charged.'}
 function livePlaced(r){const live=(O.cur&&r&&O.cur.id===r.id)?O.cur:(O.lastPlaced&&r&&O.lastPlaced.id===r.id)?O.lastPlaced:r;return Object.assign({status:'placed',created_at:(r&&r.created_at)||new Date().toISOString(),shops:{name:O.lastShop}},r||{},live||{})}
-function acceptBox(o,shop){if(!o||o.status!=='placed')return '';if(cardTodo(o))return `<div class="accept-box bad"><b>Card payment not finished</b><p>This order is not sent to the shop until the card payment is finished.</p><button class="btn full" data-o="paycard" data-id="${esc(o.id)}">Finish card payment · ${gbp(Math.max(0,(+o.total||0)-(+o.wallet_applied||0)))}</button></div>`;const dl=deadlineOf(o),name=shop||o.shops&&o.shops.name||'the shop';
+function acceptBox(o,shop){if(!o||o.status!=='placed')return '';if(cardTodo(o)){const due=Math.max(0,(+o.total||0)-(+o.wallet_applied||0));return `<div class="accept-box bad" role="alert"><b>Payment needed to send your order</b><p>Complete your card payment so ${esc(shop||o.shops&&o.shops.name||'the shop')} receives this order. It is cancelled automatically if it is not paid within 15 minutes.</p><button class="btn full big" data-o="paycard" data-id="${esc(o.id)}">Pay ${gbp(due)} now</button></div>`}const dl=deadlineOf(o),name=shop||o.shops&&o.shops.name||'the shop';
   return `<div class="accept-box" data-accept-clock="cust" data-deadline="${dl}" data-created="${esc(o.created_at||'')}" data-shop="${esc(name)}"><b data-ac-title>Waiting for ${esc(name)} to accept</b><p data-ac-line>The shop has ${fmtLeft(Math.max(0,dl-Date.now()))} left to accept</p></div>`}
 function declineBox(o){const shop=(o.shops&&o.shops.name)||O.lastShop||'The shop';const ev=(o.order_events||[]).filter(e=>e.status==='rejected').slice(-1)[0];
   const at=ev&&ev.at||o.updated_at||o.created_at,why=o.reject_reason||(ev&&ev.note)||'',timeout=/not accepted within/i.test(why);
@@ -253,8 +253,8 @@ function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.ord
   const end=['cancelled','rejected'].includes(o.status);const idx=steps.indexOf(o.status);const shop=o.shops?.name||'the shop';
   let list=steps.map((s,i)=>({s,done:end?!!ev[s]:i<=idx,cur:!end&&i===idx,at:ev[s]?.at}));
   if(end){list=list.filter(x=>x.done);list.push({s:o.status,done:true,cur:true,bad:true,at:ev[o.status]?.at,note:ev[o.status]?.note||o.reject_reason||o.cancel_note})}
-  return `<ol class="tl">${list.map(x=>{const lab=x.s==='rejected'?`Declined by ${shop}${x.at?' at '+hmOf(x.at):''}`:LBL[x.s];
-    return `<li class="${x.done?'d':''} ${x.cur?'c':''} ${x.bad?'bad':''}"><i></i><div><b>${esc(lab)}</b>${x.s!=='rejected'&&x.at?`<small>${when(x.at)}</small>`:''}${x.s==='rejected'&&x.note?`<small>Reason: ${esc(x.note)}</small>`:x.note?`<small>“${esc(x.note)}”</small>`:''}</div></li>`}).join('')}</ol>`}
+  return `<ol class="tl">${list.map(x=>{const awp=cardTodo(o)&&x.s==='placed';const lab=x.s==='rejected'?`Declined by ${shop}${x.at?' at '+hmOf(x.at):''}`:awp?'Awaiting payment':LBL[x.s];
+    return `<li class="${x.done&&!awp?'d':''} ${x.cur?'c':''} ${x.bad||awp?'bad':''}"><i></i><div><b>${esc(lab)}</b>${x.s!=='rejected'&&x.at&&!awp?`<small>${when(x.at)}</small>`:''}${awp?`<small>Not sent to the shop until your card payment is finished</small>`:''}${x.s==='rejected'&&x.note?`<small>Reason: ${esc(x.note)}</small>`:x.note?`<small>“${esc(x.note)}”</small>`:''}</div></li>`}).join('')}</ol>`}
 function odetail(o,owner){const it=o.order_items||[];
   const prom=o.promised_at&&o.fulfilment==='delivery'&&!['rejected','cancelled'].includes(o.status);const late=prom&&o.status!=='completed'&&Date.now()>Date.parse(o.promised_at)+15*60000;
   const proofBit=(o.proof_name||o.proof_photo)?('<p class="hint">'+(o.proof_name?'Handed to '+esc(o.proof_name):'Left at the door')+'</p>'+(o.proof_photo?'<img src="'+esc(o.proof_photo)+'" alt="Doorstep photo" style="max-width:100%;border-radius:12px">':'')):'';
@@ -273,7 +273,7 @@ function odetail(o,owner){const it=o.order_items||[];
 V.order=function(id){const o=O.cur;if(!o||o.id!==id){D.get(id).then(x=>{O.cur=x;render()}).catch(e=>toast(e.message));return '<div class="empty">Loading…</div>'}
   const ended=['cancelled','rejected'].includes(o.status);
   return `<section class="sec narrow"><div class="sh"><h2>${esc(o.order_number)}</h2><a href="#" data-t="orders">All orders</a></div><div class="oc-m" style="margin-top:-8px">${esc(o.shops?.name||'')} · ${when(o.created_at)}</div>
-  ${statusFollowup(o,o.shops?.name)}${['completed','cancelled','rejected'].includes(o.status)?'':ccode(o,true)}${odetail(o,false)}${o.status==='completed'&&window.Social?Social.rateHTML(o.shop_id,o.shops?.name||'this shop',o.id,'done'):''}${o.status==='placed'?`<button class="btn ghost full" data-o="cancel" data-id="${esc(o.id)}">Cancel order</button>`:''}</section>`};
+  ${statusFollowup(o,o.shops?.name)}${['completed','cancelled','rejected'].includes(o.status)||cardTodo(o)?'':ccode(o,true)}${odetail(o,false)}${o.status==='completed'&&window.Social?Social.rateHTML(o.shop_id,o.shops?.name||'this shop',o.id,'done'):''}${o.status==='placed'?`<button class="btn ghost full" data-o="cancel" data-id="${esc(o.id)}">Cancel order</button>`:''}</section>`};
 // owner inbox
 const NEXT={placed:[['accepted','Accept'],['rejected','Reject']],accepted:{collect:[['ready','Mark ready to collect']],delivery:[['picking','Start picking']]},picking:[['out_for_delivery','Out for delivery']],ready:[['completed','Collected · complete']],out_for_delivery:[['completed','Delivered · complete']]};
 const nexts=o=>{const n=NEXT[o.status];return !n?[]:Array.isArray(n)?n:n[o.fulfilment]};
@@ -302,7 +302,7 @@ function alertNew(o){ding();let b=$('#nbanner');if(!b){b=document.createElement(
   if('Notification' in window&&Notification.permission==='granted'&&document.hidden)try{new Notification('New ShopNip order '+(o.order_number||''),{body:`${o.customer_name||''} · ${gbp(o.total||0)}`,icon:'icon-192.png'})}catch{}}
 // v140: same guard as seller.js. A card order stays hidden until the card is authorised.
 const cardWait=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
-const cardTodo=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>0.009;
+const cardTodo=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
 async function onOwnerChange(p){const was=new Set(O.inbox.map(o=>o.id)),n=p.new||{};await loadInbox();
   const row=O.inbox.find(o=>o.id===n.id);
   // alert only when an order first becomes visible to the shop (card orders: when the card gets authorised), never twice
@@ -334,7 +334,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
   if(a==='paygo'){const r=CO.paying;if(!r||!window.NBPay)return;
     try{if(MOCK||!r.client_secret)await NBPay.confirmMock(r);else{const pi=await NBPay.confirmLive();r.payment_status=pi&&pi.status==='requires_capture'?'authorised':'paid';if(pi&&pi.amount)r.amount_authorised=pi.amount/100}
       CO.err='';S.basket=[];saveB();CO.paying=null;try{if(r._snAlert){r._snAlert();r._snAlert=null}}catch(_){}route('placed',r)}catch(err){const box=document.querySelector('.checkout-pad .panel');let a=box&&box.querySelector('.alert');if(!a&&box){a=document.createElement('div');a.className='alert';box.insertBefore(a,box.querySelector('#pay-element')?.nextSibling||box.querySelector('[data-o=paygo]'))}if(a)a.textContent=err.message;else{CO.err=err.message;render()}}return}
-  if(a==='paycard'){const o=(O.mine||[]).find(x=>x.id===el.dataset.id)||(O.lastPlaced&&O.lastPlaced.id===el.dataset.id?O.lastPlaced:null);if(!o||!window.NBPay)return;el.disabled=true;const r=Object.assign({},o,{amount_due:Math.max(0,(+o.total||0)-(+o.wallet_applied||0))});CO.paying=r;CO.err='';
+  if(a==='paycard'){const o=(O.cur&&O.cur.id===el.dataset.id?O.cur:null)||(O.mine||[]).find(x=>x.id===el.dataset.id)||(O.lastPlaced&&O.lastPlaced.id===el.dataset.id?O.lastPlaced:null);if(!o||!window.NBPay)return;el.disabled=true;const r=Object.assign({},o,{amount_due:Math.max(0,(+o.total||0)-(+o.wallet_applied||0))});CO.paying=r;CO.err='';
     try{const pi=await NBPay.start(r);if(!pi||!pi.client_secret)throw new Error('Could not start the card payment');r.client_secret=pi.client_secret;CO.paying=Object.assign({},r)}catch(err){CO.err=err.message||String(err)}
     route('checkout');return}
   if(a==='paylater'){const r=CO.paying;S.basket=[];saveB();CO.paying=null;if(r)route('placed',r);return}
