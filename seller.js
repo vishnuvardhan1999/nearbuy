@@ -301,8 +301,7 @@ function dash(p){
   if(!D.user)return gate();
   if(!D.shop)return onboard();
   const s=D.shop,n=newCount(),link=(k,ic)=>`<a href="#${k}" class="${p===k?'on':''}">${svg(ic)}${TITLE[k]}${k==='orders'&&n?`<span class="cnt">${n}</span>`:''}</a>`;
-  const side=`<aside class="side" id="side"><div class="sb-h"><a class="brand" href="${home()}" style="color:#fff"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Seller</small></a></div>
-   ${s?`<div class="shopcard"><span class="lg">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>${esc(s.name)}</b><small><i class="${esc(s.status)}"></i>${statusLabel(s.status)}</small></div></div>`:''}
+  const side=`<aside class="side" id="side"><div class="sb-h">${s?`<div class="shopcard sb-brand" style="margin:0;padding:0;background:none;border:0"><span class="lg">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc((s.name||'S')[0])}</span><div style="min-width:0"><b style="font-size:17px">${esc(s.name)}</b><small style="opacity:.65;font-size:11px;letter-spacing:.04em">ShopNip</small>${(()=>{const d=s.delivery_options||{},cl=d.closed_perm?'Permanently closed':(d.paused||d.busy)?'Temporarily closed':'';return `<small><i class="${esc(s.status)}"${cl?' style="background:#fbbf24"':''}></i>${esc(cl||statusLabel(s.status))}</small>`})()}</div></div>`:`<a class="brand" href="${home()}" style="color:#fff"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Seller</small></a>`}</div>
    <nav aria-label="Dashboard">${s?`<div class="grp">Shop</div>${navItems().map(([k,i])=>link(k,i)).join('')}`:''}</nav>
    <div class="sb-f">${s&&s.status==='approved'?`<a href="/index.html${MOCK?'?'+keep():''}#shop=${esc(s.id)}" target="_blank" rel="noopener">${svg('ext')}View my shop</a>`:''}<a href="#" data-a="logout">${svg('out')}Sign out</a><small>ShopNip, a Suman Bros product, built by NuvonHub</small></div></aside>`;
   const tb=`<header class="tb"><div class="in"><button class="ib menu-b" data-a="menu" aria-label="Menu">${svg('menu')}</button><h1>${TITLE[p]}</h1>
@@ -547,7 +546,7 @@ function billingCard(){const s=D.shop||{};
   return '<div class="ph"><div><h2>Billing &amp; Invoices (ShopNip)</h2><p>Your monthly ShopNip merchant plan, payment method and invoices.</p></div></div>'+
   '<div class="cards"><div class="card"><div class="chd"><h3>ShopNip Merchant Plan</h3><span class="chip '+cls+'">'+label+'</span></div><div class="cb">'+
   row('Plan','ShopNip Merchant Plan — £10.00 / month')+
-  row('Billed to','ShopNip')+
+  row('Billed by','ShopNip')+
   row('Payment method',method)+
   (trial?row('Trial ends',fd(s.sub_trial_ends_at)):'')+
   (s.sub_current_period_end?row('Next billing date',fd(s.sub_current_period_end)):'')+
