@@ -12,7 +12,7 @@ function deadlineOf(o){return (window.REL&&REL.acceptDeadline)?REL.acceptDeadlin
 function fmtLeft(ms){return (window.REL&&REL.mmss)?REL.mmss(ms):(function(s){s=Math.max(0,Math.ceil(s/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})(+ms||0)}
 function payMsg(o){return (window.REL&&REL.payMsg)?REL.payMsg(o):'You pay nothing. Nothing was charged.'}
 function livePlaced(r){const live=(O.cur&&r&&O.cur.id===r.id)?O.cur:(O.lastPlaced&&r&&O.lastPlaced.id===r.id)?O.lastPlaced:r;return Object.assign({status:'placed',created_at:(r&&r.created_at)||new Date().toISOString(),shops:{name:O.lastShop}},r||{},live||{})}
-function acceptBox(o,shop){if(!o||o.status!=='placed')return '';const dl=deadlineOf(o),name=shop||o.shops&&o.shops.name||'the shop';
+function acceptBox(o,shop){if(!o||o.status!=='placed')return '';if(cardTodo(o))return `<div class="accept-box bad"><b>Card payment not finished</b><p>This order is not sent to the shop until the card payment is finished.</p><button class="btn full" data-o="paycard" data-id="${esc(o.id)}">Finish card payment · ${gbp(Math.max(0,(+o.total||0)-(+o.wallet_applied||0)))}</button></div>`;const dl=deadlineOf(o),name=shop||o.shops&&o.shops.name||'the shop';
   return `<div class="accept-box" data-accept-clock="cust" data-deadline="${dl}" data-created="${esc(o.created_at||'')}" data-shop="${esc(name)}"><b data-ac-title>Waiting for ${esc(name)} to accept</b><p data-ac-line>The shop has ${fmtLeft(Math.max(0,dl-Date.now()))} left to accept</p></div>`}
 function declineBox(o){const shop=(o.shops&&o.shops.name)||O.lastShop||'The shop';const ev=(o.order_events||[]).filter(e=>e.status==='rejected').slice(-1)[0];
   const at=ev&&ev.at||o.updated_at||o.created_at,why=o.reject_reason||(ev&&ev.note)||'',timeout=/not accepted within/i.test(why);
@@ -74,7 +74,7 @@ const D=MOCK?{
       order_items:lines.map(x=>({listing_id:x.l.id,sku:x.l.sku,name:x.l.name,image:x.l.image,unit_price:x.l.retail_price,qty:x.q})),order_events:[{status:'placed',at:new Date().toISOString()}],shops:{name:s.name,phone:s.phone,address:s.address}};
     M.orders.unshift(o);const wu=window.WAL?WAL.spend(o,a.useWallet):0;return {id:o.id,order_number:o.order_number,total:o.total,collection_pin:o.collection_pin,wallet_applied:wu,amount_due:o.total-wu,delivery_window:o.delivery_window,distance_miles:dist,prep_minutes:prep,travel_minutes:travel,promised_at:prom,driver}},
   async mine(){return M.orders.filter(o=>o.customer_id==='u1')},
-  async inbox(){return M.orders.filter(o=>o.shop_id===A.shop?.id)},
+  async inbox(){return M.orders.filter(o=>o.shop_id===A.shop?.id&&!cardWait(o))},
   async get(id){return M.orders.find(o=>o.id===id)},
   async status(id,st,note,cancel){const o=M.orders.find(x=>x.id===id);if(['rejected','cancelled'].includes(st))o.order_items.forEach(i=>{const l=M.listings.find(x=>x.id===i.listing_id);if(l)l.stock+=i.qty});
     if(st==='cancelled'){if(!cancel||!cancel.reason)throw new Error('Choose a cancellation reason');window.CancelBox.apply(o,cancel,cancel.role||'customer')}
@@ -87,7 +87,7 @@ const D=MOCK?{
     const {data,error}=a.useWallet?await sb.rpc('place_order_wallet',{...args,p_use_wallet:true}):await sb.rpc('place_order',args);if(error)throw error;if(a.useWallet&&window.WAL)WAL.reset();mailEv(data?.id,'placed');
     if(a.fulfilment==='collect'&&data?.id&&!data.collection_pin){try{const {data:p}=await sb.from('orders').select('collection_pin').eq('id',data.id).maybeSingle();if(p)data.collection_pin=p.collection_pin}catch(e){}}return data},
   async mine(){const {data,error}=await sb.from('orders').select('*,shops!shop_id(name,phone,address),order_items(*)').eq('customer_id',A.user.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;return data},
-  async inbox(){const {data,error}=await sb.from('orders').select('*,order_items(*)').eq('shop_id',A.shop.id).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data},
+  async inbox(){const {data,error}=await sb.from('orders').select('*,order_items(*)').eq('shop_id',A.shop.id).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data.filter(o=>!cardWait(o))},
   async get(id){const {data,error}=await sb.from('orders').select('*,shops!shop_id(name,phone,address),order_items(*),order_events(status,note,at)').eq('id',id).single();if(error)throw error;data.order_events?.sort((a,b)=>a.at<b.at?-1:1);return data},
   async status(id,st,note,cancel){const {error}=await sb.rpc('update_order_status',{p_order:id,p_status:st,p_note:note||null,p_cancel_reason:cancel&&cancel.reason||null});if(error)throw error;mailEv(id,st);if(['accepted','ready','completed','rejected','cancelled','out_for_delivery'].includes(st))alertCust({id},st==='rejected'?'declined':st)},
   live(filter,cb){if(O.ch)sb.removeChannel(O.ch);O.ch=sb.channel('orders-'+filter).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter},cb).subscribe()}
@@ -236,12 +236,12 @@ const fld=(id,l,a,v)=>`<label class="fl"><span>${l}</span><input id="${id}" ${a}
 const ccode=(o,big)=>o&&o.fulfilment!=='delivery'&&o.collection_pin?`<div class="ccode${big?' big':''}"><small>Show or say this at the shop</small><b>${esc(o.order_number)} · PIN ${esc(o.collection_pin)}</b><span>Bring this when you collect</span></div>`:'';
 if(!document.getElementById('ccss')){const st=document.createElement('style');st.id='ccss';st.textContent=`.ccode{margin:12px 0;padding:12px 14px;border:2px dashed #1f6f66;border-radius:14px;background:#effaf7;text-align:center}.ccode small{display:block;color:#475569;font-size:12px}.ccode b{display:block;font-size:20px;letter-spacing:.04em;color:#0f3d3a;margin:2px 0}.ccode span{font-size:12px;color:#64748b}.ccode.big b{font-size:28px}.ocard .ccode{margin:8px 0 0;padding:8px}.ocard .ccode b{font-size:16px}`;document.head.appendChild(st)}
 window.P3CODE=ccode;
-V.placed=function(r){const o=livePlaced(r),shop=O.lastShop||(o.shops&&o.shops.name)||'The shop',waiting=o.status==='placed',ended=['rejected','cancelled'].includes(o.status);
+V.placed=function(r){const o=livePlaced(r),shop=O.lastShop||(o.shops&&o.shops.name)||'The shop',waiting=o.status==='placed',needCard=cardTodo(o),ended=['rejected','cancelled'].includes(o.status);
   const rate=!ended&&window.Social?Social.rateHTML(O.lastShopId,shop||'this shop',o.id,'placed'):'';
-  return `<section class="sec narrow"><div class="done-c">${ended?'':`<div class="tick">${svg('check')}</div>`}<h2>${ended?'Order update':waiting?'Order placed!':o.status==='accepted'?'Accepted':'Order update'}</h2><p>Your order number is</p><div class="ono">${esc(o.order_number||r.order_number)}</div>${waiting||!ended?ccode({...o,fulfilment:O.lastF},true):''}
+  return `<section class="sec narrow"><div class="done-c">${ended||needCard?'':`<div class="tick">${svg('check')}</div>`}<h2>${ended?'Order update':needCard?'Card payment not finished':waiting?'Order placed!':o.status==='accepted'?'Accepted':'Order update'}</h2><p>Your order number is</p><div class="ono">${esc(o.order_number||r.order_number)}</div>${needCard?'':waiting||!ended?ccode({...o,fulfilment:O.lastF},true):''}
   <p class="hint">Total ${gbp(o.total)}${+o.wallet_applied?`, ${gbp(o.wallet_applied)} paid from your ShopNip wallet, ${gbp(o.amount_due!=null?o.amount_due:o.total-o.wallet_applied)} left`:''}${o.payment_method==='card'?(o.payment_status==='authorised'?' · card authorised, taken when the shop accepts':o.payment_status==='paid'?' · paid by card':o.payment_status==='failed'?' · card payment failed':' · pay by card'):' to pay '+(O.lastF==='delivery'?'on delivery':'on collection')}.</p>
   ${o.delivery_window?`<p><b>Delivery window: ${esc(o.delivery_window)}</b></p>`:''}${o.promised_at&&!ended?`<p><b>Promised by ${hmOf(o.promised_at)}</b>${o.distance_miles!=null?' · '+Number(o.distance_miles).toFixed(1)+' miles from the shop':''}</p>`:''}${(o.fulfilment==='delivery'||O.lastF==='delivery')&&o.delivery_address?`<p class="placed-addr"><b>Deliver to:</b> ${esc([o.delivery_address,o.delivery_postcode].filter(Boolean).join(', '))}</p>`:''}${statusFollowup(o,shop)}${rate}
-  ${ended?'':`<button class="btn full big" data-o="open" data-id="${esc(o.id)}">Track order</button><button class="btn ghost full" data-t="home" style="margin-top:8px">Keep shopping</button>`}</div></section>`};
+  ${needCard?`<div class="alert" role="status"><b>Your card has not been charged or authorised yet.</b> The shop only sees this order after you finish paying by card. If it is not paid within 15 minutes, it is cancelled automatically.</div><button class="btn full big" data-o="paycard" data-id="${esc(o.id)}">Finish card payment · ${gbp(Math.max(0,(+o.total||0)-(+o.wallet_applied||0)))}</button><button class="btn ghost full" data-o="open" data-id="${esc(o.id)}" style="margin-top:8px">View order</button>`:ended?'':`<button class="btn full big" data-o="open" data-id="${esc(o.id)}">Track order</button><button class="btn ghost full" data-t="home" style="margin-top:8px">Keep shopping</button>`}</div></section>`};
 const chip=s=>`<span class="ost ${s}">${LBL[s]||s}</span>`;
 V.orders=function(){
   if(!A.user)return `<div class="empty">${svg('orders')}<br><b>Your orders</b><br><small>Log in to see and track your orders</small><br><br><button class="btn" data-o="login">Log in</button></div>`;
@@ -300,7 +300,13 @@ function ding(){try{const c=new (window.AudioContext||window.webkitAudioContext)
 function alertNew(o){ding();let b=$('#nbanner');if(!b){b=document.createElement('button');b.id='nbanner';document.body.appendChild(b)}
   b.innerHTML=`${svg('orders')}<span><b>New order ${esc(o.order_number||'')}</b><small>${esc(o.customer_name||'')} · ${gbp(o.total||0)} · tap to view</small></span>`;b.dataset.o='inbox';b.className='on';clearTimeout(b._t);b._t=setTimeout(()=>b.className='',8000);
   if('Notification' in window&&Notification.permission==='granted'&&document.hidden)try{new Notification('New ShopNip order '+(o.order_number||''),{body:`${o.customer_name||''} · ${gbp(o.total||0)}`,icon:'icon-192.png'})}catch{}}
-async function onOwnerChange(p){const isNew=p.eventType==='INSERT';await loadInbox();if(isNew){O.newIds.add(p.new.id);alertNew(O.inbox.find(o=>o.id===p.new.id)||p.new);setTimeout(()=>{O.newIds.delete(p.new.id)},6000)}}
+// v140: same guard as seller.js. A card order stays hidden until the card is authorised.
+const cardWait=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>=0.30;
+const cardTodo=o=>!!o&&o.payment_method==='card'&&o.status==='placed'&&!['authorised','authorized','paid'].includes(o.payment_status)&&Math.max(0,(+o.total||0)-(+o.wallet_applied||0))>0.009;
+async function onOwnerChange(p){const was=new Set(O.inbox.map(o=>o.id)),n=p.new||{};await loadInbox();
+  const row=O.inbox.find(o=>o.id===n.id);
+  // alert only when an order first becomes visible to the shop (card orders: when the card gets authorised), never twice
+  if(row&&!was.has(n.id)&&!cardWait(row)&&row.status==='placed'&&['INSERT','UPDATE'].includes(p.eventType)){O.newIds.add(row.id);alertNew(row);setTimeout(()=>{O.newIds.delete(row.id)},6000)}}
 function watching(){return ['placed','order','orderdetail','orders'].includes(cur[0])}
 async function refreshCustomer(force){try{if(!MOCK&&window.REL&&REL.expireDue)await REL.expireDue()}catch(_){}
   if(A.user)try{await loadMine()}catch(_){}
@@ -328,6 +334,9 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
   if(a==='paygo'){const r=CO.paying;if(!r||!window.NBPay)return;
     try{if(MOCK||!r.client_secret)await NBPay.confirmMock(r);else{const pi=await NBPay.confirmLive();r.payment_status=pi&&pi.status==='requires_capture'?'authorised':'paid';if(pi&&pi.amount)r.amount_authorised=pi.amount/100}
       CO.err='';S.basket=[];saveB();CO.paying=null;try{if(r._snAlert){r._snAlert();r._snAlert=null}}catch(_){}route('placed',r)}catch(err){const box=document.querySelector('.checkout-pad .panel');let a=box&&box.querySelector('.alert');if(!a&&box){a=document.createElement('div');a.className='alert';box.insertBefore(a,box.querySelector('#pay-element')?.nextSibling||box.querySelector('[data-o=paygo]'))}if(a)a.textContent=err.message;else{CO.err=err.message;render()}}return}
+  if(a==='paycard'){const o=(O.mine||[]).find(x=>x.id===el.dataset.id)||(O.lastPlaced&&O.lastPlaced.id===el.dataset.id?O.lastPlaced:null);if(!o||!window.NBPay)return;el.disabled=true;const r=Object.assign({},o,{amount_due:Math.max(0,(+o.total||0)-(+o.wallet_applied||0))});CO.paying=r;CO.err='';
+    try{const pi=await NBPay.start(r);if(!pi||!pi.client_secret)throw new Error('Could not start the card payment');r.client_secret=pi.client_secret;CO.paying=Object.assign({},r)}catch(err){CO.err=err.message||String(err)}
+    route('checkout');return}
   if(a==='paylater'){const r=CO.paying;S.basket=[];saveB();CO.paying=null;if(r)route('placed',r);return}
   if(a==='checkout'){CO.err='';CO.paying=null;await prepCheckout();return route('checkout')}
   if(a==='login'){P3.after=B().length?'checkout':'orders';P2.A.tab='login';return route('account')}
