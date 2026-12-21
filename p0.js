@@ -56,7 +56,21 @@ function decorate(){
   if(pb&&!f.querySelector('#p0x')){const x=document.createElement('div');x.id='p0x';x.hidden=true;x.innerHTML='<div id="p0xbtn"></div><p class="p0or"><span>or pay another way below</span></p>';pb.parentNode.insertBefore(x,pb)}
   paint();mountExpress();
 }
+function enforceDeliveryCard(f){
+  const del=ful()==='delivery';
+  const shopInp=f.querySelector('input[name=pay][value=shop]');
+  const cardInp=f.querySelector('input[name=pay][value=card]');
+  const panel=shopInp&&shopInp.closest('.panel');
+  if(shopInp){const lbl=shopInp.closest('label');if(lbl)lbl.style.display=del?'none':'';shopInp.disabled=del}
+  if(del&&cardInp&&!cardInp.checked){cardInp.checked=true;cardInp.dispatchEvent(new Event('change',{bubbles:true}))}
+  if(panel){
+    let note=panel.querySelector('.p0delpay');
+    if(del&&cardInp){if(!note){note=document.createElement('p');note.className='hint p0delpay';note.style.margin='8px 0 0';note.textContent='Delivery orders are paid by card.';panel.appendChild(note)}}
+    else if(note)note.remove();
+  }
+}
 function paint(){const f=document.querySelector('form[data-form="order"]');const box=document.getElementById('p0sum');if(!f||!box)return;
+  enforceDeliveryCard(f);
   const E=extras(),tot=f.querySelector('.checkout-sum .line.tot');if(!tot)return;
   const bs=tot.querySelectorAll('b');if(bs.length<2)return;
   if(tot.dataset.p0base==null){const base=parseFloat(bs[bs.length-1].textContent.replace(/[^0-9.]/g,''));if(!isFinite(base))return;tot.dataset.p0base=String(base)}
@@ -181,7 +195,7 @@ document.addEventListener('click',e=>{
     document.getElementById('p0sum')?.remove();decorate()}
 });
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='p0code'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-p0="cp"]')?.click()}});
-document.addEventListener('change',e=>{if(e.target&&(e.target.id==='usewallet'||e.target.name==='pay'))setTimeout(()=>{const b=document.getElementById('p0sum');if(b&&!b.isConnected){}paint()},0)});
+document.addEventListener('change',e=>{if(e.target&&(e.target.id==='usewallet'||e.target.name==='pay'||e.target.name==='ful'))setTimeout(()=>{const b=document.getElementById('p0sum');if(b&&!b.isConnected){}paint()},0)});
 
 const css='#p0sum .p0lbl{display:block;font-weight:700;font-size:14px;margin:10px 0 6px}#p0sum .p0lbl small{font-weight:500;color:#667085}.p0seg{display:flex;gap:6px}.p0seg button{flex:1;border:1px solid #d0d5dd;background:#fff;border-radius:10px;padding:8px 4px;font-weight:700;cursor:pointer}.p0seg button.on{background:#0f766e;border-color:#0f766e;color:#fff}.p0cpr{display:flex;gap:6px}.p0cpr input{flex:1;min-width:0;border:1px solid #d0d5dd;border-radius:10px;padding:8px 10px;text-transform:uppercase}.p0msg{margin:4px 0 0;font-size:13px}.p0msg:empty{display:none}.p0msg.ok{color:#047857}.p0msg.bad{color:#b42318}.p0eta b{text-align:right}.p0disc{color:#047857}#p0x{margin:0 0 10px}#p0xbtn{min-height:48px}.p0or{display:flex;align-items:center;gap:8px;color:#667085;font-size:12px;margin:10px 0 0}.p0or:before,.p0or:after{content:"";flex:1;height:1px;background:#e4e7ec}#p0wal .wopt{margin:10px 0 4px}#p0wal .p0winfo{font-size:14px}';
 const st=document.createElement('style');st.id='p0css';st.textContent=css;document.head.appendChild(st);

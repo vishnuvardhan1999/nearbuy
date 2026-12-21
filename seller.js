@@ -195,7 +195,7 @@ async function load(){const s=await API.session();D.user=s?.user||null;D.shop=nu
   if(D.shop){[D.L,D.O]=await Promise.all([API.listings(),API.orders()]);if(!MOCK)API.live(D.shop.id,onLive);if(window.REL&&REL.startClocks)REL.startClocks(()=>onExpired());else startSellerClocks();try{const r=window.REL&&REL.expireDue?await REL.expireDue():null;if(r&&r.expired){D.O=await API.orders()}}catch(_){}}}
 async function boot(){try{if(MOCK)await seed();await load()}catch(e){console.warn(e);toast(e.message||'Could not load your shop')}
   if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){try{window.nbSellerUserCheck&&nbSellerUserCheck(ev)}catch(_){}await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
-  addEventListener('hashchange',()=>{D.ui.drawer=null;if(!AUTH()&&!fromAuth())D.ui.amsg='';render();scrollTo(0,0);if(page()==='overview'&&D.shop&&!MOCK)syncStripeStatus()});
+  addEventListener('hashchange',()=>{$('#side')?.classList.remove('open');document.body.classList.remove('sbo');D.ui.drawer=null;if(!AUTH()&&!fromAuth())D.ui.amsg='';render();scrollTo(0,0);if(page()==='overview'&&D.shop&&!MOCK)syncStripeStatus()});
   render();if(D.shop&&!MOCK)syncStripeStatus()}
 const DASH=['overview','orders','runs','products','restock','regulars','deals','billing','settings'];
 function page(){const h=location.hash.slice(1);if(h==='dash')return 'overview';if(h==='runs'&&!ownDriver())return 'overview';if(h==='restock'&&!canRestock())return 'overview';return DASH.includes(h)?h:''}
@@ -328,7 +328,7 @@ function dash(p){
    ${s?`<a class="ib" href="#orders" aria-label="${n} new orders">${svg('bell')}${n?'<span class="dot"></span>':''}</a>`:''}<span class="av">${esc((D.user.email||'?')[0].toUpperCase())}</span><div class="who"><b>${esc(s?.name||'')}</b><small>${esc(D.user.email)}</small></div></div></header>`;
   const phone=ownDriver()?[['overview','grid','Overview'],['runs','pin','Deliveries'],['orders','orders','Orders'],['products','box','Products']]:[['overview','grid','Overview'],['orders','orders','Orders'],['products','box','Products'],['settings','cog','Settings']];
   const bn=s?`<nav class="bnav" aria-label="Dashboard sections">${phone.map(([k,i,l])=>`<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${k==='orders'&&n?`<span class="cnt">${n}</span>`:''}${k==='runs'&&D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length?`<span class="cnt">${D.O.filter(o=>o.fulfilment==='delivery'&&['accepted','picking','out_for_delivery'].includes(o.status)).length}</span>`:''}</a>`).join('')}<a href="#" data-a="menu" class="${['deals','settings','payouts','restock','regulars'].includes(p)?'on':''}">${svg('dots')}More</a></nav>`:'';
-  return `<div class="dl">${side}<div class="main">${tb}<div class="pg">${statusBanner(p)}${p==='overview'?availCard()+getPaidCard():''}${(PAGES[p]||PAGES.overview)()}</div><footer class="dfoot">ShopNip, a Suman Bros product, built by NuvonHub</footer></div>${bn}${drawer()}${catModal()}</div>`}
+  return `<div class="dl">${side}<div class="side-bg" data-a="menu-close"></div><div class="main">${tb}<div class="pg">${statusBanner(p)}${p==='overview'?availCard()+getPaidCard():''}${(PAGES[p]||PAGES.overview)()}</div><footer class="dfoot">ShopNip, a Suman Bros product, built by NuvonHub</footer></div>${bn}${drawer()}${catModal()}</div>`}
 function statusBanner(p){const s=D.shop;if(!s)return '';
   if(s.status==='pending')return `<div class="bnr">${svg('clock')}<div><b>Your shop is awaiting approval</b>We review new shops within a working day. You can set prices and stock now; customers will see your shop once it’s approved.</div></div>`;
   if(s.status==='rejected'||s.status==='suspended')return `<div class="bnr bad">${svg('alert')}<div><b>Your shop is ${statusLabel(s.status).toLowerCase()}</b>Customers can’t see your shop. Contact <a href="mailto:${esc(MAIL)}">${esc(MAIL)}</a>.</div></div>`;return ''}
@@ -351,6 +351,9 @@ PAGES.overview=()=>{const O=D.O,L=D.L,t0=new Date();t0.setHours(0,0,0,0);const w
   const kpi=(c,ic,l,v,s,h,pf)=>`<a class="kpi ${c}" href="#${h}" ${pf?`data-pf="${pf}"`:''}><div class="kh">${l}<span class="ic">${svg(ic)}</span></div><b>${v}</b><small>${s}</small></a>`;
   const hi=new Date().getHours();
   return `<div class="ph"><div><h2>Good ${hi<12?'morning':hi<18?'afternoon':'evening'}</h2><p>Here’s what’s happening at ${esc(D.shop.name)} today.</p></div><div class="acts">${canRestock()?`<a class="btn sm" href="#restock">${svg('sync')}Restock from Suman Bros</a>`:''}<a class="btn ghost sm" href="#products">${svg('box')}Manage stock</a><a class="btn sm" href="#orders">${svg('orders')}View orders</a></div></div>
+  <div class="kpis kpis-p1">${kpi('p','pound','Today’s sales',gbp(today.filter(ok).reduce((a,o)=>a+ +o.total,0)),today.filter(ok).length+' order'+(today.filter(ok).length===1?'':'s')+' today','orders')}
+   ${kpi('c','orders','Orders to pack',O.filter(o=>OPEN.includes(o.status)).length,pend+' new · '+prog+' in progress','orders')}
+   ${kpi(D.shop.stripe_charges_enabled?'':'w','tag','Card payouts',D.shop.stripe_charges_enabled?'Ready':'Setup needed',D.shop.stripe_charges_enabled?'Stripe payouts active':'Connect Stripe to take cards','overview')}</div>
   <div class="kpis">${kpi('','orders','Orders today',today.length,today.length?gbp(today.reduce((a,o)=>a+ +o.total,0))+' order value':'No orders yet today','orders')}
    ${kpi('c','bell','Pending orders',pend,pend?'Waiting for you to accept':'All caught up','orders')}
    ${kpi('p','pound','Revenue this week',gbp0(rev),'Since Monday, excl. cancelled','orders')}
@@ -495,7 +498,7 @@ PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]
     <td data-l="Was"><span class="mi"><i>£</i><input type="number" step="0.01" min="0" inputmode="decimal" data-f="compare_at_price" value="${l.compare_at_price?(+l.compare_at_price).toFixed(2):''}" placeholder="–" aria-label="Was price"></span></td>
     <td data-l="Stock"><span class="mi st"><input type="number" step="1" min="0" inputmode="numeric" data-f="stock" value="${+l.stock||0}" aria-label="Stock"></span></td>
     <td class="mut" data-l="Margin">${m}</td>
-    <td data-l="Live"><label class="sw"><input type="checkbox" data-f="active" ${l.active?'checked':''} aria-label="Live"><i></i></label></td></tr>`}).join('')}</tbody></table>
+    <td data-l="Live" style="display:flex;align-items:center;gap:6px"><label class="sw"><input type="checkbox" data-f="active" ${l.active?'checked':''} aria-label="Live"><i></i></label><button type="button" class="btn ghost sm" data-a="psave" title="Save price &amp; stock" style="padding:4px 8px;min-height:30px">✓</button></td></tr>`}).join('')}</tbody></table>
    ${all.length>L.length?`<div class="more"><button class="btn ghost" data-a="pmore">Show more (${all.length-L.length} left)</button></div>`:''}`
    :`<div class="empty">${svg('box')}<b>No products here</b>${D.L.length?'Try a different filter or search.':'Products from your wholesale orders appear here automatically after they ship.'}</div>`}</div>`};
 function catModal(){if(!D.ui.cat)return '';const have=new Set(D.L.map(l=>l.sku)),q=(D.ui.cq||'').toLowerCase(),R=q.length<2?[]:(D.cat||[]).filter(p=>(p.name+' '+p.sku+' '+(p.brand||'')).toLowerCase().includes(q)).slice(0,30);
@@ -503,7 +506,22 @@ function catModal(){if(!D.ui.cat)return '';const have=new Set(D.L.map(l=>l.sku))
    <div class="db"><label class="srch" style="max-width:none">${svg('search')}<input id="cq" placeholder="Search 2,000+ products by name, brand or SKU" value="${esc(D.ui.cq||'')}" autofocus></label>
    <div class="clist">${q.length<2?'<p class="mut" style="text-align:center;padding:20px">Type at least 2 letters to search.</p>':R.length?R.map(p=>`<div class="oi"><img class="pimg" src="${esc(p.images?.[0]||'icon-192.png')}" alt=""><span>${esc(p.name)}<small class="mut" style="display:block">${esc(p.sku)} · trade ${gbp(p.trade_price)}</small></span>${have.has(p.sku)?'<span class="mut" style="font-size:12px">In shop</span>':`<button class="btn sm" data-add="${esc(p.sku)}">Add</button>`}</div>`).join(''):'<p class="mut" style="text-align:center;padding:20px">No matches.</p>'}</div></div></div></div>`}
 PAGES.deals=()=>{const on=D.L.filter(l=>+l.compare_at_price>+l.retail_price),cand=D.L.filter(l=>l.active&&!(+l.compare_at_price>+l.retail_price)).slice(0,8);
-  return `<div class="ph"><div><h2>Deals</h2><p>Show a “was” price and customers see a saving badge on your product. Deals appear in “Deals near you”.</p></div></div>
+  const dop=(D.shop&&D.shop.delivery_options)||{};
+  const actMap=(dop.coupons&&typeof dop.coupons==='object'&&!Array.isArray(dop.coupons))?dop.coupons:{};
+  const pMap=(dop.coupons_paused&&typeof dop.coupons_paused==='object')?dop.coupons_paused:{};
+  const cpRows=[...Object.entries(actMap).map(([k,v])=>({code:k,v,on:true})),...Object.entries(pMap).map(([k,v])=>({code:k,v,on:false}))].sort((a,b)=>a.code.localeCompare(b.code));
+  const cpDesc=v=>typeof v==='number'?v+'% off':(v&&v.amount!=null?gbp(v.amount)+' off':(v&&v.pct?v.pct+'% off':'Discount'))+(v&&+v.min>0?' · min '+gbp(v.min):'');
+  return `<div class="ph"><div><h2>Deals &amp; Coupons</h2><p>Run product discounts and checkout coupon codes for your customers.</p></div></div>
+  <div class="card"><div class="chd"><h3>Coupon codes · ${cpRows.filter(x=>x.on).length} active</h3></div><div class="cb">
+   <form id="cpform" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;margin-bottom:14px">
+    <label class="fld"><span>Code</span><input name="code" required maxlength="24" placeholder="WELCOME5" style="text-transform:uppercase"></label>
+    <label class="fld"><span>Type</span><select name="kind"><option value="pct">% off</option><option value="amount">£ off</option></select></label>
+    <label class="fld"><span>Value</span><input name="val" type="number" step="0.01" min="0.01" required placeholder="10"></label>
+    <label class="fld"><span>Min basket (£)</span><input name="min" type="number" step="0.01" min="0" placeholder="0"></label>
+    <button class="btn sm" type="submit">Add coupon</button>
+   </form>
+   ${cpRows.length?cpRows.map(c=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div><b>${esc(c.code)}</b> <span class="chip ${c.on?'ok':''}">${c.on?'Active':'Paused'}</span><div class="mut">${esc(cpDesc(c.v))}</div></div><div style="display:flex;gap:6px"><button type="button" class="btn ghost sm" data-cptog="${esc(c.code)}">${c.on?'Pause':'Enable'}</button><button type="button" class="btn ghost sm" data-cpdel="${esc(c.code)}">Delete</button></div></div>`).join(''):'<p class="mut" style="margin:0">No coupon codes yet. Customers can enter codes at checkout.</p>'}
+  </div></div>
   <div class="card"><div class="chd"><h3>Live deals · ${on.length}</h3></div>${on.length?`<div class="dealg">${on.map(l=>`<div class="dealc"><img src="${esc(l.image||'icon-192.png')}" alt=""><div><b>${esc(l.name)}</b><div><s class="mut">${gbp(l.compare_at_price)}</s> <b class="cor">${gbp(l.retail_price)}</b> <span class="save">Save ${pct(+l.compare_at_price,+l.retail_price)}%</span></div></div><button class="btn ghost sm" data-end="${esc(l.id)}">End deal</button></div>`).join('')}</div>`:`<div class="empty">${svg('tag')}<b>No deals running</b>Start one below, or set a “was” price on the Products page.</div>`}</div>
   <div class="card"><div class="chd"><h3>Start a deal</h3><span class="mut" style="font-size:13px">10% off, showing your current price as the “was” price</span></div><div class="dealg">${cand.map(l=>`<div class="dealc"><img src="${esc(l.image||'icon-192.png')}" alt=""><div><b>${esc(l.name)}</b><div class="mut">${gbp(l.retail_price)} → <b class="cor">${gbp(Math.round(l.retail_price*90)/100)}</b></div></div><button class="btn sm" data-deal="${esc(l.id)}">Start</button></div>`).join('')||'<p class="mut cb">No live products to discount.</p>'}</div></div>
   <div class="card prm"><div class="cb"><span class="ic">${svg('mega')}</span><div><b>Want a featured spot or homepage banner?</b><p class="mut">Sponsored placements are managed by the ShopNip team.</p></div><a class="btn ghost sm" href="mailto:${esc(MAIL)}?subject=${encodeURIComponent('Featured spot for '+(D.shop?.name||'my shop'))}">Ask the team</a></div></div>`};
@@ -572,8 +590,9 @@ function billingCard(){const s=D.shop||{};
   (s.sub_current_period_end?row('Next billing date',fd(s.sub_current_period_end)):'')+
   (s.dd_last_paid_at?row('Last payment',fd(s.dd_last_paid_at)):'')+
   (dd==='failed'&&s.dd_failed_at?row('Payment failed on',fd(s.dd_failed_at)):'')+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+(dd!=='active'&&dd!=='pending'?'<button type="button" class="btn" data-a="dd-setup">Set up Direct Debit (£10/mo)</button>':'')+((dd==='active'||dd==='pending'||s.stripe_customer_id)?'<button type="button" class="btn ghost" data-a="dd-portal">Manage Direct Debit</button>':'')+'</div>'+
   '<p class="mut" style="margin:10px 0 0">Questions about billing? Email <a href="mailto:'+esc(MAIL)+'">'+esc(MAIL)+'</a>.</p></div></div>'+
-  '<div class="card"><div class="chd"><h3>Invoices</h3></div><div class="cb"><p class="mut" style="margin:0">No invoices issued yet — monthly £10.00 invoices will appear here once Direct Debit billing starts.</p></div></div></div>'}
+  '<div class="card"><div class="chd"><h3>Invoices</h3></div><div class="cb"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>ShopNip Merchant Plan · '+new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</b><div class="mut">£10.00 · '+label+'</div></div><button type="button" class="btn sm" data-a="print-inv">Download / Print PDF Invoice</button></div></div></div></div>'}
 PAGES.billing=()=>billingCard();
 // =================== events / realtime ===================
 function rerender(){const y=scrollY,a=document.activeElement,id=a?.id,pos=a?.selectionStart;render();if(id){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}}scrollTo(0,y)}
@@ -614,8 +633,33 @@ function saveField(inp){const tr=inp.closest('[data-l-id]'),id=tr.dataset.lId,f=
 document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[data-o],.bg,.iq');if(!t)return;const d=t.dataset;
   if(d.jump){e.preventDefault();document.getElementById(d.jump)?.scrollIntoView({behavior:'smooth'});return}
   if(d.pf&&t.tagName==='A'){D.ui.pf=d.pf;return}
-  if(d.a==='menu'){e.preventDefault();$('#side')?.classList.toggle('on');document.body.classList.toggle('sbo');return}
-  if(t.closest('.side a'))document.body.classList.remove('sbo');
+  if(d.a==='menu'){e.preventDefault();$('#side')?.classList.toggle('open');document.body.classList.toggle('sbo');return}
+  if(d.a==='menu-close'||t.closest('.side a')){$('#side')?.classList.remove('open');document.body.classList.remove('sbo');if(d.a==='menu-close')return}
+  if(d.a==='psave'){e.preventDefault();const tr=t.closest('[data-l-id]');if(!tr)return;const id=tr.dataset.lId,l=D.L.find(x=>x.id===id);if(!l)return;
+    const rp=+(tr.querySelector('[data-f=retail_price]')?.value||0),wpRaw=tr.querySelector('[data-f=compare_at_price]')?.value,st=Math.max(0,Math.round(+(tr.querySelector('[data-f=stock]')?.value||0)));
+    if(!(rp>0))return toast('Enter a price above £0');const wp=wpRaw===''||wpRaw==null?null:+wpRaw;if(wp!==null&&wp<=rp)return toast('“Was” price must be higher than retail price');
+    try{await API.updListing(id,{retail_price:rp,compare_at_price:wp,stock:st});l.retail_price=rp;l.compare_at_price=wp;l.stock=st;toast('Saved');rerender()}catch(er){toast(er.message||'Could not save')}return}
+  if(d.a==='dd-setup'||d.a==='dd-portal'){e.preventDefault();if(!sb||MOCK)return toast('Direct Debit is available on the live site');
+    t.disabled=true;try{const {data,error}=await sb.functions.invoke('shop-direct-debit',{body:d.a==='dd-portal'?{portal:true}:{}});
+      if(error)throw new Error(error.message||'Could not open Direct Debit');if(data&&data.error)throw new Error(data.error);
+      if(data&&data.url)location.href=data.url;else toast(data&&data.already?'Direct Debit is already set up':'Direct Debit is not enabled yet');
+    }catch(er){toast(er.message||'Could not open Direct Debit')}finally{t.disabled=false}return}
+  if(d.a==='print-inv'){e.preventDefault();const s=D.shop||{},now=new Date(),per=now.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),invNo='SN-'+now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+'-'+String(s.id||'SHOP').slice(0,6).toUpperCase();
+    const stLbl=(s.dd_status==='active'||s.sub_status==='active')?'Paid / Active':(s.dd_status==='pending'?'Direct Debit pending':'Due / Not set up');
+    const w=window.open('','_blank','width=780,height=900');if(!w)return toast('Allow pop-ups to print the invoice');
+    w.document.write('<!doctype html><html><head><title>Invoice '+invNo+'</title><style>body{font:14px/1.5 system-ui,sans-serif;color:#0f172a;max-width:680px;margin:32px auto;padding:0 20px}h1{margin:0;color:#0f766e}table{width:100%;border-collapse:collapse;margin:24px 0}th,td{padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:left}.num{text-align:right}.box{display:flex;justify-content:space-between;gap:20px;margin:20px 0}.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#065f46;font-weight:700;font-size:12px}@media print{.noprint{display:none}}</style></head><body>'+
+      '<div class="box"><div><h1>ShopNip</h1><div>Suman Bros (Wholesale) Limited<br>Crown House, Otterspool Way, Watford WD25 8HL<br>hello@shopnip.co.uk</div></div><div style="text-align:right"><b>INVOICE '+invNo+'</b><br>Date: '+now.toLocaleDateString('en-GB')+'<br>Period: '+per+'<br><span class="pill">'+stLbl+'</span></div></div>'+
+      '<div style="margin:20px 0;padding:12px;background:#f8fafc;border-radius:10px"><b>Billed to:</b><br>'+esc(s.name||'Shop')+'<br>'+esc([s.address,s.postcode].filter(Boolean).join(', '))+'</div>'+
+      '<table><thead><tr><th>Description</th><th>Period</th><th class="num">Amount</th></tr></thead><tbody><tr><td>ShopNip Merchant Plan (Monthly)</td><td>'+per+'</td><td class="num">£10.00</td></tr><tr><td colspan="2" class="num"><b>Total</b></td><td class="num"><b>£10.00</b></td></tr></tbody></table>'+
+      '<p style="color:#64748b;font-size:12px">Payment method: UK Direct Debit (Bacs) · 0% commission on orders.</p><button class="noprint" onclick="window.print()" style="padding:10px 16px;background:#0f766e;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer">Print / Save as PDF</button></body></html>');
+    w.document.close();setTimeout(()=>{try{w.print()}catch(_){}},250);return}
+  if(d.cptog||d.cpdel){e.preventDefault();const code=d.cptog||d.cpdel,s=D.shop,dop=structuredClone(s.delivery_options||{});
+    dop.coupons=(dop.coupons&&typeof dop.coupons==='object'&&!Array.isArray(dop.coupons))?dop.coupons:{};
+    dop.coupons_paused=(dop.coupons_paused&&typeof dop.coupons_paused==='object')?dop.coupons_paused:{};
+    if(d.cpdel){delete dop.coupons[code];delete dop.coupons_paused[code]}
+    else if(dop.coupons[code]!=null){dop.coupons_paused[code]=dop.coupons[code];delete dop.coupons[code]}
+    else if(dop.coupons_paused[code]!=null){dop.coupons[code]=dop.coupons_paused[code];delete dop.coupons_paused[code]}
+    try{const x=await API.saveShop({id:s.id,delivery_options:dop});D.shop={...s,...x,delivery_options:dop};toast(d.cpdel?'Coupon deleted':'Coupon updated');rerender()}catch(er){toast(er.message||'Could not update coupon')}return}
   if(d.a==='close'){D.ui.drawer=null;D.ui.cat=false;rerender();return}
   if(d.avail){e.preventDefault();setAvail(d.avail);return}
   if(d.a==='stripe'){e.preventDefault();if(!window.NBPay){D.ui.stripeErr='Card payments are not loaded';return rerender()}
@@ -703,3 +747,16 @@ boot();
 /* sign-out on index.html (shared Supabase session) signs this tab out too */
 addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue))location.reload()});
 
+
+// P1: quick-save on Enter/blur + coupon code submit
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.matches('[data-l-id] input[data-f]')){e.preventDefault();e.target.closest('[data-l-id]')?.querySelector('[data-a=psave]')?.click()}});
+document.addEventListener('focusout',e=>{if(e.target&&e.target.matches('[data-l-id] input[data-f]'))saveField(e.target)});
+document.addEventListener('submit',async e=>{if(e.target&&e.target.id==='cpform'){e.preventDefault();const fd=new FormData(e.target);
+  const code=String(fd.get('code')||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');const kind=fd.get('kind');const val=+fd.get('val'),min=Math.max(0,+fd.get('min')||0);
+  if(!code||!(val>0))return toast('Enter a valid coupon code and value');
+  const s=D.shop,dop=structuredClone(s.delivery_options||{});
+  dop.coupons=(dop.coupons&&typeof dop.coupons==='object'&&!Array.isArray(dop.coupons))?dop.coupons:{};
+  dop.coupons_paused=(dop.coupons_paused&&typeof dop.coupons_paused==='object')?dop.coupons_paused:{};
+  delete dop.coupons_paused[code];
+  dop.coupons[code]=kind==='amount'?{amount:val,...(min>0?{min}:{})}:{pct:Math.min(100,val),...(min>0?{min}:{})};
+  try{const x=await API.saveShop({id:s.id,delivery_options:dop});D.shop={...s,...x,delivery_options:dop};toast('Coupon '+code+' added');rerender()}catch(er){toast(er.message||'Could not save coupon')}}});

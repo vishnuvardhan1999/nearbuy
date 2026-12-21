@@ -234,7 +234,7 @@ V.checkout=function(){
 const fld=(id,l,a,v)=>`<label class="fl"><span>${l}</span><input id="${id}" ${a} value="${esc(v)}"></label>`;
 /* click & collect code: order number + PIN the customer quotes at the shop */
 const ccode=(o,big)=>o&&o.fulfilment!=='delivery'&&o.collection_pin?`<div class="ccode${big?' big':''}"><small>Show or say this at the shop</small><b>${esc(o.order_number)} · PIN ${esc(o.collection_pin)}</b><span>Bring this when you collect</span></div>`:'';
-if(!document.getElementById('ccss')){const st=document.createElement('style');st.id='ccss';st.textContent=`.ccode{margin:12px 0;padding:12px 14px;border:2px dashed #1f6f66;border-radius:14px;background:#effaf7;text-align:center}.ccode small{display:block;color:#475569;font-size:12px}.ccode b{display:block;font-size:20px;letter-spacing:.04em;color:#0f3d3a;margin:2px 0}.ccode span{font-size:12px;color:#64748b}.ccode.big b{font-size:28px}.ocard .ccode{margin:8px 0 0;padding:8px}.ocard .ccode b{font-size:16px}`;document.head.appendChild(st)}
+if(!document.getElementById('ccss')){const st=document.createElement('style');st.id='ccss';st.textContent='.ccode{margin:12px 0;padding:12px 14px;border:2px dashed #1f6f66;border-radius:14px;background:#effaf7;text-align:center}.ccode small{display:block;color:#475569;font-size:12px}.ccode b{display:block;font-size:20px;letter-spacing:.04em;color:#0f3d3a;margin:2px 0}.ccode span{font-size:12px;color:#64748b}.ccode.big b{font-size:28px}.ocard .ccode{margin:8px 0 0;padding:8px}.ocard .ccode b{font-size:16px}.oc-acts{display:flex;justify-content:flex-end;margin-top:8px}.p1-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:10px 0 6px}.p1-st{position:relative;text-align:center;font-size:11px;color:#64748b;font-weight:600}.p1-st:not(:last-child):after{content:"";position:absolute;top:10px;left:50%;width:100%;height:2px;background:#e2e8f0;z-index:0}.p1-st.done:not(:last-child):after{background:#0f766e}.p1-st i{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:#e2e8f0;color:#64748b;font-style:normal;font-size:11px;font-weight:800;margin-bottom:4px}.p1-st.done i,.p1-st.cur i{background:#0f766e;color:#fff}.p1-st.cur{color:#0f3d3a;font-weight:800}.p1-st.bad i{background:#b42318;color:#fff}.p1-st.bad{color:#b42318;font-weight:800}.proof-card{margin-top:12px;padding:12px 14px;border:1px solid #d1fae5;border-radius:14px;background:#f0fdf4}.proof-card h4{margin:0 0 8px;font-size:14px;color:#065f46}.proof-card img{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}.proof-card p{margin:4px 0;font-size:13px;color:#1e293b}';document.head.appendChild(st)}
 window.P3CODE=ccode;
 V.placed=function(r){const o=livePlaced(r),shop=O.lastShop||(o.shops&&o.shops.name)||'The shop',waiting=o.status==='placed',needCard=cardTodo(o),ended=['rejected','cancelled'].includes(o.status);
   const rate=!ended&&window.Social?Social.rateHTML(O.lastShopId,shop||'this shop',o.id,'placed'):'';
@@ -248,7 +248,7 @@ V.orders=function(){
   if(!O.loaded){loadMine();return '<div class="empty">Loading orders…</div>'}
   if(!O.mine.length)return `<div class="empty">${svg('orders')}<br><b>No orders yet</b><br><br><button class="btn" data-t="home">Start shopping</button></div>`;
   return `<section class="sec narrow"><div class="sh"><h2>Your orders</h2></div><div class="lst">${O.mine.map(o=>`<button class="ocard" data-o="open" data-id="${esc(o.id)}">
-   <div class="oc-h"><b>${esc(o.shops?.name||'Shop')}</b>${chip(o.status)}</div><div class="oc-m">${esc(o.order_number)} · ${when(o.created_at)} · ${o.order_items?.reduce((a,i)=>a+i.qty,0)||0} items · <b>${gbp(o.total)}</b></div>${o.status==='rejected'&&o.reject_reason?`<div class="oc-n">Reason: ${esc(o.reject_reason)}</div>`:''}${['completed','cancelled','rejected'].includes(o.status)?'':ccode(o)}</button>`).join('')}</div></section>`};
+   <div class="oc-h"><b>${esc(o.shops?.name||'Shop')}</b>${chip(o.status)}</div><div class="oc-m">${esc(o.order_number)} · ${when(o.created_at)} · ${o.order_items?.reduce((a,i)=>a+i.qty,0)||0} items · <b>${gbp(o.total)}</b></div>${o.status==='rejected'&&o.reject_reason?`<div class="oc-n">Reason: ${esc(o.reject_reason)}</div>`:''}${['completed','cancelled','rejected'].includes(o.status)?'':ccode(o)}<div class="oc-acts"><span class="btn sm ghost" role="button" tabindex="0" data-o="reorder" data-id="${esc(o.id)}">Reorder</span></div></button>`).join('')}</div></section>`};
 function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.order_events||[]).forEach(e=>ev[e.status]=e);
   const end=['cancelled','rejected'].includes(o.status);const idx=steps.indexOf(o.status);const shop=o.shops?.name||'the shop';
   let list=steps.map((s,i)=>({s,done:end?!!ev[s]:i<=idx,cur:!end&&i===idx,at:ev[s]?.at}));
@@ -257,10 +257,19 @@ function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.ord
     return `<li class="${x.done&&!awp?'d':''} ${x.cur?'c':''} ${x.bad||awp?'bad':''}"><i></i><div><b>${esc(lab)}</b>${x.s!=='rejected'&&x.at&&!awp?`<small>${when(x.at)}</small>`:''}${awp?`<small>Not sent to the shop until your card payment is finished</small>`:''}${x.s==='rejected'&&x.note?`<small>Reason: ${esc(x.note)}</small>`:x.note?`<small>“${esc(x.note)}”</small>`:''}</div></li>`}).join('')}</ol>`}
 function odetail(o,owner){const it=o.order_items||[];
   const prom=o.promised_at&&o.fulfilment==='delivery'&&!['rejected','cancelled'].includes(o.status);const late=prom&&o.status!=='completed'&&Date.now()>Date.parse(o.promised_at)+15*60000;
-  const proofBit=(o.proof_name||o.proof_photo)?('<p class="hint">'+(o.proof_name?'Handed to '+esc(o.proof_name):'Left at the door')+'</p>'+(o.proof_photo?'<img src="'+esc(o.proof_photo)+'" alt="Doorstep photo" style="max-width:100%;border-radius:12px">':'')):'';
+  const proofBit=(o.proof_name||o.proof_photo||o.proof_at)?('<div class="proof-card"><h4>✓ Delivery proof</h4>'+(o.proof_photo?'<img src="'+esc(o.proof_photo)+'" alt="Delivery proof photo">':'')+'<p><b>'+(o.proof_name?'Signed / handed to: '+esc(o.proof_name):'Left at the door')+'</b>'+(o.proof_at?' · '+esc(when(o.proof_at)):'')+'</p>'+(o.proof_note?'<p>Note: '+esc(o.proof_note)+'</p>':'')+'</div>'):'';
+  const progressBar=(()=>{if(owner||['cancelled','rejected'].includes(o.status))return '';
+    const aw=cardTodo(o);
+    const steps=o.fulfilment==='delivery'?[['placed',aw?'Awaiting payment':'Placed'],['accepted','Accepted'],['picking','Packing'],['out_for_delivery',o.status==='completed'?'Delivered':'On the way']]:[['placed',aw?'Awaiting payment':'Placed'],['accepted','Accepted'],['ready','Ready'],['completed','Collected']];
+    const rank={placed:0,accepted:1,picking:2,ready:2,out_for_delivery:3,completed:4};
+    const cur=aw?-1:(rank[o.status]??0);
+    return '<div class="p1-prog" role="list" aria-label="Order progress">'+steps.map(([k,lbl],ix)=>{
+      const isBad=aw&&ix===0,isDone=!aw&&(cur>ix||(o.status==='completed')),isCur=!aw&&cur===ix&&o.status!=='completed';
+      return '<div class="p1-st'+(isDone?' done':'')+(isCur?' cur':'')+(isBad?' bad':'')+'" role="listitem"><i>'+(isBad?'!':isDone?'✓':(ix+1))+'</i><div>'+esc(lbl)+'</div></div>';
+    }).join('')+'</div>';})();
   const promBit=prom?'<p class="hint" style="margin:8px 0 0">'+(o.status==='completed'?'Delivered':'Promised by '+hmOf(o.promised_at))+(o.distance_miles!=null?' · '+Number(o.distance_miles).toFixed(1)+' mi from the shop':'')+(o.driver==='shop'?' · shop’s own driver':'')+'</p>':'';
   const lateBit=late?'<div class="alert" role="status">Sorry, your delivery is running late (promised by '+hmOf(o.promised_at)+'). The shop has been told and it’s still on its way.</div>':'';
-  return `<div class="panel">${timeline(o)}${promBit}${lateBit}${proofBit}</div>
+  return `<div class="panel">${progressBar}${timeline(o)}${promBit}${lateBit}${proofBit}</div>
   <div class="panel"><h3 class="ft">${o.fulfilment==='delivery'?'Delivery to':'Collect from'}</h3><p class="hint addr-show" style="font-size:14px;color:var(--txt)">${o.fulfilment==='delivery'?esc([o.delivery_address,o.delivery_postcode&&!String(o.delivery_address||'').toUpperCase().includes(String(o.delivery_postcode).toUpperCase())?o.delivery_postcode:''].filter(Boolean).join(', ')):esc((o.shops?.name||'')+', '+(o.shops?.address||A.shop?.address||''))}</p>
    ${o.fulfilment==='delivery'&&orderWindow(o)?`<p><b>Delivery window: ${esc(orderWindow(o))}</b></p>`:''}
    ${owner?`<div class="line"><span>Customer</span><span>${esc(o.customer_name)}</span></div><div class="line"><span>Phone</span><a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></div>`:o.shops?.phone?`<div class="line"><span>Shop phone</span><a href="tel:${esc(o.shops.phone)}">${esc(o.shops.phone)}</a></div>`:''}
@@ -273,7 +282,7 @@ function odetail(o,owner){const it=o.order_items||[];
 V.order=function(id){const o=O.cur;if(!o||o.id!==id){D.get(id).then(x=>{O.cur=x;render()}).catch(e=>toast(e.message));return '<div class="empty">Loading…</div>'}
   const ended=['cancelled','rejected'].includes(o.status);
   return `<section class="sec narrow"><div class="sh"><h2>${esc(o.order_number)}</h2><a href="#" data-t="orders">All orders</a></div><div class="oc-m" style="margin-top:-8px">${esc(o.shops?.name||'')} · ${when(o.created_at)}</div>
-  ${statusFollowup(o,o.shops?.name)}${['completed','cancelled','rejected'].includes(o.status)||cardTodo(o)?'':ccode(o,true)}${odetail(o,false)}${o.status==='completed'&&window.Social?Social.rateHTML(o.shop_id,o.shops?.name||'this shop',o.id,'done'):''}${o.status==='placed'?`<button class="btn ghost full" data-o="cancel" data-id="${esc(o.id)}">Cancel order</button>`:''}</section>`};
+  ${statusFollowup(o,o.shops?.name)}${['completed','cancelled','rejected'].includes(o.status)||cardTodo(o)?'':ccode(o,true)}${odetail(o,false)}${o.status==='completed'&&window.Social?Social.rateHTML(o.shop_id,o.shops?.name||'this shop',o.id,'done'):''}<button class="btn full" data-o="reorder" data-id="${esc(o.id)}" style="margin-bottom:8px">Reorder these items</button>${o.status==='placed'?`<button class="btn ghost full" data-o="cancel" data-id="${esc(o.id)}">Cancel order</button>`:''}</section>`};
 // owner inbox
 const NEXT={placed:[['accepted','Accept'],['rejected','Reject']],accepted:{collect:[['ready','Mark ready to collect']],delivery:[['picking','Start picking']]},picking:[['out_for_delivery','Out for delivery']],ready:[['completed','Collected · complete']],out_for_delivery:[['completed','Delivered · complete']]};
 const nexts=o=>{const n=NEXT[o.status];return !n?[]:Array.isArray(n)?n:n[o.fulfilment]};
@@ -323,6 +332,11 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
   if(a==='inc'||a==='dec'){const b=B()[i];if(a==='inc'){if(b.stock!=null&&b.qty>=b.stock)return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();return render()}
   if(a==='rm'){if(B()[i])B().splice(i,1);saveB();return render()}
   if(a==='clear'){S.basket=[];saveB();return render()}
+  if(a==='reorder'){e.stopPropagation();let o=(O.cur&&O.cur.id===el.dataset.id?O.cur:null)||(O.mine||[]).find(x=>x.id===el.dataset.id);
+    if(!o||!o.order_items||!o.order_items.length){try{o=await D.get(el.dataset.id)}catch(_){}}
+    if(!o||!o.order_items||!o.order_items.length){toast('Could not load items for this order');return}
+    S.basket=o.order_items.map(x=>({shop_id:o.shop_id,shop_name:o.shops?.name||'',listing_id:x.listing_id,sku:x.sku,name:x.name,price:+x.unit_price||0,image:x.image||'icon-192.png',qty:Math.max(1,+x.qty||1)}));
+    saveB();toast('Items added to your basket');return route('basket')}
   if(a==='here'){if(!navigator.geolocation){toast('Type your postcode instead.');return}
     navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude;let pc=S.pc||'';
       try{const j=await fetch('https://api.postcodes.io/postcodes?lon='+lng+'&lat='+lat+'&limit=1').then(r=>r.json());if(j.result&&j.result[0])pc=j.result[0].postcode}catch(_){}

@@ -12,7 +12,18 @@ const mapsURL=s=>{const q=[s.address,s.postcode].filter(Boolean).join(', ');retu
 const MC=()=>window.MasterCats;
 const tel=p=>String(p||'').replace(/\s/g,'');
 
-const NAV={shop:'',q:'',cat:'',sub:'',shelf:'',all:false,sort:'default',info:false,ful:''};
+const NAV={shop:'',q:'',cat:'',sub:'',shelf:'',all:false,favs:false,sort:'default',info:false,ful:''};
+function favKey(){const u=window.P2&&P2.A&&P2.A.user&&P2.A.user.id;return 'nb_favs:'+(u||'guest')}
+function getFavs(){try{return new Set(JSON.parse(localStorage.getItem(favKey())||'[]').map(String))}catch(_){return new Set()}}
+function toggleFav(sku){const s=getFavs(),k=String(sku||'');if(!k)return;if(s.has(k))s.delete(k);else s.add(k);try{localStorage.setItem(favKey(),JSON.stringify([...s]))}catch(_){}}
+function dealBadge(l,s){
+  if(l.deal_badge)return String(l.deal_badge);
+  const mb=s&&s.delivery_options&&s.delivery_options.multibuys;
+  if(mb&&l.sku&&mb[l.sku])return String(mb[l.sku]);
+  const was=+l.compare_at_price,now=priceOf(l);
+  if(was>now&&now>0){const p=Math.round((1-now/was)*100);if(p>=5)return 'Save '+p+'%'}
+  return '';
+}
 
 function syncNavFromPath(s){
   if(!s)return;
@@ -223,6 +234,7 @@ function subGroups(cat){
 }
 function gridItems(){
   let L=searched();
+  if(NAV.favs){const fs=getFavs();L=L.filter(l=>fs.has(String(l.sku)))}
   if(NAV.shelf)L=L.filter(l=>String(l.shelf_id||'')===String(NAV.shelf));
   else if(!NAV.all&&!NAV.q){
     if(NAV.cat)L=L.filter(l=>catSlug(l)===NAV.cat);
@@ -260,12 +272,14 @@ function packLine(l){
   return bits.join(' · ');
 }
 function productCard(l,s){
-  const pk=packLine(l);
+  const pk=packLine(l),now=priceOf(l),was=+l.compare_at_price,onSale=was>now&&now>0,bdg=dealBadge(l,s),fav=getFavs().has(String(l.sku));
   return '<article class="sp-pc'+(inStock(l)?'':' is-oos')+'" data-psku="'+esc(l.sku)+'" data-lid="'+esc(l.id)+'">'+
-    '<div class="sp-ph">'+(restricted(l)?'<span class="sp-18">18+</span>':'')+'<img src="'+esc(imgOf(l))+'" alt="'+esc(l.name)+'" loading="lazy" decoding="async" data-fb></div>'+
+    '<div class="sp-ph">'+(restricted(l)?'<span class="sp-18">18+</span>':'')+(bdg?'<span class="sp3-deal">'+esc(bdg)+'</span>':'')+
+    '<button type="button" class="sp3-fav'+(fav?' on':'')+'" data-spfav="'+esc(l.sku)+'" aria-label="'+(fav?'Remove from favourites':'Save to favourites')+'" aria-pressed="'+fav+'">'+(fav?'♥':'♡')+'</button>'+
+    '<img src="'+esc(imgOf(l))+'" alt="'+esc(l.name)+'" loading="lazy" decoding="async" data-fb></div>'+
     '<h3>'+esc(l.name)+'</h3>'+
     (pk?'<small class="sp3-pack">'+esc(pk)+'</small>':'')+
-    '<div class="sp-pf"><b>'+gbp(priceOf(l))+'</b>'+addCtl(l,s)+'</div>'+
+    '<div class="sp-pf"><span class="sp3-pr">'+(onSale?'<s class="sp3-was">'+gbp(was)+'</s>':'')+'<b>'+gbp(now)+'</b></span>'+addCtl(l,s)+'</div>'+
   '</article>';
 }
 
@@ -485,9 +499,9 @@ function fulHTML(s){
 }
 function tabsHTML(s){
   const groups=catGroups(),total=searched().length;
-  const rootOn=!NAV.cat&&!NAV.shelf;
+  const favSet=getFavs(),favN=listings().filter(l=>favSet.has(String(l.sku))).length;const rootOn=!NAV.cat&&!NAV.shelf&&!NAV.favs;
   return '<div class="sp3-tabrow" role="tablist" aria-label="Shop departments">'+
-      '<button type="button" role="tab" aria-selected="'+rootOn+'" class="sp3-tab'+(rootOn?' on':'')+'" data-spnav="cats">All ('+total+')</button>'+
+      '<button type="button" role="tab" aria-selected="'+rootOn+'" class="sp3-tab'+(rootOn?' on':'')+'" data-spnav="cats">All ('+total+')</button>'+(favN?'<button type="button" role="tab" aria-selected="'+NAV.favs+'" class="sp3-tab sp3-favtab'+(NAV.favs?' on':'')+'" data-spnav="favs">♥ Favourites ('+favN+')</button>':'')+
       groups.map(([c])=>'<button type="button" role="tab" aria-selected="'+(NAV.cat===c)+'" class="sp3-tab'+(NAV.cat===c?' on':'')+'" data-spnav="cat" data-cat="'+esc(c)+'">'+esc(catLabel(c).replace(/\s*\(18\+\)/,''))+'</button>').join('')+
     '</div>'+
     '<label class="sp3-sort"><span>Sort:</span> <select data-spsort aria-label="Sort products">'+
@@ -570,10 +584,13 @@ document.addEventListener('click',e=>{
     if(NAV.sub){NAV.sub='';pushShopPath(A.view);paint();return}
     if(NAV.cat||NAV.all||NAV.shelf){NAV.cat='';NAV.sub='';NAV.shelf='';NAV.all=false;pushShopPath(A.view);paint();return}
     if(typeof route==='function')route('shops');else location.href='/shops';return}
+  const favBtn=e.target.closest('[data-spfav]');
+  if(favBtn){e.preventDefault();e.stopPropagation();toggleFav(favBtn.dataset.spfav);paint();return}
   const nav=e.target.closest('[data-spnav]');
   if(nav){e.preventDefault();
     const k=nav.dataset.spnav;
-    if(k==='cats'){NAV.cat='';NAV.sub='';NAV.shelf='';NAV.all=false;NAV.q='';const i=document.getElementById('sp_q');if(i)i.value=''}
+    NAV.favs=(k==='favs');
+    if(k==='cats'||k==='favs'){NAV.cat='';NAV.sub='';NAV.shelf='';NAV.all=false;if(k==='cats'){NAV.q='';const i=document.getElementById('sp_q');if(i)i.value=''}}
     if(k==='cat'){NAV.cat=nav.dataset.cat;NAV.sub='';NAV.shelf='';NAV.all=false}
     if(k==='sub'){if(nav.dataset.cat)NAV.cat=nav.dataset.cat;NAV.sub=nav.dataset.sub;NAV.all=false}
     if(k==='all'){NAV.all=true;NAV.cat='';NAV.sub='';NAV.shelf=''}
@@ -603,6 +620,7 @@ const st=document.createElement('style');st.id='p32css';st.textContent=`
 .sp-hrs{display:grid;gap:4px;margin:8px 0;font-size:13px}
 .sp-hrs div{display:flex;justify-content:space-between;gap:10px}
 .sp-map{color:#0f766e;font-weight:700;font-size:13px;text-decoration:none}
+.sp-ph{position:relative}.sp3-fav{position:absolute;top:6px;right:6px;z-index:2;width:30px;height:30px;border-radius:999px;border:1px solid #e2e8f0;background:rgba(255,255,255,.92);color:#64748b;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center}.sp3-fav.on{color:#e11d48;border-color:#fecdd3;background:#fff1f2}.sp3-deal{position:absolute;bottom:6px;left:6px;z-index:2;background:#0f766e;color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:3px 8px}.sp3-pr{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.sp3-was{font-size:12px;color:#94a3b8;font-weight:600}.sp3-favtab.on{background:#e11d48;border-color:#e11d48;color:#fff}
 .sp-layout{display:grid;gap:20px;margin-top:16px}
 .sp-crumb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;font-size:14px;color:#64748b}
 .sp-crumb button{border:0;background:none;color:#0f766e;font:700 14px inherit;cursor:pointer;padding:0}
