@@ -73,8 +73,8 @@ function windowPicker(){if(CO.f!=='delivery'||deliveryBy(CO.shop)!=='shopnip')re
 // ---------- data (Supabase or mock) ----------
 const D=MOCK?{
   async shop(id){return M.shops.find(s=>s.id===id)},
-  async place(a){const lines=a.items.map(i=>{const l=M.listings.find(x=>x.id===i.listing_id);if(!l||!l.active)throw new Error('An item is no longer available');if(l.stock<i.qty)throw new Error(`Only ${l.stock} left of ${l.name}`);return {l,q:i.qty}});
-    lines.forEach(x=>x.l.stock-=x.q);const s=M.shops.find(x=>x.id===a.shop),prior=M.orders.some(o=>o.customer_id===(A.user?.id||'u1')&&!['cancelled','rejected'].includes(o.status)),fee=a.fulfilment==='delivery'&&prior?+(s.delivery_options.delivery_fee||0):0,st=lines.reduce((t,x)=>t+x.l.retail_price*x.q,0);
+  async place(a){const lines=a.items.map(i=>{const l=M.listings.find(x=>x.id===i.listing_id);if(!l||!l.active)throw new Error('An item is no longer available');if(l.stock<i.qty)throw new Error(`Only ${l.stock} left of ${l.name}`);const m=window.NBMenu?NBMenu.line(l,i.options):{extra:0,label:''};return {l,q:i.qty,u:+l.retail_price+m.extra,n:l.name+(m.label?` (${m.label})`:'')}});
+    lines.forEach(x=>x.l.stock-=x.q);const s=M.shops.find(x=>x.id===a.shop),prior=M.orders.some(o=>o.customer_id===(A.user?.id||'u1')&&!['cancelled','rejected'].includes(o.status)),fee=a.fulfilment==='delivery'&&prior?+(s.delivery_options.delivery_fee||0):0,st=lines.reduce((t,x)=>t+x.u*x.q,0);
     let dist=null,prep=null,travel=null,prom=null,driver=null;
     if(a.fulfilment==='delivery'){if(s.lat==null||a.lat==null)throw new Error('This shop has not set its location yet');
       dist=Math.round(miles({lat:+s.lat,lng:+s.lng},{lat:+a.lat,lng:+a.lng})*100)/100;const rad=+(s.delivery_options.delivery_radius_miles||0);
@@ -83,7 +83,7 @@ const D=MOCK?{
       if(driver==='shopnip'&&a.window_end)prom=a.window_end}
     const o={id:'o'+(M.orders.length+1),order_number:'NB-'+(2001+M.orders.length),collection_pin:a.fulfilment==='collect'?String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0'):null,shop_id:a.shop,customer_id:'u1',customer_name:a.name,customer_phone:a.phone,fulfilment:a.fulfilment,delivery_address:a.address,delivery_postcode:a.postcode,delivery_lat:a.lat??null,delivery_lng:a.lng??null,shop_lat:s.lat??null,shop_lng:s.lng??null,distance_miles:dist,prep_minutes:prep,travel_minutes:travel,promised_at:prom,driver,delivery_window:a.delivery_window||null,note:(a.note||'').replace(/\s*\[\[window:[^\]]+\]\]/g,''),
       payment_method:a.pay==='card'?'card':'pay_at_shop',payment_status:'unpaid',amount_paid:0,amount_refunded:0,status:'placed',subtotal:st,delivery_fee:fee,total:st+fee,created_at:new Date().toISOString(),
-      order_items:lines.map(x=>({listing_id:x.l.id,sku:x.l.sku,name:x.l.name,image:x.l.image,unit_price:x.l.retail_price,qty:x.q})),order_events:[{status:'placed',at:new Date().toISOString()}],shops:{name:s.name,phone:s.phone,address:s.address}};
+      order_items:lines.map(x=>({listing_id:x.l.id,sku:x.l.sku,name:x.n,image:x.l.image,unit_price:x.u,qty:x.q})),order_events:[{status:'placed',at:new Date().toISOString()}],shops:{name:s.name,phone:s.phone,address:s.address}};
     M.orders.unshift(o);const wu=window.WAL?WAL.spend(o,a.useWallet):0;return {id:o.id,order_number:o.order_number,total:o.total,collection_pin:o.collection_pin,wallet_applied:wu,amount_due:o.total-wu,delivery_window:o.delivery_window,distance_miles:dist,prep_minutes:prep,travel_minutes:travel,promised_at:prom,driver}},
   async mine(){return M.orders.filter(o=>o.customer_id==='u1')},
   async inbox(){return M.orders.filter(o=>o.shop_id===A.shop?.id&&!cardWait(o))},
@@ -138,10 +138,11 @@ function addToBasket(p,qty=1,fromEl){
   const shopName=S.shops.find(s=>s.id===p.shop_id)?.name||A.view?.name||O.shops[p.shop_id]?.name||'this shop';
   if(bShop()&&bShop()!==p.shop_id){const cur=B()[0].shop_name;
     if(!confirm(`Your basket has items from ${cur}. A basket can only hold one shop's items.\n\nClear it and add from ${shopName}?`))return false;S.basket=[]}
-  const b=B().find(x=>String(x.listing_id)===String(p.listing_id));const have=b?b.qty:0,fresh=!b;
+  const ok=JSON.stringify(p.opts||null),same=B().filter(x=>String(x.listing_id)===String(p.listing_id));
+  const b=same.find(x=>JSON.stringify(x.opts||null)===ok);const have=same.reduce((t,x)=>t+x.qty,0),fresh=!b;
   if(p.stock!=null&&have+qty>p.stock){toast(p.stock?`Only ${p.stock} in stock`:'Out of stock');return false}
   const origin=window.Ninja&&Ninja.mark?Ninja.mark(fromEl,p):fromEl;
-  b?b.qty+=qty:S.basket.push({listing_id:p.listing_id,sku:p.sku,name:p.name,image:p.images?.[0]||p.image,price:+p.price,qty,shop_id:p.shop_id,shop_name:shopName,stock:p.stock});
+  b?b.qty+=qty:S.basket.push({listing_id:p.listing_id,sku:p.sku,name:p.name,image:p.images?.[0]||p.image,price:+p.price,qty,shop_id:p.shop_id,shop_name:shopName,stock:p.stock,...(p.opts?{opts:p.opts,optLabel:p.optLabel||''}:{})});
   saveB();hopBag(origin);if(fresh)toast('Added to basket');return true}
 function changeQty(lid,sku,delta,fromEl){
   const b=B().find(x=>lid?String(x.listing_id)===String(lid):x.sku===sku);
@@ -187,7 +188,7 @@ V.basket=function(){
   <div class="bk-chip">${svg('store')}<span>Ordering from <b>${esc(s.shop_name)}</b></span><a href="#" data-shop="${esc(s.shop_id)}">View shop</a></div>
   <div class="bk-layout"><div class="bk-items">${items.map((b,i)=>`<article class="bk-item">
     <img src="${esc(bimg(b))}" alt="" data-fb>
-    <div class="bk-info"><h3 class="bk-name">${esc(b.name)}</h3><p class="bk-each">${gbp(b.price)} each</p>
+    <div class="bk-info"><h3 class="bk-name">${esc(b.name)}</h3>${b.optLabel?`<p class="bk-opt">${esc(b.optLabel)}</p>`:''}<p class="bk-each">${gbp(b.price)} each</p>
       <div class="bk-row"><div class="qty" role="group" aria-label="Quantity of ${esc(b.name)}"><button type="button" data-o="dec" data-i="${i}" aria-label="Remove one">−</button><span aria-live="polite">${b.qty}</span><button type="button" data-o="inc" data-i="${i}" aria-label="Add one">+</button></div>
       <b class="bk-line">${gbp(b.price*b.qty)}</b>
       <button type="button" class="bk-rm" data-o="rm" data-i="${i}" aria-label="Remove ${esc(b.name)}">${svg('bin')}</button></div></div>
@@ -245,7 +246,7 @@ V.checkout=function(){
   <div class="panel"><h3 class="ft">Your details</h3>
    ${fld('c_name','Name','required autocomplete="name"',u.name||A.profile?.full_name||'')}${fld('c_phone','Mobile number <span class="req" title="required">*</span>','required type="tel" inputmode="tel" autocomplete="tel" aria-required="true" aria-describedby="phone_err"',u.phone||'')}
    <p class="${CO.phoneErr?'field-err':'hint'}" id="phone_err">${CO.phoneErr?esc(CO.phoneErr):'Required, so the shop can reach you about this order.'}</p>
-   ${CO.f==='delivery'?(window.NBAddr?`<div class="addr-sec"><h4 class="addr-h">UK delivery address</h4><p class="hint">Where should we deliver? Your saved address is filled in automatically.</p>${NBAddr.formHTML('c_',NBAddr.withDraft('c_',{...NBAddr.get(),pc:(NBAddr.get().pc||CO.here?.pc||S.pc||'')},{pcId:'c_pc'}),{required:true,pcId:'c_pc'})}</div>`:fld('c_addr','Delivery address','required autocomplete="street-address"',u.addr||'')+fld('c_pc','Postcode','required autocomplete="postal-code" style="text-transform:uppercase"',CO.here?.pc||S.pc||''))+`<p class="hint"><button type="button" class="btn ghost" data-o="here">Use my location</button> ${CO.here?.src==='device'?'Precise location saved for this order.':''}</p>`:''}
+   ${CO.f==='delivery'?(window.NBAddr?`<div class="addr-sec"><h4 class="addr-h">UK delivery address</h4><p class="hint">Where should we deliver? Your saved address is filled in automatically.</p>${NBAddr.formHTML('c_',NBAddr.withDraft('c_',{...NBAddr.get(),pc:(NBAddr.get().pc||CO.here?.pc||S.pc||'')},{pcId:'c_pc'}),{required:true,pcId:'c_pc'})}</div>`:fld('c_addr','Delivery address','required autocomplete="street-address"',u.addr||'')+fld('c_pc','Postcode','required autocomplete="postal-code" style="text-transform:uppercase"',CO.here?.pc||S.pc||''))+`<p class="hint"><button type="button" class="btn ghost" data-o="here">Use my location</button> <button type="button" class="btn ghost" data-pin>${CO.here?.src==='pin'?'Move door pin':'Pin your exact door'}</button> ${CO.here?.src==='pin'?'Door pinned: the driver goes straight to it.':CO.here?.src==='device'?'Precise location saved for this order.':''}</p>`:''}
    <label class="fl"><span>Note for the shop (optional)</span><textarea id="c_note" rows="2" maxlength="500" placeholder="e.g. I'll collect after 5pm"></textarea></label>
    <label class="opt"><input type="checkbox" id="c_regulars" ${CO.reg?'checked':''}><span><b>Get texts from ${esc(s.name)} about their deals and messages</b><small>Optional, and off unless you switch it on. You can change this in your account.</small></span></label></div>
   ${windowPicker()}
@@ -351,7 +352,7 @@ async function restoreExpired(){if(MOCK||!window.sb||!A.user)return;
   if(!bShop()||bShop()===o.shop_id){
     (o.order_items||[]).forEach(x=>{const have=B().find(b=>String(b.listing_id)===String(x.listing_id));
       if(have)have.qty=Math.max(have.qty,+x.qty||1);
-      else S.basket.push({shop_id:o.shop_id,shop_name:o.shops?.name||'',listing_id:x.listing_id,sku:x.sku,name:x.name,price:+x.unit_price||0,image:x.image||'icon-192.png',qty:Math.max(1,+x.qty||1)})});
+      else S.basket.push({shop_id:o.shop_id,shop_name:o.shops?.name||'',listing_id:x.listing_id,sku:x.sku,name:x.name,price:+x.unit_price||0,image:x.image||'icon-192.png',qty:Math.max(1,+x.qty||1),...(x.options?{opts:x.options}:{})})});
     saveB();restored=true}
   done.push(...due.map(x=>x.id));try{localStorage[RESTORED_LS()]=JSON.stringify(done.slice(-50))}catch(_){}
   toast(restored?`Your unpaid order ${o.order_number||''} expired after 15 minutes. Its items are back in your basket.`:`Your unpaid order ${o.order_number||''} expired after 15 minutes. Your basket has items from another shop, so we left it as it is.`);
@@ -386,10 +387,11 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
     S.basket=o.order_items.map(x=>({shop_id:o.shop_id,shop_name:o.shops?.name||'',listing_id:x.listing_id,sku:x.sku,name:x.name,price:+x.unit_price||0,image:x.image||'icon-192.png',qty:Math.max(1,+x.qty||1)}));
     saveB();toast('Items added to your basket');return route('basket')}
   if(a==='here'){if(!navigator.geolocation){toast('Type your postcode instead.');return}
-    navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude;let pc=S.pc||'';
+    navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);let pc=S.pc||'';
       try{const j=await fetch('https://api.postcodes.io/postcodes?lon='+lng+'&lat='+lat+'&limit=1').then(r=>r.json());if(j.result&&j.result[0])pc=j.result[0].postcode}catch(_){}
-      CO.here={lat,lng,pc,src:'device'};if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat,lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away; ${CO.shop.name} delivers within ${rad} mi`}}
-      render();addRoad({lat,lng})},()=>toast('We could not get your location. Type your postcode instead.'));return}
+      const weak=acc>50;CO.here={lat,lng,pc,src:weak?'device_weak':'device',acc};
+      if(weak){toast(`Your phone's location is only accurate to about ${acc} m. Drag the pin to your door.`);setTimeout(()=>window.NBPin&&NBPin.open(),300)}if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat,lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away; ${CO.shop.name} delivers within ${rad} mi`}}
+      render();addRoad({lat,lng})},()=>toast('We could not get your location. Type your postcode instead.'),{enableHighAccuracy:true,timeout:15000,maximumAge:0});return}
   if(a==='payretry'){const r=CO.paying;if(!r||!window.NBPay)return;el.disabled=true;CO.err='';
     try{const pi=await NBPay.start(r);if(!pi||!pi.client_secret)throw new Error('Could not start the card payment');r.client_secret=pi.client_secret;CO.paying=Object.assign({},r);route('checkout')}
     catch(err){CO.err=err.message||String(err);el.disabled=false;render()}return}
@@ -425,7 +427,7 @@ document.addEventListener('submit',async e=>{const form=e.target&&e.target.close
   CO.err='';
   const pcRaw=v('c_pc').toUpperCase();const pin=CO.here&&CO.here.pc&&pcRaw.replace(/\s/g,'')===CO.here.pc.replace(/\s/g,'').toUpperCase()?CO.here:null;
   const wantCard=cardsOn()&&((document.querySelector('input[name=pay]:checked')||{}).value==='card'||CO.pay==='card');
-  const a={shop:bShop(),items:B().map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty})),fulfilment:CO.f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:pcRaw,addrParts:(CO.f==='delivery'&&window.NBAddr&&document.getElementById('c_house'))?NBAddr.readForm('c_',{pcId:'c_pc'}):null,note:v('c_note'),delivery_window:CO.f==='delivery'?v('c_window'):'',lat:pin?pin.lat:null,lng:pin?pin.lng:null,useWallet:!!(CO.useW&&window.WAL&&WAL.state.balance>0),pay:wantCard?'card':'shop',regulars:!!document.getElementById('c_regulars')?.checked};
+  const a={shop:bShop(),items:B().map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty,...(b.opts?{options:b.opts}:{})})),fulfilment:CO.f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:pcRaw,addrParts:(CO.f==='delivery'&&window.NBAddr&&document.getElementById('c_house'))?NBAddr.readForm('c_',{pcId:'c_pc'}):null,note:v('c_note'),delivery_window:CO.f==='delivery'?v('c_window'):'',lat:pin?pin.lat:null,lng:pin?pin.lng:null,useWallet:!!(CO.useW&&window.WAL&&WAL.state.balance>0),pay:wantCard?'card':'shop',regulars:!!document.getElementById('c_regulars')?.checked};
   if(a.fulfilment==='delivery'&&a.addrParts){const why=NBAddr.problem(a.addrParts);if(why){CO.err=why;restore();render();return}a.address=NBAddr.line(a.addrParts);a.postcode=NBAddr.normPc(a.addrParts.pc);if(a.addrParts.notes)a.note=[a.note,'Delivery notes: '+a.addrParts.notes].filter(Boolean).join('\n')}
   CO.phoneErr='';if(!a.phone){CO.phoneErr='Mobile number is required.';CO.err=CO.phoneErr;return render()}
   if(!/^[0-9+\s()-]{10,16}$/.test(a.phone)){CO.phoneErr='Enter a valid UK mobile number, for example 07700 900123.';CO.err=CO.phoneErr;return render()}
@@ -462,7 +464,7 @@ async function placeOrder(a){const shop=await D.shop(a.shop),d=shop?.delivery_op
   if(a.regulars&&window.NBReg)NBReg.set(a.shop,true).then(()=>{if(window.P2&&P2.A)P2.A.regList=null}).catch(()=>{});
   if(!r._needCard){S.basket=[];saveB()}O.loaded=false;startLive();return r}
 
-window.P3={cur:()=>O.cur,checkoutShop:()=>CO.shop,deliveryBy,deliveryWindows,orderWindow,trip,windowEnd,orders:()=>({list:O.mine,loaded:O.loaded,load:loadMine}),add:(p,q,el)=>addToBasket(p,q,el),sheet:p=>sheet(p),prep:()=>prepCheckout(),place:a=>placeOrder(a),shop:id=>D.shop(id),basketShop:()=>bShop(),subtotal:()=>sub(),welcome:()=>welcomeOn(),syncSteppers:()=>window.syncSteppers&&window.syncSteppers(),after:null,async init(){
+window.P3={cur:()=>O.cur,checkoutShop:()=>CO.shop,here:()=>CO.here,setHere:(h,quiet)=>{CO.here=h;if(!quiet&&cur[0]==='checkout')render()},deliveryBy,deliveryWindows,orderWindow,trip,windowEnd,orders:()=>({list:O.mine,loaded:O.loaded,load:loadMine}),add:(p,q,el)=>addToBasket(p,q,el),sheet:p=>sheet(p),prep:()=>prepCheckout(),place:a=>placeOrder(a),shop:id=>D.shop(id),basketShop:()=>bShop(),subtotal:()=>sub(),welcome:()=>welcomeOn(),syncSteppers:()=>window.syncSteppers&&window.syncSteppers(),after:null,async init(){
   if(MOCK){M.orders=M.orders||[];
     if(M.shops[0]&&!Q.get('noorders')){const L=M.listings,s=M.shops[0],mk=(n,st,f,items,mins,cust,ev)=>{const st2=items.reduce((t,[l,q])=>t+l.retail_price*q,0),fee=f==='delivery'?2.5:0,t0=Date.now()-mins*60000;
       const dist=f==='delivery'&&s.lat!=null?1.4:null,prep=dist?15:null,travel=dist?Math.max(5,Math.ceil(dist*3)):null;

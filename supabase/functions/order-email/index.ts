@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     const { data: u } = await user.auth.getUser();
     if (!u?.user) return json({ error: "sign in" }, 401);
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: o, error } = await admin.from("orders").select("*,shops(name,phone,address,owner_id),order_items(name,qty,unit_price,in_stock,unavailable,swap_name,swap_price,swap_accepted)").eq("id", order_id).maybeSingle();
+    const { data: o, error } = await admin.from("orders").select("*,shops!shop_id(name,phone,address,owner_id),order_items(name,qty,unit_price,in_stock,unavailable,swap_name,swap_price,swap_accepted)").eq("id", order_id).maybeSingle();
     if (error || !o) return json({ error: "order not found" }, 404);
     const isCustomer = o.customer_id === u.user.id, isOwner = o.shops?.owner_id === u.user.id;
     if (!isCustomer && !isOwner) return json({ error: "forbidden" }, 403);

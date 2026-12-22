@@ -1,0 +1,8 @@
+.tmp*
+supabase
+docs
+*.sql
+*.py
+*.md
+*.bak
+*.test.js

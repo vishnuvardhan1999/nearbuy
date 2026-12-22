@@ -88,7 +88,11 @@ async function subCall(body){if(MOCK)return toast('Billing opens in Stripe on th
   if(data&&data.url){location.href=data.url;return}if(data&&data.enabled===false)return toast('Billing isn’t switched on for your shop yet');toast('Your plan is already active')}
 /* --- 4. Settings: premises licence and terms record --- */
 const _set=PAGES.settings;PAGES.settings=(...a)=>{const h=_set(...a),s=D.shop;if(!s)return h;
-  const lic=licOk()?`<p style="margin:0 0 10px">${svg('check')} Premises licence confirmed on ${day(s.alcohol_licence_confirmed_at)}${s.alcohol_licence_number?` · licence ${esc(s.alcohol_licence_number)}`:''}.</p><button class="btn ghost sm danger" data-a="lp-unlic">I no longer hold a licence</button>`
+  const ah=(s.delivery_options||{}).alcohol_hours||{};
+  const lic=licOk()?`<p style="margin:0 0 10px">${svg('check')} Premises licence confirmed on ${day(s.alcohol_licence_confirmed_at)}${s.alcohol_licence_number?` · licence ${esc(s.alcohol_licence_number)}`:''}.</p>
+     <p class="mut" style="margin:0 0 8px">Alcohol sale hours, exactly as on your premises licence. Outside these hours customers can't order alcohol from you.</p>
+     <div class="row2" style="margin-bottom:10px"><label class="fld"><span>From</span><input type="time" id="lp_ahf" value="${esc(ah.from||'')}"></label><label class="fld"><span>Until</span><input type="time" id="lp_aht" value="${esc(ah.to||'')}"></label></div>
+     <button class="btn sm" data-a="lp-alch">Save alcohol hours</button> <button class="btn ghost sm danger" data-a="lp-unlic">I no longer hold a licence</button>`
    :`<p class="mut" style="margin:0 0 10px">You need this before you can list alcohol. Tobacco, vapes and other 18+ products don't need it, but you must still check ID.</p>
      <label class="fld"><span>Premises licence number</span><input id="lp_licno" maxlength="60" placeholder="e.g. WAT/PL/0123"></label>
      <label class="lp-agree"><input type="checkbox" id="lp_lictick"> <span>I confirm this shop holds a premises licence that allows the sale of alcohol, and our staff and drivers follow Challenge 25.</span></label><button class="btn sm" data-a="lp-lic">Confirm licence</button>`;
@@ -209,6 +213,10 @@ addEventListener('click',async e=>{const t=e.target.closest('[data-a],[data-lp-a
       t.disabled=true;await saveShop({terms_accepted_at:new Date().toISOString(),terms_version:TV});toast('Thanks. You can now switch products live.');rr();return}
     if(a==='lp-lic'){const no=(document.getElementById('lp_licno')?.value||'').trim(),tk=document.getElementById('lp_lictick');if(!tk||!tk.checked)return toast('Tick the box to confirm your premises licence');if(no.length<3)return toast('Enter your premises licence number');
       await saveShop({alcohol_licence_number:no,alcohol_licence_confirmed_at:new Date().toISOString()});toast('Premises licence confirmed');rr();return}
+    if(a==='lp-alch'){const f=document.getElementById('lp_ahf')?.value||'',to=document.getElementById('lp_aht')?.value||'';
+      if(!!f!==!!to)return toast('Enter both times, or clear both to use your opening hours');if(f&&f===to)return toast('The start and end times can’t be the same');
+      const dopt={...(D.shop.delivery_options||{})};if(f)dopt.alcohol_hours={from:f,to};else delete dopt.alcohol_hours;
+      await saveShop({delivery_options:dopt});toast(f?`Alcohol sold ${f}–${to}`:'Alcohol hours cleared');rr();return}
     if(a==='lp-unlic'){if(!confirm('Your alcohol products will be switched off. Continue?'))return;await saveShop({alcohol_licence_confirmed_at:null});D.L=await API.listings();toast('Licence removed. Alcohol products are switched off.');rr();return}
     if(a==='lp-sub'){t.disabled=true;await subCall({});t.disabled=false;return}
     if(a==='lp-dd'){t.disabled=true;await ddCall({});t.disabled=false;return}
@@ -244,11 +252,25 @@ function lineRestricted(b){const l=(S.L||[]).find(x=>b.listing_id&&String(x.id)=
 function productRestricted(p){if(!p)return false;const l=p.listing_id&&(S.L||[]).find(x=>String(x.id)===String(p.listing_id));
   if(l&&'age_restricted' in l)return !!l.age_restricted;return forced(guess(p.name,p.category))}
 const restrictedInBasket=()=>(S.basket||[]).filter(lineRestricted);
-window.LPAge={need:()=>restrictedInBasket().length>0,ok:()=>ticked||!!document.getElementById('c_age18')?.checked};
+function lineAlcohol(b){const l=(S.L||[]).find(x=>b.listing_id&&String(x.id)===String(b.listing_id));
+  if(l&&l.age_kind)return l.age_kind==='alcohol';const p=(S.products||[]).find(x=>x.sku===b.sku);return guess(b.name,b.category||(p&&p.category))==='alcohol'}
+const alcoholInBasket=()=>(S.basket||[]).filter(lineAlcohol);
+const londonHM=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+function alcoholHoursOk(shop){const h=shop&&shop.delivery_options&&shop.delivery_options.alcohol_hours;if(!h||!h.from||!h.to)return {ok:true};
+  const n=londonHM();const ok=h.from<h.to?(n>=h.from&&n<h.to):(n>=h.from||n<h.to);return {ok,from:h.from,to:h.to}}
+const coShop=()=>window.P3&&P3.checkoutShop?P3.checkoutShop():null;
+window.LPAge={need:()=>restrictedInBasket().length>0,ok:()=>ticked||!!document.getElementById('c_age18')?.checked,alcohol:()=>alcoholInBasket().length>0};
 const _co=V.checkout;if(_co)V.checkout=function(...a){let h=_co.apply(this,a);if(/18 or over at checkout/.test(h))force=true;const R=restrictedInBasket();if(!R.length)return h;
-  const box=`<div class="lp-age-co" id="lpage"><b>${C25}</b><p>Your basket has items only sold to people aged 18 or over: ${R.map(b=>esc(b.name)).join(', ')}. Bring photo ID if you look under 25. If valid ID isn't shown, those items won't be handed over and you'll be refunded.</p><label><input type="checkbox" id="c_age18" ${ticked?'checked':''}> I confirm I am 18 or over</label></div>`;
+  const AL=alcoholInBasket(),hrs=AL.length?alcoholHoursOk(coShop()):{ok:true};
+  const alc=AL.length?`<p class="lp-alc">${hrs.ok?'':`<b>Alcohol can only be sold ${esc(hrs.from)}–${esc(hrs.to)} at this shop.</b> Remove ${AL.map(b=>esc(b.name)).join(', ')} to order now. `}Alcohol is delivered only to the delivery address, never to a public place, and is never left on a doorstep.</p>`:'';
+  const box=`<div class="lp-age-co" id="lpage"><b>${C25}</b><p>Your basket has items only sold to people aged 18 or over: ${R.map(b=>esc(b.name)).join(', ')}. Bring photo ID if you look under 25. If valid ID isn't shown, those items won't be handed over and you'll be refunded.</p>${alc}<label><input type="checkbox" id="c_age18" ${ticked?'checked':''}> I confirm I am 18 or over</label></div>`;
   const i=h.indexOf('<button type="submit"');return i>-1?h.slice(0,i)+box+h.slice(i):h+box};
 addEventListener('change',e=>{if(e.target.id==='c_age18')ticked=e.target.checked},true);
+addEventListener('submit',e=>{const f=e.target&&e.target.closest&&e.target.closest('[data-form="order"]');if(!f||!alcoholInBasket().length)return;
+  const hrs=alcoholHoursOk(coShop());
+  if(hrs.ok)return;const why=`Alcohol can only be sold ${hrs.from}–${hrs.to} at this shop. Remove it from your basket to order now.`;e.preventDefault();e.stopImmediatePropagation();
+  const box=document.getElementById('lpage');if(box){box.scrollIntoView({behavior:'smooth',block:'center'});box.style.outline='3px solid #dc2626'}
+  if(typeof toast==='function')toast(why)},true);
 addEventListener('submit',e=>{const f=e.target&&e.target.closest&&e.target.closest('[data-form="order"]');if(!f||!window.LPAge.need()||window.LPAge.ok())return;
   e.preventDefault();e.stopImmediatePropagation();const box=document.getElementById('lpage');if(box){box.scrollIntoView({behavior:'smooth',block:'center'});box.style.outline='3px solid #dc2626'}
   if(typeof toast==='function')toast('Please confirm you are 18 or over to buy age-restricted items')},true);

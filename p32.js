@@ -671,6 +671,20 @@ function metaHTML(s){
   if(d.delivery)bits.push('Local delivery');
   return pill+bits.map((b,i)=>`<span class="spx-mi">${i?'<i class="sp3-dot" aria-hidden="true">·</i>':''}${b}</span>`).join('');
 }
+function saveBtn(s){
+  let on=false;try{on=JSON.parse(localStorage.nb_favs||'[]').map(String).includes(String(s.id))}catch(_){}
+  return '<button type="button" class="spx-act spx-save'+(on?' on':'')+'" data-spsave="'+esc(s.id)+'" aria-pressed="'+on+'" aria-label="Save shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.4-9.3-9.2C1.4 7.8 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.3 4.3 6.8-1.8 4.8-9.3 9.2-9.3 9.2z"/></svg><span>'+(on?'Saved':'Save')+'</span></button>';
+}
+function factsHTML(s){
+  const d=s.delivery_options||{},f=[];
+  const prep=+d.prep_minutes||0;
+  f.push(['clock',prep?'Ready in '+prep+' min':'Ready in ~30 min','Collection']);
+  if(d.delivery)f.push(['van',d.delivery_fee!=null&&+d.delivery_fee>0?gbp(+d.delivery_fee):'Free','Delivery'+(d.free_delivery_over?' · free over '+gbp(+d.free_delivery_over):'')]);
+  f.push(['bag',+d.min_order>0?gbp(+d.min_order):'No min','Min order']);
+  const n=searched().length;if(n)f.push(['grid',n.toLocaleString('en-GB'),'Products']);
+  const ic={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',van:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/>',bag:'<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',grid:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'};
+  return '<ul class="spx-facts">'+f.map(([k,v,l])=>'<li><svg viewBox="0 0 24 24" aria-hidden="true">'+ic[k]+'</svg><div><b>'+esc(v)+'</b><small>'+esc(l)+'</small></div></li>').join('')+'</ul>';
+}
 function fulHTML(s){
   const d=s.delivery_options||{};
   const ful=NAV.ful||(d.delivery&&d.collect===false?'delivery':'collect');
@@ -711,7 +725,7 @@ function storeHTML(s){
         '<a class="sp-back" href="/shops" data-go="/shops">← Shops</a>'+
         '<div class="sp3-brand">'+
           '<span class="sp3-logo">'+(logo?'<img src="'+esc(logo)+'" alt="'+esc(s.name)+' logo">':esc((s.name||'?')[0]))+'</span>'+
-          '<div class="sp3-copy"><h1>'+esc(s.name)+'</h1><p class="sp3-meta">'+metaHTML(s)+'</p></div>'+
+          '<div class="sp3-copy"><div class="spx-title"><h1>'+esc(s.name)+'</h1><span class="spx-verified" title="Verified local shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-.9 2.9.9 2.9-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7.9-2.9-.9-2.9 2.5-1.7.9-2.9 3 .2z"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none"/></svg>Verified local shop</span></div><p class="sp3-meta">'+metaHTML(s)+'</p>'+factsHTML(s)+'</div>'+
         '</div>'+
       '</div>'+
       '<div class="sp3-right">'+
@@ -720,7 +734,10 @@ function storeHTML(s){
           '<div id="sp-sdrop">'+searchDropHTML(s)+'</div>'+
         '</form>'+
         '<span class="sp3-fulwrap" id="sp-ful">'+fulHTML(s)+'</span>'+
-        '<button type="button" class="sp-info" data-spinfo>Store info <span aria-hidden="true">›</span></button>'+
+        '<div class="spx-acts">'+saveBtn(s)+
+          '<button type="button" class="spx-act" data-spshare aria-label="Share this shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg><span>Share</span></button>'+
+          '<button type="button" class="spx-act sp-info" data-spinfo><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Store info</span></button>'+
+        '</div>'+
       '</div>'+
       infoPop(s)+
     '</div>'+
@@ -777,6 +794,14 @@ document.addEventListener('click',e=>{
   const bGo=e.target.closest('[data-spgo]');if(bGo){e.preventDefault();goLink(bGo.dataset.spgo);return}
   const rNav=e.target.closest('[data-sprail]');if(rNav){e.preventDefault();const r=rNav.closest('.spx-sec')?.querySelector('.spx-rail');if(r)r.scrollBy({left:(+rNav.dataset.sprail)*r.clientWidth*.9,behavior:'smooth'});return}
   if(e.target.closest('[data-spinfo]')){e.preventDefault();NAV.info=!NAV.info;paint();return}
+  const sv=e.target.closest('[data-spsave]');
+  if(sv){e.preventDefault();const id=String(sv.dataset.spsave);let f=[];try{f=JSON.parse(localStorage.nb_favs||'[]').map(String)}catch(_){}
+    const on=!f.includes(id);f=on?f.concat(id):f.filter(x=>x!==id);localStorage.nb_favs=JSON.stringify(f);
+    sv.classList.toggle('on',on);sv.setAttribute('aria-pressed',on);const t=sv.querySelector('span');if(t)t.textContent=on?'Saved':'Save';
+    (window.P2&&P2.toast||window.toast||(()=>{}))(on?'Shop saved to favourites':'Removed from favourites');return}
+  if(e.target.closest('[data-spshare]')){e.preventDefault();const s=A.view,url=location.origin+location.pathname;
+    if(navigator.share)navigator.share({title:s?s.name:'ShopNip',url}).catch(()=>{});
+    else navigator.clipboard?.writeText(url).then(()=>(window.P2&&P2.toast||window.toast||(()=>{}))('Link copied'));return}
   if(e.target.closest('[data-spback]')){e.preventDefault();
     if(NAV.q){NAV.q='';const i=document.getElementById('sp_q');if(i)i.value='';paint();return}
     if(NAV.sub){NAV.sub='';pushShopPath(A.view);paint();return}

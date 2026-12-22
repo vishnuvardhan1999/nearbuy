@@ -11,18 +11,40 @@ const homeFull=V.home;
 V.shops=function(...a){return homeFull.apply(this,a)};
 V.home=function(){
   const pc=S.pc&&S.pc!=='Current location'?fmtPc(S.pc):'';
-  const img=(n,cls)=>'<img class="wl-p '+cls+'" src="'+A+n+'.webp" alt="" aria-hidden="true" decoding="async" draggable="false">';
+  const Z={notebook:26,giftbag:22,balloons:36,stationery:18,'parcel-box':30,'mailing-bag':20,candles:14,disposables:24,'art-craft':28};
+  const img=(n,cls,d)=>'<span class="wl-p '+cls+'" style="--z:'+Z[n]+'"><img src="'+A+n+'.webp" style="--d:'+d+'s" alt="" decoding="async" draggable="false"></span>';
+  const words=(ws,i0)=>ws.map((w,i)=>'<span class="wl-w"><span style="--i:'+(i0+i)+'">'+w+'</span></span>').join(' ');
+  const mark='<svg viewBox="-6 -6 76 76" aria-hidden="true"><g transform="translate(3 0)"><path class="wl-bag" d="M22 24h34l-2.8 29.5a4 4 0 0 1-4 3.5H28.8a4 4 0 0 1-4-3.5Z"/><g fill="none" stroke="#ff6b4a" stroke-width="6" stroke-linecap="round"><path class="wl-handle" d="M31 24v-4a8 8 0 0 1 16 0v4"/><path class="wl-speed wl-s1" d="M5 34h13"/><path class="wl-speed wl-s2" d="M9 46h11"/></g></g></svg>';
+  const cats=[['Stationery','stationery-office','stationery-office'],['Cards & Party','cards-gifts-party','cards-gifts-party'],['Household','household-cleaning','household-cleaning'],['Snacks','food-cupboard','groceries-snacks'],['Drinks','soft-drinks','drinks-chilled'],['Hardware','hardware-diy','hardware-diy'],['Health & Beauty','health-beauty','health-beauty'],['Pets & Baby','pet-supplies','pet-baby']];
+  const tile=(hide)=>([l,s,a])=>'<a class="wl-tile" href="/products?cat='+s+'" data-wl-go="/products?cat='+s+'"'+(hide?' tabindex="-1" aria-hidden="true"':'')+'><img src="/img/cats/'+a+'.webp" alt="" loading="lazy" decoding="async"><span>'+escA(l)+'</span></a>';
+  const tick='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   return '<section class="wl" aria-label="Welcome to ShopNip"><div class="wl-stage">'
-   +img('notebook','wl-notebook')+img('giftbag','wl-giftbag')+img('balloons','wl-balloons')
-   +img('stationery','wl-stationery')+img('parcel-box','wl-parcel')+img('mailing-bag','wl-mailer')+img('candles','wl-candles')+img('disposables','wl-disposables')+img('art-craft','wl-art')
-   +'<div class="wl-in"><h1 class="wl-h">Local shops<br>to your door</h1>'
-   +'<p class="wl-sub">Same-day pickup &amp; local delivery</p>'
+   +'<div class="wl-aurora" aria-hidden="true"><i></i><i></i><i></i></div>'
+   +'<div class="wl-props" aria-hidden="true">'
+   +img('notebook','wl-notebook',.15)+img('giftbag','wl-giftbag',.25)+img('balloons','wl-balloons',.35)
+   +img('stationery','wl-stationery',.45)+img('parcel-box','wl-parcel',.3)+img('mailing-bag','wl-mailer',.5)+img('candles','wl-candles',.4)+img('disposables','wl-disposables',.55)+img('art-craft','wl-art',.6)
+   +'</div>'
+   +'<div class="wl-in">'
+   +'<div class="wl-lock"><span class="wl-icon">'+mark+'</span><span class="wl-name">Shop<b>Nip</b></span></div>'
+   +'<h1 class="wl-h" aria-label="Local shops to your door"><span class="wl-ln" aria-hidden="true">'+words(['Local','shops'],0)+'</span><span class="wl-ln wl-em" aria-hidden="true">'+words(['to','your','door'],2)+'</span></h1>'
    +'<form class="wl-form" id="wl-form" autocomplete="on" novalidate>'
-   +'<div class="wl-field"><button type="button" class="wl-geo" id="wl-geo" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>'
-   +'<label class="vh" for="wl-pc">UK postcode</label><input id="wl-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" maxlength="8" placeholder="Enter your postcode" value="'+escA(pc)+'"></div>'
-   +'<button type="submit" class="wl-go" id="wl-go"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><span>Search Local Shops</span></button>'
+   +'<div class="wl-bar">'
+   +'<div class="wl-field"><button type="button" class="wl-geo" id="wl-geo" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg></button>'
+   +'<label class="vh" for="wl-pc">UK postcode</label><input id="wl-pc" name="postcode" type="text" inputmode="text" autocomplete="postal-code" spellcheck="false" maxlength="8" placeholder="Your postcode" value="'+escA(pc)+'"></div>'
+   +'<button type="submit" class="wl-go" id="wl-go"><span>Find shops</span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>'
+   +'</div>'
    +(WERR?'<p class="wl-err" role="alert">'+escA(WERR)+'</p>':'')
-   +'</form></div></div></section>';
+   +'</form>'
+   +'<ul class="wl-trust" aria-label="Why ShopNip"><li>'+tick+'30-min collect</li><li>'+tick+'Same-day delivery</li><li>'+tick+'Local prices</li></ul>'
+   +'</div>'
+   +'<a class="wl-cue" href="#wl-more" aria-label="See more"><span></span></a>'
+   +'</div>'
+   +'<div class="wl-band" id="wl-more"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+cats.map(tile(true)).join('')+'</div></div></div>'
+   +'<section class="wl-brand wl-rv" aria-label="ShopNip">'
+   +'<div class="wl-word" aria-hidden="true">Shop<b>Nip</b></div>'
+   +'<p class="wl-tag">Shop local. <b>Nip in.</b></p>'
+   +'<div class="wl-ctas"><a class="wl-cta1" href="/shops" data-wl-shops>Browse shops</a><a class="wl-cta2" href="'+SU('register')+'">Sell on ShopNip</a></div>'
+   +'</section></section>';
 };
 
 /* ---------- header extras: mobile hamburger + desktop Basket / Login ---------- */
@@ -66,7 +88,44 @@ function syncShell(){
   document.querySelectorAll('[data-wl-bc]').forEach(e=>{e.textContent=n;e.classList.toggle('hidden',!n)});
   const signed=!!(window.P2&&P2.A&&P2.A.user),t=document.querySelector('[data-wl-login-t]');
   if(t)t.textContent=signed?'Account':'Log\u2060in';
+  if(isWelcome)wlFx();
 }
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+let IO=null;
+function wlFx(){
+  const rv=document.querySelectorAll('.wl-rv:not(.in)');
+  if(!rv.length)return;
+  if(RM.matches||!('IntersectionObserver' in window)){rv.forEach(e=>e.classList.add('in'));return}
+  IO=IO||new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');IO.unobserve(x.target)}}),{threshold:.2});
+  rv.forEach(e=>IO.observe(e));
+}
+let PX=0;
+addEventListener('pointermove',e=>{
+  if(RM.matches||e.pointerType!=='mouse'||PX)return;
+  PX=requestAnimationFrame(()=>{PX=0;const st=document.querySelector('.wl-stage');if(!st)return;
+    const r=st.getBoundingClientRect();
+    st.style.setProperty('--sx',(e.clientX-r.left).toFixed(0)+'px');st.style.setProperty('--sy',(e.clientY-r.top).toFixed(0)+'px');
+  });
+},{passive:true});
+
+/* opening brand intro: once per session, skippable, never with reduced motion */
+function intro(force){
+  let seen=false;try{seen=sessionStorage.getItem('nb_intro')==='1';sessionStorage.setItem('nb_intro','1')}catch(e){}
+  if((seen&&!force)||RM.matches||!document.documentElement.classList.contains('is-welcome')||document.getElementById('wl-intro'))return;
+  const H=document.documentElement,o=document.createElement('div');
+  o.id='wl-intro';o.setAttribute('aria-hidden','true');
+  o.innerHTML='<div class="wi-in"><span class="wi-tile"><svg viewBox="-6 -6 76 76"><g transform="translate(3 0)"><path class="wi-bag" d="M22 24h34l-2.8 29.5a4 4 0 0 1-4 3.5H28.8a4 4 0 0 1-4-3.5Z"/><g fill="none" stroke="#ff6b4a" stroke-width="6" stroke-linecap="round"><path class="wi-handle" pathLength="1" d="M31 24v-4a8 8 0 0 1 16 0v4"/><path class="wi-sp wi-s1" pathLength="1" d="M5 34h13"/><path class="wi-sp wi-s2" pathLength="1" d="M9 46h11"/></g></g></svg></span>'
+   +'<span class="wi-word">'+[...'Shop'].map((c,i)=>'<i style="--i:'+i+'">'+c+'</i>').join('')+'<b>'+[...'Nip'].map((c,i)=>'<i style="--i:'+(i+4)+'">'+c+'</i>').join('')+'</b></span>'
+   +'<span class="wi-tag">Your high street, delivered</span></div>';
+  H.classList.add('wl-intro');document.body.appendChild(o);
+  let done=false;
+  const reveal=()=>{if(done)return;done=true;o.classList.add('out');H.classList.remove('wl-intro');setTimeout(()=>o.remove(),900)};
+  const t=setTimeout(reveal,2000);
+  o.addEventListener('click',()=>{clearTimeout(t);reveal()});
+  addEventListener('keydown',function k(){clearTimeout(t);reveal();removeEventListener('keydown',k)});
+}
+intro();
+window.wlIntro=()=>intro(true);
 const _route=route;window.route=route=function(...a){const r=_route.apply(this,a);syncShell();return r};
 const _render=render;render=function(...a){const r=_render.apply(this,a);syncShell();return r};
 addEventListener('nb:auth',syncShell);
@@ -108,6 +167,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#wl-burger')){e.preventDefault();openDrawer();return}
   if(e.target.closest('[data-wl-close]')){e.preventDefault();closeDrawer();return}
   if(e.target.closest('[data-wl-login]')){e.preventDefault();const signed=!!(window.P2&&P2.A&&P2.A.user);if(!signed&&window.P2){P2.A.authPage=true;P2.A.tab='login'}route('account');return}
+  if(e.target.closest('[data-wl-shops]')){e.preventDefault();route('shops');return}
+  if(e.target.closest('.wl-cue')){e.preventDefault();document.getElementById('wl-more')?.scrollIntoView({behavior:RM.matches?'auto':'smooth'});return}
   const g=e.target.closest('[data-wl-go]');
   if(g){e.preventDefault();const path=g.dataset.wlGo;closeDrawer();
     location.href=path;return}

@@ -149,7 +149,7 @@ function showErr(m){const f=document.querySelector('form[data-form="order"]')||d
   let a=f.querySelector('.alert.p0err');if(!a){a=document.createElement('div');a.className='alert p0err';a.setAttribute('role','alert');f.insertBefore(a,f.firstChild)}a.textContent=m;scrollTo(0,0)}
 function readOrder(){
   const v=id=>(document.getElementById(id)?.value||'').trim();const f=ful();
-  const bk=basket();const a={shop:bk[0]&&bk[0].shop_id,items:bk.map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty})),fulfilment:f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:v('c_pc').toUpperCase(),addrParts:null,note:v('c_note'),delivery_window:f==='delivery'?v('c_window'):'',lat:null,lng:null,useWallet:!!(window.WAL&&(!document.getElementById('usewallet')||document.getElementById('usewallet').checked)&&(+WAL.state.balance||0)>0),pay:'card',regulars:!!document.getElementById('c_regulars')?.checked};
+  const bk=basket();const a={shop:bk[0]&&bk[0].shop_id,items:bk.map(b=>({listing_id:b.listing_id,sku:b.sku,qty:b.qty,...(b.opts?{options:b.opts}:{})})),fulfilment:f,name:v('c_name'),phone:v('c_phone'),address:v('c_addr'),postcode:v('c_pc').toUpperCase(),addrParts:null,note:v('c_note'),delivery_window:f==='delivery'?v('c_window'):'',lat:null,lng:null,useWallet:!!(window.WAL&&(!document.getElementById('usewallet')||document.getElementById('usewallet').checked)&&(+WAL.state.balance||0)>0),pay:'card',regulars:!!document.getElementById('c_regulars')?.checked};
   if(!a.shop)throw new Error('Your basket is empty');
   if(!a.name)throw new Error('Please enter your name before paying.');
   if(!a.phone)throw new Error('Mobile number is required.');
