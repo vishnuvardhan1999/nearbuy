@@ -40,6 +40,8 @@ function syncNavFromPath(s){
   if(segs[0]==='shelf'&&segs[1]){NAV.shelf=segs[1];NAV.cat='';NAV.sub='';NAV.all=false;return}
   NAV.cat=segs[0]||'';
   NAV.sub=segs[1]||'';
+  if(MC()){const sub=NAV.sub&&MasterCats.canonSub(NAV.sub),cat=MasterCats.canonCat(NAV.cat);
+    if(sub){NAV.sub=sub;NAV.cat=MasterCats.parentOf(sub)}else if(cat){NAV.cat=cat;if(NAV.sub)NAV.sub=''}}
   NAV.shelf='';
   NAV.all=false;
 }
@@ -127,8 +129,8 @@ function demoListingsFor(s){
     retail_price:p.price,
     stock:25,
     age_restricted:!!p.age_restricted,
-    image:'/img/cats/'+p.master_category_slug+'.webp',
-    images:['/img/cats/'+p.master_category_slug+'.webp']
+    image:catArt(p.master_category_slug),
+    images:[catArt(p.master_category_slug)]
   }));
   // Make sure basket lookup (S.products) can find these demo products when "+ Add" is clicked
   if((typeof S!=='undefined'?S:null)){
@@ -142,7 +144,8 @@ function demoListingsFor(s){
   }
   return rows;
 }
-const SUMAN_EXCLUDE=new Set(['groceries-snacks','drinks-chilled','alcohol','tobacco-vapes','pet-baby']);
+const SUMAN_ONLY=new Set(['stationery-office','packaging-post','arts-crafts','cards-gifts-party','household-cleaning','hardware-diy','other']);
+const SUMAN_EXCLUDE={has:c=>!SUMAN_ONLY.has(c)};
 let SUMAN_CACHE=null,SUMAN_LOADING=false,SUMAN_RAW=null;
 function ensureSumanRaw(){
   if(SUMAN_RAW||SUMAN_LOADING)return;
@@ -210,6 +213,7 @@ function restricted(l){return !!(l.age_restricted||(MC()&&MasterCats.listingRest
 function catSlug(l){return (MC()?MasterCats.resolve(l).cat:slug(l.category||'other'))}
 function subSlug(l){return (MC()?MasterCats.resolve(l).sub:(l.subcategory_slug||'miscellaneous'))}
 function catLabel(slug){return MC()?MasterCats.catName(slug):(slug||'Other')}
+function catArt(slug){return '/img/cats/'+((MC()&&MasterCats.catBySlug(slug).art)||slug||'other')+'.webp'}
 function subLabel(cat,sub){return MC()?MasterCats.subName(cat,sub)||sub:sub}
 
 function searched(){
@@ -224,7 +228,7 @@ function dealsOf(){return listings().filter(l=>savingPct(l)>0||!!dealBadge(l,A.v
 function recentKey(sid){return 'nb_recent_skus:'+(sid||'')}
 function getRecentSkus(sid){try{return JSON.parse(localStorage.getItem(recentKey(sid))||'[]').map(String)}catch(_){return []}}
 function rememberSku(sid,sku){if(!sid||!sku)return;const a=getRecentSkus(sid).filter(x=>x!==String(sku));a.unshift(String(sku));try{localStorage.setItem(recentKey(sid),JSON.stringify(a.slice(0,24)))}catch(_){}}
-function getRepPref(){try{return sessionStorage.nb_rep_pref||'contact'}catch(_){return 'contact'}}
+function getRepPref(){let v='ask';try{v=sessionStorage.nb_rep_pref||'ask'}catch(_){}return {contact:'ask',similar:'swap'}[v]||(['ask','swap','refund'].includes(v)?v:'ask')}
 function setRepPref(v){try{sessionStorage.nb_rep_pref=v}catch(_){}}
 let QV_SKU='';
 
@@ -349,7 +353,7 @@ function coverPick(items){
   return (withImg.find(inStock)||withImg[0]||null);
 }
 function catImg(c,items){
-  const art='/img/cats/'+c+'.webp',p=coverPick(items),src=p?imgOf(p):art;
+  const art=catArt(c),p=coverPick(items),src=p?imgOf(p):art;
   return `<img class="sp-cimg" src="${esc(src)}" alt="${esc(catLabel(c))}" loading="lazy" decoding="async"${p?` data-spcat="${esc(art)}"`:''}>`;
 }
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG'||!t.dataset.spcat||t.dataset.spcatd)return;t.dataset.spcatd='1';t.src=t.dataset.spcat},true);
@@ -567,7 +571,7 @@ function goLink(l){
   if(/^https?:\/\//i.test(l)){try{const u=new URL(l);if(u.origin===location.origin){location.href=u.href;return}}catch(_){}open(l,'_blank','noopener');return}
   NAV.q='';NAV.cat='';NAV.sub='';NAV.shelf='';NAV.all=false;NAV.deals=false;NAV.favs=false;
   if(l==='deals')NAV.deals=true;
-  else if(l.startsWith('cat:'))NAV.cat=l.slice(4);
+  else if(l.startsWith('cat:'))NAV.cat=(MC()&&MasterCats.canonCat(l.slice(4)))||l.slice(4);
   else if(l.startsWith('sub:')){const [c,sb2]=l.slice(4).split('/');NAV.cat=c||'';NAV.sub=sb2||''}
   else if(l.startsWith('q:')){NAV.q=l.slice(2);const i=document.getElementById('sp_q');if(i)i.value=NAV.q}
   else if(l.startsWith('sku:')){NAV.q=l.slice(4);const i=document.getElementById('sp_q');if(i)i.value=NAV.q}
@@ -600,29 +604,31 @@ function orderCard(s){
   const ready=window.P25&&typeof P25.readyBy==='function'?P25.readyBy(s):'';
   const win=d.delivery_start&&d.delivery_end?`${d.delivery_start}–${d.delivery_end}`:(ready||'');
   const pct=free?Math.min(100,Math.round(sub/free*100)):0;
-  return `<aside class="sp-order" aria-label="Your order">
-    <div class="sp-oh"><span class="sp-ologo">${(s&&/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':s.logo_url)?`<img src="${esc(s&&/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':s.logo_url)}" alt="">`:esc((s.name||'?')[0])}</span>
-      <div><b>${esc(s.name)}</b><small>${esc([s.address,s.postcode].filter(Boolean).join(', '))}</small></div></div>
-    <div class="sp-ful" role="group" aria-label="Delivery or collection">
-      ${d.collect!==false?`<button type="button" class="${ful!=='delivery'?'on':''}" data-spful="collect">Click &amp; Collect</button>`:''}
-      ${d.delivery?`<button type="button" class="${ful==='delivery'?'on':''}" data-spful="delivery">Delivery</button>`:''}
-    </div>
-    <p class="sp-ready">${ful==='delivery'?(win?'Delivery '+esc(win):'Local delivery'):(ready?esc(ready):'Ready for collection')}</p>
-    ${ful==='delivery'?`<p class="sp-fee">${fee?gbp(fee)+' delivery':'Free delivery'}${free?` · free over ${gbp(free)}`:''}</p>`:''}
-    ${ful==='delivery'&&free?`<div class="sp-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><small class="sp-barl">${sub>=free?'Free delivery unlocked':gbp(free-sub)+' more for free delivery'}</small>`:''}
-    ${items.length?`<ul class="sp-lines">${items.map(b=>`<li><span>${esc(b.name)}</span>
-        <div class="sp-step" data-sku="${esc(b.sku)}" data-lid="${esc(b.listing_id||'')}"><button type="button" data-spstep="-1">−</button><span class="sp-sq">${b.qty}</span><button type="button" data-spstep="1">+</button></div>
+  const n=items.reduce((a,b)=>a+(+b.qty||0),0),logo=s&&/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':s.logo_url;
+  const feeNow=ful==='delivery'?fee:0,rp=getRepPref();
+  return `<aside class="sp-order spb" aria-label="Your basket">
+    <div class="spb-h"><span class="sp-ologo">${logo?`<img src="${esc(logo)}" alt="">`:esc((s.name||'?')[0])}</span>
+      <div class="spb-hn"><b>${esc(s.name)}</b><small>${esc([s.address,s.postcode].filter(Boolean).join(', '))}</small></div></div>
+    ${d.collect!==false&&d.delivery?`<div class="sp-ful spb-seg" role="group" aria-label="Delivery or collection">
+      <button type="button" class="${ful!=='delivery'?'on':''}" data-spful="collect">Collect</button>
+      <button type="button" class="${ful==='delivery'?'on':''}" data-spful="delivery">Delivery</button>
+    </div>`:''}
+    <p class="spb-when"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${ful==='delivery'?(win?'Delivery '+esc(win):'Local delivery')+(fee?` · ${gbp(fee)}`:' · Free'):(ready?esc(ready):'Ready for collection')}</p>
+    ${ful==='delivery'&&free?`<div class="spb-free"><div class="sp-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><small>${sub>=free?'Free delivery unlocked':gbp(free-sub)+' more for free delivery'}</small></div>`:''}
+    ${items.length?`<div class="spb-t"><b>Your basket</b><span>${n} item${n===1?'':'s'}</span></div>
+      <ul class="sp-lines spb-lines">${items.map(b=>`<li><div class="spb-in"><span>${esc(b.name)}</span><small>${gbp(+b.price||0)} each</small></div>
+        <div class="sp-step" data-sku="${esc(b.sku)}" data-lid="${esc(b.listing_id||'')}"><button type="button" data-spstep="-1" aria-label="Remove one">−</button><span class="sp-sq">${b.qty}</span><button type="button" data-spstep="1" aria-label="Add one">+</button></div>
         <b>${gbp(b.price*b.qty)}</b></li>`).join('')}</ul>
-      <div class="sp-sub"><span>Subtotal</span><b>${gbp(sub)}</b></div>
-      <label class="spx-rep"><span>If an item is out of stock:</span>
-        <select data-sprep aria-label="Replacement preference">
-          <option value="contact"${getRepPref()==='contact'?' selected':''}>Call or message me</option>
-          <option value="similar"${getRepPref()==='similar'?' selected':''}>Best similar item</option>
-          <option value="refund"${getRepPref()==='refund'?' selected':''}>Refund item</option>
+      <div class="spb-sum"><div><span>Subtotal</span><span>${gbp(sub)}</span></div>${ful==='delivery'?`<div><span>Delivery</span><span>${feeNow?gbp(feeNow):'Free'}</span></div>`:''}<div class="spb-tot"><b>Total</b><b>${gbp(sub+feeNow)}</b></div></div>
+      <label class="spx-rep spb-rep"><span>If out of stock</span>
+        <select data-sprep aria-label="If an item is out of stock">
+          <option value="ask"${rp==='ask'?' selected':''}>Ask me first</option>
+          <option value="swap"${rp==='swap'?' selected':''}>Swap, same price or less</option>
+          <option value="refund"${rp==='refund'?' selected':''}>Refund it</option>
         </select>
       </label>
-      <button type="button" class="sp-check" data-t="checkout">Checkout · ${gbp(sub)}</button>`
-    :`<p class="sp-emptyb">Your basket is empty — add items to get started</p>`}
+      <button type="button" class="sp-check spb-go" data-t="checkout"><span>Checkout</span><b>${gbp(sub+feeNow)}</b></button>`
+    :`<div class="spb-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><b>Your basket is empty</b><small>Add items to get started</small></div>`}
   </aside>`;
 }
 function mobileBar(s){
@@ -725,6 +731,10 @@ function storeHTML(s){
   '</div>';
 }
 
+addEventListener('mastercats',()=>{
+  if(typeof S!=='undefined'&&Array.isArray(S.L))S.L.forEach(x=>MasterCats.applyToListing(x));
+  SUMAN_CACHE=null;paint();
+});
 function paint(){
   const s=A.view;if(!s||!document.querySelector('.sp'))return;
   const main=document.getElementById('sp-main');if(main)main.innerHTML=mainHTML(s);
@@ -1290,6 +1300,46 @@ document.addEventListener('click',e=>{
 },true);
 window.syncShopBasket=syncShopBasket;
 })();
+
+/* sticky shop basket (desktop) */
+(function(){if(document.getElementById('spbcss'))return;const c=document.createElement('style');c.id='spbcss';c.textContent=`
+@media(min-width:1100px){
+.sp3 .sp-order.spb,.sp .sp-order.spb{display:flex!important;flex-direction:column;gap:12px;padding:18px!important;border:1px solid #E7EAE4!important;border-radius:20px!important;background:#fff!important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 18px 40px -28px rgba(15,61,46,.45)!important;max-height:calc(100vh - var(--sp3-hdr-h,64px) - 190px);font-family:'Inter',system-ui,sans-serif}
+.spb .spb-h{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid #F0F1EC}
+.spb .sp-ologo{width:44px!important;height:44px!important;border-radius:50%!important;flex:none;border:1px solid #ECEEE7!important;background:#fff;display:grid;place-items:center;overflow:hidden;font-weight:800;color:#0F3D2E}
+.spb .sp-ologo img{width:100%;height:100%;object-fit:contain}
+.spb-hn{min-width:0}.spb-hn b{display:block;font-size:15.5px;font-weight:700;color:#0F172A;letter-spacing:-.01em}
+.spb-hn small{display:block;font-size:12px;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spb .spb-seg{display:grid!important;grid-template-columns:1fr 1fr;gap:4px!important;padding:4px;margin:0!important;background:#F3F4F0;border-radius:12px}
+.spb .spb-seg button{border:0!important;background:transparent!important;color:#4B5563!important;border-radius:9px!important;padding:8px 6px!important;font:600 13px 'Inter',system-ui,sans-serif!important;cursor:pointer;transition:background .15s,color .15s}
+.spb .spb-seg button.on{background:#fff!important;color:#0F3D2E!important;box-shadow:0 1px 2px rgba(15,23,42,.08),0 2px 6px -2px rgba(15,23,42,.12)}
+.spb-when{display:flex;align-items:center;gap:7px;margin:0;font-size:12.5px;font-weight:500;color:#0F3D2E;background:#EEF6F1;border-radius:10px;padding:8px 10px}
+.spb-when svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.spb-free small{display:block;margin-top:5px;font-size:11.5px;color:#6B7280}
+.spb-t{display:flex;justify-content:space-between;align-items:baseline}.spb-t b{font-size:14px;color:#0F172A}.spb-t span{font-size:12px;color:#6B7280}
+.spb .spb-lines{display:grid;gap:0!important;overflow:auto;min-height:56px;margin:0 -4px!important;padding:0 4px!important}
+.spb .spb-lines li{display:grid!important;grid-template-columns:minmax(0,1fr) auto 56px;gap:10px!important;align-items:center;padding:10px 0;border-bottom:1px solid #F3F4F0}
+.spb .spb-lines li:last-child{border-bottom:0}
+.spb-in{min-width:0;display:grid;gap:2px}
+.spb-in span{font-size:13px;line-height:1.3;color:#111827;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.spb-in small{font-size:11.5px;color:#9CA3AF}
+.spb .spb-lines li>b{text-align:right;font-size:13.5px;font-weight:700;color:#0F172A}
+.spb .sp-step{height:30px!important;gap:2px!important;padding:2px!important;border:1px solid #E5E7EB!important;background:#fff!important;border-radius:999px!important}
+.spb .sp-step button{width:26px!important;height:26px!important;border-radius:50%!important;background:#F3F4F0!important;color:#0F3D2E!important;box-shadow:none!important;font-size:15px!important}
+.spb .sp-step button:hover{background:#0F3D2E!important;color:#fff!important}
+.spb .sp-sq{min-width:20px!important;font-size:13px!important}
+.spb-sum{display:grid;gap:6px;padding:12px 0 0;border-top:1px solid #F0F1EC}
+.spb-sum>div{display:flex;justify-content:space-between;font-size:13px;color:#4B5563}
+.spb-sum .spb-tot{padding-top:4px}.spb-sum .spb-tot b{font-size:15px;color:#0F172A}
+.spb .spb-rep{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:8px;margin:0!important;font-size:12px!important;color:#6B7280!important}
+.spb .spb-rep select{max-width:58%;border:1px solid #E5E7EB!important;border-radius:9px!important;padding:6px 8px!important;font:500 12px 'Inter',system-ui,sans-serif!important;background:#FAFAF8!important;color:#111827!important}
+.spb .spb-go{display:flex!important;justify-content:space-between;align-items:center;width:100%;padding:13px 16px!important;border-radius:14px!important;font:600 14.5px 'Inter',system-ui,sans-serif!important;background:#0F3D2E!important;color:#fff!important;box-shadow:0 10px 22px -12px rgba(15,61,46,.7)!important}
+.spb .spb-go:hover{background:#0B2F23!important}
+.spb .spb-go b{font-weight:700}
+.spb-empty{display:grid;justify-items:center;gap:4px;padding:18px 8px;text-align:center;color:#6B7280}
+.spb-empty svg{width:34px;height:34px;fill:none;stroke:#9CA3AF;stroke-width:1.6;stroke-linejoin:round;margin-bottom:4px}
+.spb-empty b{font-size:14px;color:#111827}.spb-empty small{font-size:12px}
+}`;document.head.appendChild(c)})();
 
 /* sync sticky tabs offset to actual site header height */
 (function(){function syncHdr(){var h=document.querySelector('header,.hdr,.topbar,.top');var px=h?Math.round(h.getBoundingClientRect().height):64;if(px>0&&px<160)document.documentElement.style.setProperty('--sp3-hdr-h',px+'px');}syncHdr();window.addEventListener('resize',syncHdr,{passive:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',syncHdr);})();

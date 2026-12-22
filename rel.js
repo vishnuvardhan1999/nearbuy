@@ -240,12 +240,12 @@ function custInit(){
   const decorateCheckout=()=>{const f=document.querySelector('form[data-form=order]');if(!f||f.querySelector('#relpref'))return;
     const bk=(()=>{try{return JSON.parse(localStorage.nb_basket||'[]')}catch(_){return []}})();
     const pay=[...f.querySelectorAll('.panel')].find(p=>/Payment/.test(p.textContent))||f.querySelector('.panel:last-of-type');
-    const box=document.createElement('div');box.className='panel';box.id='relpref';
-    box.innerHTML=`<h3 class="ft">If something is out of stock</h3>
-     <div class="rel" style="border:0;padding:0;margin:0">${Object.entries(PREFS).map(([k,l],i)=>`<label class="o"><input type="radio" name="relpref" value="${k}" ${k==='ask'?'checked':''}><span><b>${l}</b><br><span class="mut">${k==='refund'?'We take it off your total straight away.':k==='swap'?'Never dearer than what you chose.':'The shop checks with you before changing anything.'}</span></span></label>`).join('')}
-     <p class="mut" style="margin:10px 0 4px">Need any of these? Tick an item to cancel the whole order if it’s out of stock.</p>
-     ${bk.map((b,i)=>`<label class="o"><input type="checkbox" name="relkey" value="${i}"><span>${esc(b.qty+' × '+b.name)}</span></label>`).join('')}
-     <p class="mut">The shop checks every item when they accept and you’re told straight away. Your total can only go down after you order.</p></div>`;
+    let cur='ask';try{const v=sessionStorage.nb_rep_pref;cur={contact:'ask',similar:'swap'}[v]||(PREFS[v]?v:'ask')}catch(_){}
+    const box=document.createElement('div');box.className='panel relpref-c';box.id='relpref';
+    box.innerHTML=`<label class="relpref-row"><span><b>If something is out of stock</b><small>Your total can only go down.</small></span>
+     <select name="relpref" aria-label="If something is out of stock">${Object.entries(PREFS).map(([k,l])=>`<option value="${k}"${k===cur?' selected':''}>${k==='swap'?'Swap, same price or less':l}</option>`).join('')}</select></label>`;
+    box.querySelector('select').addEventListener('change',e=>{try{sessionStorage.nb_rep_pref=e.target.value}catch(_){}});
+    if(!document.getElementById('relprefcss')){const st=document.createElement('style');st.id='relprefcss';st.textContent='.relpref-c{padding:14px 16px!important}.relpref-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0}.relpref-row>span{display:grid;gap:2px}.relpref-row b{font-size:14px}.relpref-row small{font-size:12px;color:#6B7280}.relpref-row select{min-width:200px;flex:0 1 auto;border:1px solid #E5E7EB;border-radius:10px;padding:9px 10px;font:500 13.5px inherit;background:#fff;color:#111827}';document.head.appendChild(st)}
     if(pay&&pay.parentNode)pay.parentNode.insertBefore(box,pay);
     if(livePaused(bk[0]&&bk[0].shop_id)){f.querySelectorAll('#placebtn,.placebtn').forEach(b=>{b.disabled=true;b.textContent='Shop is busy right now'})}};
   addEventListener('submit',e=>{const f=e.target;if(!f.dataset||f.dataset.form!=='order')return;
@@ -253,7 +253,7 @@ function custInit(){
     if(sid&&livePaused(sid)){e.preventDefault();e.stopImmediatePropagation();toast('This shop is busy right now. Please try again later.');return}
     const keys=[...f.querySelectorAll('input[name=relkey]:checked')].map(x=>+x.value);
     const ful=(f.querySelector('input[name=ful]:checked')||{}).value||'collect';
-    pending={pref:(f.querySelector('input[name=relpref]:checked')||{}).value||'ask',cancel_if_key:keys.length>0,shop_id:sid,shop_name:bk[0]&&bk[0].shop_name,fulfilment:ful,delivery_window:(f.querySelector('#c_window')||{}).value||null,driver:ful==='delivery'?'shop':null,
+    pending={pref:(f.querySelector('input[name=relpref]:checked')||f.querySelector('select[name=relpref]')||{}).value||'ask',cancel_if_key:keys.length>0,shop_id:sid,shop_name:bk[0]&&bk[0].shop_name,fulfilment:ful,delivery_window:(f.querySelector('#c_window')||{}).value||null,driver:ful==='delivery'?'shop':null,
       items:bk.map((b,i)=>({name:b.name,qty:b.qty,unit_price:+b.price,listing_id:b.listing_id,key:keys.includes(i)}))}},true);
   // "Order placed" screen -> register order
   const onPlacedView=()=>{const n=document.querySelector('.done-c');if(!n||!pending)return;const mm=n.textContent.match(/\b[A-Z][A-Z0-9]{1,5}-\d{3,}\b/);if(!mm)return;const num=mm[0];if(get(num)){pending=null;return}

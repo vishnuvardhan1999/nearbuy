@@ -37,9 +37,10 @@ function shopTypes(s){
   if(/convenien|corner shop|mini.?mart|express/.test(hay))types.add('conv');
   const rows=(S.L||[]).filter(l=>String(l.shop_id)===String(s.id));
   const cats=new Set(rows.map(l=>l.master_category_slug||(window.MasterCats?MasterCats.resolve(l).cat:'')));
-  if(cats.has('alcohol'))types.add('off');
-  if(cats.has('stationery-office')||cats.has('cards-gifts-party'))types.add('stat');
-  if(cats.has('groceries-snacks')||cats.has('drinks-chilled')||cats.has('household-cleaning'))types.add('conv');
+  const any=list=>list.some(c=>cats.has(c));
+  if(any(['beer-cider','wine','spirits']))types.add('off');
+  if(any(['stationery-office','packaging-post','arts-crafts','cards-gifts-party']))types.add('stat');
+  if(any(['food-cupboard','soft-drinks','crisps-snacks','chocolate-sweets','milk-dairy-eggs','bakery','frozen','food-to-go','fruit-veg']))types.add('conv');
   return types;
 }
 function listShops(){

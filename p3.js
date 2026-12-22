@@ -47,13 +47,24 @@ function deliveryWindows(s,at=new Date()){
     for(const [a,b] of ranges)for(let start=Math.ceil(a/30)*30;start+120<=b;start+=120){if(!k&&start<=mins)continue;
       const time=range(start,start+120);out.push({id:iso+'|'+start,label:(k===0?'Today':k===1?'Tomorrow':dateLabel)+', '+time,value:dateLabel+', '+time});}}
   return out}
-/* Same sums as place_order: 20 mph, pack time 5–90 minutes (shop setting, default 15). */
-function trip(dist,prepMin){const prep=Math.min(90,Math.max(5,+prepMin||15)),travel=Math.max(5,Math.ceil((+dist||0)*60/20)),at=Date.now()+(prep+travel)*60000;
+/* Same sums as place_order / set_order_route: road miles at 16 mph + 2 min to park and hand over,
+   pack time 5–90 minutes (shop setting, default 15). Without a road route, road = straight line × 1.4. */
+function trip(road,prepMin){const prep=Math.min(90,Math.max(5,+prepMin||15)),travel=Math.max(5,Math.ceil((+road||0)*60/16)+2),at=Date.now()+(prep+travel)*60000;
   return {prep,travel,at,hm:new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}}
 function windowEnd(slot){if(!slot||!slot.id||!slot.id.includes('|'))return null;const [iso,start]=String(slot.id).split('|'),mins=(+start||0)+120;
   const [y,mo,da]=iso.split('-').map(Number),day=da+Math.floor(mins/1440),hh=Math.floor((mins%1440)/60),mm=mins%60,want=Date.UTC(y,mo-1,day,hh,mm);
   const wall=d=>{const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).forEach(x=>p[x.type]=x.value);return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)};
   let t=want;for(let i=0;i<3;i++)t+=want-wall(new Date(t));return new Date(t).toISOString()}
+const RT={};
+async function roadMiles(a,b){if(!a||!b||a.lat==null||b.lat==null)return null;const k=[a.lat,a.lng,b.lat,b.lng].map(x=>(+x).toFixed(4)).join(',');if(k in RT)return RT[k];
+  try{const v=sessionStorage['nb_rt:'+k];if(v)return RT[k]=+v}catch(_){}
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),3500);const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${+a.lng},${+a.lat};${+b.lng},${+b.lat}?overview=false`,{signal:c.signal});clearTimeout(t);
+    const j=await r.json(),m=j&&j.code==='Ok'&&j.routes&&j.routes[0]?j.routes[0].distance/1609.34:null;if(m!=null){RT[k]=m;try{sessionStorage['nb_rt:'+k]=String(m)}catch(_){}}return m}catch(_){return null}}
+function roadOf(){const dv=CO.deliv;return dv?(dv.road!=null?dv.road:(+dv.mi||0)*1.4):0}
+function etaHint(eta){const dv=CO.deliv;return `${dv&&dv.road!=null?dv.road.toFixed(1)+' miles by road':'About '+roadOf().toFixed(1)+' miles by road'} from the shop. ${eta.prep} min to pack and about ${eta.travel} min to drive.`}
+function patchEta(){const h=document.getElementById('coetahint');if(!h||!CO.deliv)return;const eta=trip(roadOf(),CO.shop?.delivery_options?.prep_minutes),slot=deliveryBy(CO.shop)==='shopnip'&&CO.window;
+  h.firstChild&&(h.firstChild.textContent=etaHint(eta));const p=document.getElementById('copromise');if(p&&!slot)p.textContent=eta.hm}
+async function addRoad(from){const dv=CO.deliv;if(!dv||dv.mi==null||!CO.shop)return;const m=await roadMiles(CO.shop,from);if(CO.deliv!==dv||m==null)return;dv.road=Math.max(m,dv.mi);patchEta()}
 function hmOf(t){const n=new Date(t);return isNaN(n)?'' :n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 function windowPicker(){if(CO.f!=='delivery'||deliveryBy(CO.shop)!=='shopnip')return '';const slots=deliveryWindows(CO.shop);
   if(!slots.some(w=>w.value===CO.window))CO.window='';
@@ -68,7 +79,7 @@ const D=MOCK?{
     if(a.fulfilment==='delivery'){if(s.lat==null||a.lat==null)throw new Error('This shop has not set its location yet');
       dist=Math.round(miles({lat:+s.lat,lng:+s.lng},{lat:+a.lat,lng:+a.lng})*100)/100;const rad=+(s.delivery_options.delivery_radius_miles||0);
       if(dist>rad)throw new Error('Sorry, '+(a.postcode||'that address')+' is outside this shop\'s delivery area');
-      const tr=trip(dist,s.delivery_options.prep_minutes);prep=tr.prep;travel=tr.travel;prom=new Date(tr.at).toISOString();driver=s.delivery_options.delivery_by==='shopnip'?'shopnip':'shop';
+      const tr=trip(dist*1.4,s.delivery_options.prep_minutes);prep=tr.prep;travel=tr.travel;prom=new Date(tr.at).toISOString();driver=s.delivery_options.delivery_by==='shopnip'?'shopnip':'shop';
       if(driver==='shopnip'&&a.window_end)prom=a.window_end}
     const o={id:'o'+(M.orders.length+1),order_number:'NB-'+(2001+M.orders.length),collection_pin:a.fulfilment==='collect'?String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0'):null,shop_id:a.shop,customer_id:'u1',customer_name:a.name,customer_phone:a.phone,fulfilment:a.fulfilment,delivery_address:a.address,delivery_postcode:a.postcode,delivery_lat:a.lat??null,delivery_lng:a.lng??null,shop_lat:s.lat??null,shop_lng:s.lng??null,distance_miles:dist,prep_minutes:prep,travel_minutes:travel,promised_at:prom,driver,delivery_window:a.delivery_window||null,note:(a.note||'').replace(/\s*\[\[window:[^\]]+\]\]/g,''),
       payment_method:a.pay==='card'?'card':'pay_at_shop',payment_status:'unpaid',amount_paid:0,amount_refunded:0,status:'placed',subtotal:st,delivery_fee:fee,total:st+fee,created_at:new Date().toISOString(),
@@ -85,7 +96,9 @@ const D=MOCK?{
   async shop(id){return DB.shop(id)},
   async place(a){const args={p_shop:a.shop,p_items:a.items,p_fulfilment:a.fulfilment,p_name:a.name,p_phone:a.phone,p_address:a.address||null,p_postcode:a.postcode||null,p_note:a.note||null,p_lat:a.lat??null,p_lng:a.lng??null};
     /* wallet: place_order_wallet (migration_010) places the order and spends wallet credit in one transaction */
-    const {data,error}=a.useWallet?await sb.rpc('place_order_wallet',{...args,p_use_wallet:true}):await sb.rpc('place_order',args);if(error)throw error;if(a.useWallet&&window.WAL)WAL.reset();mailEv(data?.id,'placed');
+    const {data,error}=a.useWallet?await sb.rpc('place_order_wallet',{...args,p_use_wallet:true}):await sb.rpc('place_order',args);if(error)throw error;if(a.useWallet&&window.WAL)WAL.reset();
+    if(a.fulfilment==='delivery'&&data?.id){try{const to=a.lat!=null?{lat:a.lat,lng:a.lng}:(CO.here||S.me),road=await roadMiles(CO.shop,to);
+      if(road!=null){const {data:rt}=await sb.rpc('set_order_route',{p_order:data.id,p_road_miles:road});if(rt&&rt.ok)Object.assign(data,{distance_miles:rt.distance_miles,travel_minutes:rt.travel_minutes,promised_at:rt.promised_at})}}catch(_){}}mailEv(data?.id,'placed');
     if(a.fulfilment==='collect'&&data?.id&&!data.collection_pin){try{const {data:p}=await sb.from('orders').select('collection_pin').eq('id',data.id).maybeSingle();if(p)data.collection_pin=p.collection_pin}catch(e){}}return data},
   async mine(){const {data,error}=await sb.from('orders').select('*,shops!shop_id(name,phone,address),order_items(*)').eq('customer_id',A.user.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;return data},
   async inbox(){const {data,error}=await sb.from('orders').select('*,order_items(*)').eq('shop_id',A.shop.id).order('created_at',{ascending:false}).limit(100);if(error)throw error;return data.filter(o=>!cardWait(o))},
@@ -190,7 +203,8 @@ const CO={f:'collect',shop:null,deliv:null,err:'',useW:true,window:'',pay:'',pay
 async function prepCheckout(){if(window.WAL&&A.user)await WAL.load();CO.shop=await D.shop(bShop());if(!CO.shop&&bShop())CO.shop=(S.shops||[]).find(s=>s.id===bShop())||null;const d=CO.shop?.delivery_options||{};CO.deliv=null;CO.phoneErr='';CO.window='';if(!d.delivery)CO.f='collect';
   if(A.user&&!O.loaded){try{O.mine=await D.mine();O.loaded=true;O.orderErr=false}catch(e){O.orderErr=true}}
   CO.here=null;
-  if(d.delivery){if(CO.shop.lat==null)CO.deliv={ok:false,why:'This shop has not set its location yet'};else if(!S.me)CO.deliv={ok:false,why:'Set your postcode to check delivery'};else{const mi=miles(S.me,CO.shop);CO.deliv={ok:mi<=(+d.delivery_radius_miles||0),mi,why:`You're ${mi.toFixed(1)} mi away; ${esc(CO.shop.name)} delivers within ${+d.delivery_radius_miles||0} mi`}}}
+  if(d.delivery){if(CO.shop.lat==null)CO.deliv={ok:false,why:'This shop has not set its location yet'};else if(!S.me)CO.deliv={ok:false,why:'Set your postcode to check delivery'};else{const mi=miles(S.me,CO.shop);CO.deliv={ok:mi<=(+d.delivery_radius_miles||0),mi,why:`You're ${mi.toFixed(1)} mi away; ${esc(CO.shop.name)} delivers within ${+d.delivery_radius_miles||0} mi`};
+    if(CO.deliv.ok)await Promise.race([addRoad(S.me),new Promise(r=>setTimeout(r,1500))])}}
   if(d.collect===false)CO.f=CO.deliv?.ok?'delivery':'collect';
   if(!(window.NBPay&&NBPay.shopReady(CO.shop)))CO.pay='shop';else if(!CO.pay||CO.f==='delivery')CO.pay='card';
   CO.reg=false;if(A.user&&CO.shop&&window.NBReg){try{CO.reg=!!await NBReg.get(CO.shop.id)}catch(_){CO.reg=false}}}
@@ -210,14 +224,14 @@ function payHold(r){const due=r.amount_due!=null?+r.amount_due:+r.total,ready=!!
   ${CO.err?`<div class="alert">${esc(CO.err)}</div>`:''}
   ${ready?`<button class="btn full big" type="button" data-o="paygo">Pay ${gbp(due)}</button>`:`<button class="btn full big" type="button" data-o="payretry">Try card payment again</button>`}
   <button class="btn ghost full" type="button" data-o="paylater" style="margin-top:8px">I'll finish the card in a moment</button>
-  <p class="hint c" style="margin:8px 0 0">We hold this order for 15 minutes. If the card isn’t finished by then, the order is cancelled and your items go back in your basket.</p></div></section>`}
+  <p class="hint c" style="margin:8px 0 0">If you choose “I'll finish the card in a moment”, we hold your order for 15 minutes. Finish paying from your order page before then, or the order is cancelled and your items go back in your basket.</p></div></section>`}
 V.checkout=function(){
   if(CO.paying)return payHold(CO.paying);
   if(!B().length)return V.basket();if(!CO.shop)return '<div class="empty">Loading…</div>';
   if(!A.user)return `<section class="sec narrow"><div class="sh"><h2>Checkout</h2></div><div class="noshops"><div class="ic">${svg('account')}</div><h4>Log in to place your order</h4><p>We need an account so you can track your order and the shop can contact you.</p><button class="btn" data-o="login">Log in or sign up</button></div></section>`;
   const s=CO.shop,d=s.delivery_options||{},shopFee=+(d.delivery_fee||0),welcome=CO.f==='delivery'&&welcomeOn(),fee=CO.f==='delivery'?(welcome?0:shopFee):0,u=window.CK?CK.get():{};
   const wbal=window.WAL&&A.user?+WAL.state.balance||0:0,wuse=CO.useW&&wbal>0?Math.min(wbal,sub()+fee):0,due=Math.max(0,sub()+fee-wuse);
-  const eta=CO.f==='delivery'&&CO.deliv?.ok&&CO.deliv.mi!=null?trip(CO.deliv.mi,d.prep_minutes):null;
+  const eta=CO.f==='delivery'&&CO.deliv?.ok&&CO.deliv.mi!=null?trip(roadOf(),d.prep_minutes):null;
   const slot=eta&&deliveryBy(s)==='shopnip'?deliveryWindows(s).find(w=>w.value===CO.window):null;
   let hs=window.ShopHours?ShopHours.status(s.opening_hours):null;{const dd=s.delivery_options||{};if(dd.closed_perm||dd.paused||dd.busy)hs=null}
   const openPhrase=hs&&!hs.unknown&&!hs.open?String(hs.label||'').replace(/^Opens\s+(?:at\s+)?/,''):'';
@@ -237,13 +251,14 @@ V.checkout=function(){
   ${windowPicker()}
   ${CO.f==='delivery'&&deliveryBy(s)==='shop'?'<p class="hint">The shop will deliver your order with their own drivers.</p>':''}
   <div class="panel"><h3 class="ft">Payment</h3>${payOptions(due)}${wbal>0?`<label class="wopt"><input type="checkbox" id="usewallet" ${CO.useW?'checked':''}><span><b>Use ShopNip wallet balance (${gbp(wbal)} available)</b><small>${CO.useW?gbp(wuse)+' from your ShopNip wallet'+(due>0?', '+gbp(due)+' left to pay':', nothing left to pay'):'Your ShopNip credit from refunds'}</small></span></label>`:''}</div>
-  </div><aside class="checkout-sum"><div class="panel"><h3 class="ft">Summary · ${esc(s.name)}</h3>${B().map(b=>`<div class="line"><span>${b.qty} × ${esc(b.name)}</span><span>${gbp(b.price*b.qty)}</span></div>`).join('')}
-   ${CO.f==='delivery'&&deliveryBy(s)==='shopnip'?`<div class="line"><span>Delivery window</span><b id="cowindow">${esc(CO.window||'Choose a window above')}</b></div>`:''}${eta?`<div class="line"><span>${deliveryBy(s)==='shopnip'&&slot?'Trip':'Promised by'}</span><b>${deliveryBy(s)==='shopnip'&&slot?hmOf(windowEnd(slot)):eta.hm}</b></div><p class="hint">${CO.deliv.mi.toFixed(1)} miles from the shop. ${eta.prep} min to pack and ${eta.travel} min to drive.${deliveryBy(s)==='shopnip'&&slot?' Promised by the end of the window you pick.':''}</p>`:''}<div class="line"><span>Subtotal</span><span>${gbp(sub())}</span></div>${welcome?(shopFee?`<div class="line"><span>Delivery</span><span><s>${gbp(shopFee)}</s></span></div>`:'')+`<div class="line"><span>Free delivery on your first order</span><b>Free</b></div>`:(fee?`<div class="line"><span>Delivery</span><span>${gbp(fee)}</span></div>`:'')}${wuse>0?`<div class="line"><span>Order total</span><span>${gbp(sub()+fee)}</span></div><div class="line wline"><span>ShopNip wallet</span><span>−${gbp(wuse)}</span></div>`:''}<div class="line tot"><b>Total to pay ${cardsOn()&&CO.pay==='card'?'by card':CO.f==='delivery'?'on delivery':'on collection'}</b><b>${gbp(due)}</b></div></div>
+  </div><aside class="checkout-sum"><div class="panel"><h3 class="ft">Summary · ${esc(s.name)}</h3>${B().map((b,i)=>`<div class="line coitem"><span class="coin">${esc(b.name)}<small>${gbp(+b.price||0)} each</small></span><span class="costep"><button type="button" data-o="codec" data-i="${i}" aria-label="Remove one ${esc(b.name)}">−</button><b>${b.qty}</b><button type="button" data-o="coinc" data-i="${i}" aria-label="Add one ${esc(b.name)}">+</button></span><span class="coamt">${gbp(b.price*b.qty)}</span></div>`).join('')}
+   ${CO.f==='delivery'&&deliveryBy(s)==='shopnip'?`<div class="line"><span>Delivery window</span><b id="cowindow">${esc(CO.window||'Choose a window above')}</b></div>`:''}${eta?`<div class="line"><span>${deliveryBy(s)==='shopnip'&&slot?'Trip':'Promised by'}</span><b${deliveryBy(s)==='shopnip'&&slot?'':' id="copromise"'}>${deliveryBy(s)==='shopnip'&&slot?hmOf(windowEnd(slot)):eta.hm}</b></div><p class="hint" id="coetahint"><span>${etaHint(eta)}</span>${deliveryBy(s)==='shopnip'&&slot?' Promised by the end of the window you pick.':''}</p>`:''}<div class="line"><span>Subtotal</span><span>${gbp(sub())}</span></div>${welcome?(shopFee?`<div class="line"><span>Delivery</span><span><s>${gbp(shopFee)}</s></span></div>`:'')+`<div class="line"><span>Free delivery on your first order</span><b>Free</b></div>`:(fee?`<div class="line"><span>Delivery</span><span>${gbp(fee)}</span></div>`:'')}${wuse>0?`<div class="line"><span>Order total</span><span>${gbp(sub()+fee)}</span></div><div class="line wline"><span>ShopNip wallet</span><span>−${gbp(wuse)}</span></div>`:''}<div class="line tot"><b>Total to pay ${cardsOn()&&CO.pay==='card'?'by card':CO.f==='delivery'?'on delivery':'on collection'}</b><b>${gbp(due)}</b></div></div>
   <button type="submit" class="btn full big placebtn" id="placebtn"${paused?' disabled':''}>${paused?(d&&d.closed_perm?'Shop permanently closed':'Shop temporarily closed'):`Place order · ${gbp(due)}`}</button><p class="hint c">By placing this order you agree to the <a href="/terms">Terms of Use</a>. The shop will confirm it, and you can cancel until it is accepted. After you order, the total can only go down.</p></aside></div>
   <div class="bk-bar checkout-bar" role="region" aria-label="Order total"><div class="bk-bar-in"><small>Total to pay</small><b>${gbp(due)}</b></div><button type="submit" class="btn big placebtn"${paused?' disabled':''}>${paused?(d&&d.closed_perm?'Shop permanently closed':'Shop temporarily closed'):`Place order · ${gbp(due)}`}</button></div></form></section>`};
 const fld=(id,l,a,v)=>`<label class="fl"><span>${l}</span><input id="${id}" ${a} value="${esc(v)}"></label>`;
 /* click & collect code: order number + PIN the customer quotes at the shop */
 const ccode=(o,big)=>o&&o.fulfilment!=='delivery'&&o.collection_pin?`<div class="ccode${big?' big':''}"><small>Show or say this at the shop</small><b>${esc(o.order_number)} · PIN ${esc(o.collection_pin)}</b><span>Bring this when you collect</span></div>`:'';
+if(!document.getElementById('cocss')){const st=document.createElement('style');st.id='cocss';st.textContent='.checkout-sum [hidden]{display:none!important}.checkout-sum .line.coitem{display:grid!important;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:10px}.coin{min-width:0;font-size:14px;line-height:1.3;color:#111827}.coin small{display:block;font-size:12px;color:#94A3B8;margin-top:2px}.costep{display:inline-flex;align-items:center;gap:2px;border:1px solid #E5E7EB;border-radius:999px;padding:2px;background:#fff}.costep button{width:28px;height:28px;border:0;border-radius:50%;background:#F1F5F4;color:#0F3D2E;font:700 16px/1 inherit;cursor:pointer;display:grid;place-items:center}.costep button:hover{background:#0F3D2E;color:#fff}.costep b{min-width:22px;text-align:center;font-size:13.5px}.checkout-sum .coamt{text-align:right;font-weight:600}';document.head.appendChild(st)}
 if(!document.getElementById('ccss')){const st=document.createElement('style');st.id='ccss';st.textContent='.ccode{margin:12px 0;padding:12px 14px;border:2px dashed #1f6f66;border-radius:14px;background:#effaf7;text-align:center}.ccode small{display:block;color:#475569;font-size:12px}.ccode b{display:block;font-size:20px;letter-spacing:.04em;color:#0f3d3a;margin:2px 0}.ccode span{font-size:12px;color:#64748b}.ccode.big b{font-size:28px}.ocard .ccode{margin:8px 0 0;padding:8px}.ocard .ccode b{font-size:16px}.oc-acts{display:flex;justify-content:flex-end;margin-top:8px}.p1-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:10px 0 6px}.p1-st{position:relative;text-align:center;font-size:11px;color:#64748b;font-weight:600}.p1-st:not(:last-child):after{content:"";position:absolute;top:10px;left:50%;width:100%;height:2px;background:#e2e8f0;z-index:0}.p1-st.done:not(:last-child):after{background:#0f766e}.p1-st i{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:#e2e8f0;color:#64748b;font-style:normal;font-size:11px;font-weight:800;margin-bottom:4px}.p1-st.done i,.p1-st.cur i{background:#0f766e;color:#fff}.p1-st.cur{color:#0f3d3a;font-weight:800}.p1-st.bad i{background:#b42318;color:#fff}.p1-st.bad{color:#b42318;font-weight:800}.proof-card{margin-top:12px;padding:12px 14px;border:1px solid #d1fae5;border-radius:14px;background:#f0fdf4}.proof-card h4{margin:0 0 8px;font-size:14px;color:#065f46}.proof-card img{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}.proof-card p{margin:4px 0;font-size:13px;color:#1e293b}';document.head.appendChild(st)}
 window.P3CODE=ccode;
 V.placed=function(r){const o=livePlaced(r),shop=O.lastShop||(o.shops&&o.shops.name)||'The shop',waiting=o.status==='placed',needCard=cardTodo(o),ended=['rejected','cancelled'].includes(o.status);
@@ -359,6 +374,9 @@ function startLive(){if(A.user&&window.REL&&REL.startClocks)REL.startClocks(()=>
 
 // ---------- actions ----------
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]');if(!el)return;e.preventDefault();const a=el.dataset.o,i=+el.dataset.i;
+  if(a==='coinc'||a==='codec'){const b=B()[i];if(!b)return;if(a==='coinc'){if(b.stock!=null&&b.qty>=b.stock)return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();
+    const keep={},y=scrollY;document.querySelectorAll('form[data-form=order] input[id],form[data-form=order] textarea[id]').forEach(x=>{if(!['checkbox','radio','file'].includes(x.type))keep[x.id]=x.value});
+    render();Object.entries(keep).forEach(([id,v])=>{const x=document.getElementById(id);if(x&&x.value!==v)x.value=v});scrollTo(0,y);return}
   if(a==='inc'||a==='dec'){const b=B()[i];if(a==='inc'){if(b.stock!=null&&b.qty>=b.stock)return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();return render()}
   if(a==='rm'){if(B()[i])B().splice(i,1);saveB();return render()}
   if(a==='clear'){S.basket=[];saveB();return render()}
@@ -371,7 +389,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
     navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude;let pc=S.pc||'';
       try{const j=await fetch('https://api.postcodes.io/postcodes?lon='+lng+'&lat='+lat+'&limit=1').then(r=>r.json());if(j.result&&j.result[0])pc=j.result[0].postcode}catch(_){}
       CO.here={lat,lng,pc,src:'device'};if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat,lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away; ${CO.shop.name} delivers within ${rad} mi`}}
-      render()},()=>toast('We could not get your location. Type your postcode instead.'));return}
+      render();addRoad({lat,lng})},()=>toast('We could not get your location. Type your postcode instead.'));return}
   if(a==='payretry'){const r=CO.paying;if(!r||!window.NBPay)return;el.disabled=true;CO.err='';
     try{const pi=await NBPay.start(r);if(!pi||!pi.client_secret)throw new Error('Could not start the card payment');r.client_secret=pi.client_secret;CO.paying=Object.assign({},r);route('checkout')}
     catch(err){CO.err=err.message||String(err);el.disabled=false;render()}return}
@@ -399,7 +417,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
 });
 document.addEventListener('change',e=>{if(e.target.id==='c_window'){CO.window=e.target.value;const t=$('#cowindow');if(t)t.textContent=CO.window||'Choose a window above';return}if(e.target.name==='ful'){CO.f=e.target.value;CO.window='';if(CO.f==='delivery'&&cardsOn())CO.pay='card';render()}if(e.target.name==='pay'){CO.pay=e.target.value;render()}if(e.target.id==='usewallet'){CO.useW=e.target.checked;render()}
   if(e.target.id==='c_pc'){const v=e.target.value.trim();if(CO.here?.src==='device'&&CO.here.pc&&v.replace(/\s/g,'').toUpperCase()===CO.here.pc.replace(/\s/g,'').toUpperCase())return;
-    lookupPostcode(v).then(g=>{CO.here={lat:g.lat,lng:g.lng,pc:g.pc,src:'postcode'};if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat:g.lat,lng:g.lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away`}}if(cur[0]==='checkout')render()}).catch(()=>{})}});
+    lookupPostcode(v).then(g=>{CO.here={lat:g.lat,lng:g.lng,pc:g.pc,src:'postcode'};if(CO.shop&&CO.shop.lat!=null){const mi=miles({lat:g.lat,lng:g.lng},CO.shop),rad=+(CO.shop.delivery_options?.delivery_radius_miles||0);CO.deliv={ok:mi<=rad,mi,why:`You're ${mi.toFixed(1)} mi away`}}if(cur[0]==='checkout'){render();addRoad({lat:g.lat,lng:g.lng})}}).catch(()=>{})}});
 document.addEventListener('submit',async e=>{const form=e.target&&e.target.closest?e.target.closest('[data-form="order"]'):(e.target&&e.target.dataset&&e.target.dataset.form==='order'?e.target:null);if(!form)return;e.preventDefault();e.stopImmediatePropagation();
   if(CO.paying)return;
   const v=id=>($('#'+id)?.value||'').trim(),dueLabel=()=>{const d=Math.max(0,sub()+(CO.f==='delivery'?+(CO.shop?.delivery_options?.delivery_fee||0):0)-(CO.useW&&window.WAL?Math.min(+WAL.state.balance||0,sub()+(CO.f==='delivery'?+(CO.shop?.delivery_options?.delivery_fee||0):0)):0));return `Place order · ${gbp(d)}`};

@@ -1,20 +1,23 @@
 const assert=require('assert');
 const M=require('./master-cats.js');
 
-assert.strictEqual(M.TREE.length,11);
-assert.deepStrictEqual(M.TREE.map(c=>c.slug),[
-  'groceries-snacks','drinks-chilled','alcohol','tobacco-vapes','stationery-office',
-  'cards-gifts-party','household-cleaning','health-beauty','hardware-diy','pet-baby','other'
-]);
-assert.strictEqual(M.TREE.find(c=>c.slug==='alcohol').age_restricted,true);
-assert.strictEqual(M.TREE.find(c=>c.slug==='tobacco-vapes').age_restricted,true);
-assert.strictEqual(M.guessCat('Coca-Cola Original 500ml Soft drinks'),'drinks-chilled');
-assert.strictEqual(M.guessCat('Stella Artois lager 4 pack'),'alcohol');
+assert.strictEqual(M.TREE.length,25);
+assert.strictEqual(M.TREE[M.TREE.length-1].slug,'other');
+for(const s of ['beer-cider','wine','spirits','tobacco-vapes'])assert.strictEqual(M.TREE.find(c=>c.slug===s).age_restricted,true,s);
+assert.strictEqual(M.TREE.find(c=>c.slug==='stationery-office').age_restricted,false);
+assert.strictEqual(M.guessCat('Coca-Cola Original 500ml Soft drinks'),'soft-drinks');
+assert.strictEqual(M.guessCat('Stella Artois lager 4 pack'),'beer-cider');
 assert.strictEqual(M.guessCat('Elf Bar disposable vape'),'tobacco-vapes');
 assert.strictEqual(M.guessCat('Tiger A4 refill pad Stationery'),'stationery-office');
-assert.strictEqual(M.resolve({category:'Packaging & Mailing',name:'Bubble wrap'}).cat,'stationery-office');
+assert.strictEqual(M.guessCat('Maynards Wine Gums 190g'),'chocolate-sweets');
+assert.strictEqual(M.resolve({category:'Packaging & Mailing',name:'Bubble wrap'}).cat,'packaging-post');
+assert.strictEqual(M.canonCat('alcohol'),'beer-cider');
+assert.strictEqual(M.canonCat('groceries-snacks'),'food-cupboard');
+assert.strictEqual(M.isAlcohol('wine'),true);
+assert.strictEqual(M.isAlcohol('tobacco-vapes'),false);
+assert.strictEqual(M.listingRestricted({master_category_slug:'wine',name:'Merlot'}),true);
 assert.strictEqual(M.listingRestricted({master_category_slug:'alcohol',name:'Wine'}),true);
-assert.strictEqual(M.shopCanList({alcohol_enabled:false},'alcohol').ok,false);
-assert.strictEqual(M.shopCanList({alcohol_enabled:true,licence_declaration_accepted:true},'alcohol').ok,true);
+assert.strictEqual(M.shopCanList({alcohol_enabled:false},'beer-cider').ok,false);
+assert.strictEqual(M.shopCanList({alcohol_enabled:true,licence_declaration_accepted:true},'spirits').ok,true);
 assert.strictEqual(M.shopCanList({},'stationery-office').ok,true);
 console.log('master-cats.test.js ok');

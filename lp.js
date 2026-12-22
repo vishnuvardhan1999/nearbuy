@@ -19,6 +19,12 @@ function guess(name,cat){const t=(' '+(name||'')+' '+(cat||'')+' ').toLowerCase(
   if(/(^|[^a-z])(lighter refill|butane|lighter gas|knife|knives|razor blades?|craft blades?|stanley blades?)([^a-z]|$)/.test(t))return 'knife';
   return null}
 const forced=k=>['alcohol','tobacco','vape','knife'].includes(k);
+const MCx=()=>window.MasterCats&&MasterCats.pairOptionsHTML?MasterCats:null;
+const isAlc=c=>!!c&&(MCx()?MasterCats.isAlcohol(c):c==='alcohol');
+/* Category picker: "cat/sub", pre-filled from the title until the seller changes it. */
+function catPick(name,hint){const M=MCx();if(!M)return;const el=document.getElementById('lp_cat');if(!el||el.dataset.touched)return;
+  const r=M.resolve({name:name||'',category:hint||''});el.value=r.cat+'/'+r.sub}
+function catText(){const el=document.getElementById('lp_cat');if(!el)return '';const v=el.value||'';if(!MCx()||!v.includes('/'))return v;const [c,s]=v.split('/');return MasterCats.subName(c,s)+' '+MasterCats.catName(c)}
 const C25='Age-restricted: ID may be checked (Challenge 25)';
 const css=`.lp-agree{display:flex;gap:10px;align-items:flex-start;margin:6px 0 12px;font-size:14px;text-align:left}.lp-agree input{width:20px;height:20px;margin-top:1px;flex:none}
 .lp-terms{align-items:center;flex-wrap:wrap}.lp-terms .lp-agree{margin:8px 0}
@@ -102,11 +108,12 @@ function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
    <div class="lp-shot"><img id="lp_prev" alt="" hidden><label class="btn lg" style="width:100%">📷 Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="mut" style="font-size:13px;cursor:pointer;text-decoration:underline">or choose from gallery<input type="file" accept="image/*" id="lp_file" hidden></label><p class="mut" id="lp_msg" style="margin:0">Snap the front of the pack. We'll fill in the title.</p></div>
    <label class="fld"><span>Title</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
    <div class="row2"><label class="fld"><span>Price (£)</span><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
+   ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the title, change it if it’s wrong)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous')}</select></label>`:''}
    <div class="alert" id="lp_err" role="alert" hidden></div>
    <button class="btn coral lg" type="submit" style="width:100%">Add product</button>
    <details id="lp_more"><summary class="mut" style="cursor:pointer;font-size:13px">More options (barcode, category, 18+)</summary><div class="lp-own" style="margin-top:10px">
    <label class="fld"><span>Barcode</span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
-   <label class="fld"><span>Category</span><select name="category" id="lp_cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+   ${MCx()?'':`<label class="fld"><span>Category</span><select name="category" id="lp_cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`}
    <label class="tg"><span><b>Age-restricted (18+)</b><small id="lp_agehint">Alcohol, tobacco, vapes, lighter refills and blades. Customers confirm they're 18+ and you check ID.</small></span><span class="sw"><input type="checkbox" name="age" id="lp_age"><i></i></span></label>
    <label class="fld" id="lp_kindw" hidden><span>Type</span><select name="age_kind" id="lp_kind">${Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <label class="tg"><span><b>Show in my shop now</b><small>${termsOk()?'Customers can order it straight away.':'Accept the seller terms first. Until then it is saved as hidden.'}</small></span><span class="sw"><input type="checkbox" name="live" ${termsOk()?'checked':''}><i></i></span></label>
@@ -118,9 +125,10 @@ function setAge(kind){const a=document.getElementById('lp_age'),k=document.getEl
   else{w.hidden=!a.checked}}
 function fill(r){if(!r)return;const n=document.getElementById('lp_name');if(!n)return;
   if(r.title&&(!n.value||n.value===OWN.auto)){n.value=r.title;OWN.auto=r.title}
-  if(r.category&&CATS.includes(r.category))document.getElementById('lp_cat').value=r.category;
+  if(MCx())catPick(n.value,r.category);
+  else if(r.category&&CATS.includes(r.category))document.getElementById('lp_cat').value=r.category;
   if(r.barcode&&!document.getElementById('lp_bc').value)document.getElementById('lp_bc').value=r.barcode;
-  setAge(r.age_kind||guess(n.value,document.getElementById('lp_cat').value))}
+  setAge(r.age_kind||guess(n.value,catText()))}
 async function lookup(body){if(MOCK)return null;try{const {data,error}=await sb.functions.invoke('product-from-photo',{body});if(error||!data||data.error)return null;return data}catch(_){return null}}
 async function onPhoto(file){const msg=document.getElementById('lp_msg');if(!file||!OWN)return;if(file.size>15e6)return msg.textContent='That photo is too large. Try another.';
   msg.textContent='Reading the photo…';
@@ -137,17 +145,20 @@ async function saveOwn(f){const F=new FormData(f),err=document.getElementById('l
   if(bc&&D.L.some(l=>l.barcode===bc||l.sku===bc))return fail('This barcode is already in your shop. Find it under Products to change its price or stock.');
   const age=!!F.get('age'),kind=age?String(F.get('age_kind')||'other'):null;let live=!!F.get('live');const notes=[];
   if(live&&!termsOk()){live=false;notes.push('Saved as hidden. Accept the seller terms to switch it live.')}
-  const mcat=document.getElementById('lp_mcat')?.value||'';
-  if(live&&(kind==='alcohol'||mcat==='alcohol')&&!licOk()){live=false;notes.push('Saved as hidden. Enable alcohol and accept the licence declaration in Settings.')}
+  const pair=String(F.get('mcatpair')||'');const [pCat,pSub]=pair.includes('/')?pair.split('/'):['',''];
+  const mcat=pCat||document.getElementById('lp_mcat')?.value||'';
+  if(live&&(kind==='alcohol'||isAlc(mcat))&&!licOk()){live=false;notes.push('Saved as hidden. Enable alcohol and accept the licence declaration in Settings.')}
   if(live&&(mcat==='tobacco-vapes'||kind==='tobacco'||kind==='vape')&&!(D.shop.tobacco_vapes_enabled&&(D.shop.licence_declaration_accepted||D.shop.licence_declaration_accepted_at||D.shop.alcohol_licence_confirmed_at))){live=false;notes.push('Saved as hidden. Enable tobacco & vapes and accept the licence declaration in Settings.')}
   b.disabled=true;b.textContent='Adding…';
   try{let image=null;if(OWN&&OWN.blob)image=await API.upload(new File([OWN.blob],'product.jpg',{type:'image/jpeg'}),'product');
     if(!image&&window._snpPhoto)image=window._snpPhoto;
-    const msub=String(F.get('subcategory')||''),shelf=String(F.get('shelf_id')||'')||null;
+    const msub=pSub||String(F.get('subcategory')||''),shelf=String(F.get('shelf_id')||'')||null;
     const mcatSave=String(F.get('master_category')||mcat||'');
-    const catLabel=(window.MasterCats&&mcatSave)?MasterCats.catName(mcatSave):String(F.get('category')||'Other');
-    const row={shop_id:D.shop.id,sku:'OWN-'+shortId(),name,image,category:catLabel,trade_price:null,retail_price:price,stock,active:live,source:'own',age_restricted:age||(window.MasterCats&&MasterCats.isAgeRestrictedCat(mcatSave)),age_kind:kind,barcode:bc||null,master_category_slug:mcatSave||null,subcategory_slug:msub||null,shelf_id:shelf};
-    let l;try{l=await API.addListing({...row})}catch(e){if(!missingCol(e)&&!/master_|shelf_|subcategory/i.test(e.message||''))throw e;const r2={...row};delete r2.age_restricted;delete r2.age_kind;delete r2.barcode;delete r2.master_category_slug;delete r2.subcategory_slug;delete r2.shelf_id;l=await API.addListing(r2)}
+    const catLabel=(window.MasterCats&&mcatSave)?(msub&&MasterCats.subName(mcatSave,msub))||MasterCats.catName(mcatSave):String(F.get('category')||'Other');
+    const touched=!!document.getElementById('lp_cat')?.dataset.touched;
+    const row={shop_id:D.shop.id,sku:'OWN-'+shortId(),name,image,category:catLabel,trade_price:null,retail_price:price,stock,active:live,source:'own',age_restricted:age||(window.MasterCats&&MasterCats.isAgeRestrictedCat(mcatSave)),age_kind:kind,barcode:bc||null,master_category_slug:mcatSave||null,subcategory_slug:msub||null,category_source:mcatSave?(touched?'manual':'auto'):null};
+    if(shelf)row.shelf_id=shelf;
+    let l;try{l=await API.addListing({...row})}catch(e){if(!missingCol(e)&&!/master_|shelf_|subcategory|category_source/i.test(e.message||''))throw e;const r2={...row};delete r2.age_restricted;delete r2.age_kind;delete r2.barcode;delete r2.master_category_slug;delete r2.subcategory_slug;delete r2.shelf_id;delete r2.category_source;l=await API.addListing(r2)}
     D.L.unshift({...row,...l});closeMod();toast(notes[0]||(live?'Added and live in your shop':'Added as hidden'));rr()}
   catch(e){b.disabled=false;b.textContent='Add product';fail(e.message||'Could not add the product')}}
 
@@ -209,15 +220,15 @@ addEventListener('change',e=>{const t=e.target;
     const stop=m=>{e.stopImmediatePropagation();t.checked=false;toast(m)};
     if(!termsOk()){stop('Accept the seller terms first. It’s at the top of this page.');document.getElementById('lpterms')?.scrollIntoView({behavior:'smooth',block:'center'});return}
     if(l&&!(+l.retail_price>0))return stop('Set a price above £0 before switching this live');
-    if(l&&(l.age_kind==='alcohol'||l.master_category_slug==='alcohol')&&!licOk())return stop('Enable alcohol and accept the licence declaration in Settings before selling alcohol');
+    if(l&&(l.age_kind==='alcohol'||isAlc(l.master_category_slug))&&!licOk())return stop('Enable alcohol and accept the licence declaration in Settings before selling alcohol');
     if(l&&(l.master_category_slug==='tobacco-vapes'||l.age_kind==='tobacco'||l.age_kind==='vape')&&!(D.shop.tobacco_vapes_enabled&&(D.shop.licence_declaration_accepted||D.shop.licence_declaration_accepted_at)))return stop('Enable tobacco & vapes and accept the licence declaration in Settings first');
     return}
   if(t.dataset&&t.dataset.lpPhoto){e.stopImmediatePropagation();onListingPhoto(t);return}
   if(t.id==='lp_cam'||t.id==='lp_file'){onPhoto(t.files&&t.files[0]);return}
   if(t.id==='lp_age'){setAge(t.checked?(document.getElementById('lp_kind').value||'other'):null);return}
-  if(t.id==='lp_cat'){const n=document.getElementById('lp_name');const k=guess(n&&n.value,t.value);if(k)setAge(k);return}
+  if(t.id==='lp_cat'){t.dataset.touched='1';const n=document.getElementById('lp_name');const k=guess(n&&n.value,catText());if(k)setAge(k);return}
   if(t.id==='lp_bc'){const v=t.value.replace(/\D/g,'');t.value=v;const n=document.getElementById('lp_name');if(v.length>=8&&n&&!n.value){document.getElementById('lp_msg').textContent='Looking up the barcode…';lookup({barcode:v}).then(r=>{if(r&&r.title){fill(r);document.getElementById('lp_msg').textContent='Title filled in from the barcode. Check it, then add your price.'}else document.getElementById('lp_msg').textContent='Barcode not found. Type the title below.'})}}},true);
-addEventListener('input',e=>{if(e.target.id==='lp_name'&&!document.getElementById('lp_age').checked){const k=guess(e.target.value,document.getElementById('lp_cat').value);if(k)setAge(k)}},true);
+addEventListener('input',e=>{if(e.target.id!=='lp_name')return;catPick(e.target.value);if(!document.getElementById('lp_age').checked){const k=guess(e.target.value,catText());if(k)setAge(k)}},true);
 addEventListener('submit',e=>{if(e.target.id==='lpownf'){e.preventDefault();e.stopImmediatePropagation();saveOwn(e.target)}},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('lpmod'))closeMod()});
 }

@@ -280,7 +280,7 @@ function ptsCard(){const s=D.shop;if(!s)return '';loadPts();const p=W.pts,goal=1
 function unfinishedCard(){const s=D.shop;if(!s||s.status!=='pending')return '';
   if(s.stripe_account_id)return '';
   return `<div class="bnr" id="wizresume">${svg('alert')}<div style="flex:1"><b>Finish setting up your shop</b>Add your bank account with Stripe for card payouts and check your Direct Debit step. <a href="#onboarding">Continue setup</a></div></div>`}
-['overview','restock'].forEach(k=>{const f=S.PAGES[k];if(!f)return;S.PAGES[k]=function(...a){const h=f.apply(this,a);if(!D.shop)return h;return (k==='overview'?unfinishedCard():'')+ptsCard()+h}});
+['overview','restock'].forEach(k=>{const f=S.PAGES[k];if(!f)return;S.PAGES[k]=function(...a){const h=f.apply(this,a);if(!D.shop)return h;return k==='overview'?unfinishedCard()+h+ptsCard():ptsCard()+h}});
 
 window.NBWizard={W,takeover};
 })();

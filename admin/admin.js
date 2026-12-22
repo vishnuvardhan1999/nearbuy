@@ -24,7 +24,8 @@ const I={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="
  check:'<path d="m5 12 5 5L20 7"/>',alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',ext:'<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',dl:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',truck:'<path d="M1 4h13v12H1zM14 9h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/>',
- clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+ up:'<path d="m18 15-6-6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]||''}</svg>`;
 const SST={pending:['Pending','p-warn'],approved:['Approved','p-ok'],rejected:['Rejected','p-bad'],suspended:['Suspended','p-off']};
 const OST={placed:['New','p-warn'],accepted:['Accepted','p-info'],picking:['Picking','p-info'],ready:['Ready','p-info'],out_for_delivery:['Out for delivery','p-info'],completed:['Completed','p-ok'],cancelled:['Cancelled','p-off'],rejected:['Rejected','p-bad']};
@@ -93,6 +94,13 @@ const API=MOCK?{
   async pinShop(id,lat,lng){Object.assign(M.shops.find(s=>s.id===id),{lat,lng,location_source:'postcode',location_set_at:new Date().toISOString()})},
   async savePromo(p){if(p.id)Object.assign(M.promos.find(x=>x.id===p.id),p);else M.promos.unshift({...p,id:'p'+Date.now(),created_at:new Date().toISOString()})},
   async delPromo(id){M.promos=M.promos.filter(p=>p.id!==id)},async upload(f){return URL.createObjectURL(f)},
+  async categories(){return (M.cats=M.cats||[]).slice()},
+  async catAdd(r){const row={id:'c'+Date.now()+Math.random().toString(36).slice(2,6),active:true,age_restricted:false,sort:0,parent_id:null,...r};(M.cats=M.cats||[]).push(row);return row},
+  async catSave(id,ch){M.cats=(M.cats||[]).map(c=>c.id===id?{...c,...ch}:c)},
+  async catDel(id){M.cats=(M.cats||[]).filter(c=>c.id!==id&&c.parent_id!==id)},
+  async catLabels(){return M.clabels=M.clabels||[{label:'MISCELLANEOUS STATIONERY',source:'miscellaneous stationery',products:97,live:90,map_cat:null,map_sub:null,placed:{'stationery-office/desk-essentials':21,'stationery-office/files-folders':19},samples:['SCISSORS - TIGER 16cm','STAPLES - TIGER 26/6']},
+    {label:'Notebooks',source:'notebooks',products:140,live:140,map_cat:'stationery-office',map_sub:'notebooks',placed:{'stationery-office/notebooks':140},samples:['Pukka Pad A4']}]},
+  async catMap(src,cat,sub){const r=(M.clabels||[]).find(x=>x.source===src);if(r){r.map_cat=cat||null;r.map_sub=sub||null}return r?r.products:0},
   async bannerRequests(){return M.breqs||[]},
   async approveBannerReq(r){M.breqs=(M.breqs||[]).map(x=>x.id===r.id?{...x,status:'approved'}:x);M.promos.unshift({id:'p'+Date.now(),type:'banner',placement:'hero',shop_id:r.shop_id,title:r.title,subtitle:r.subtitle,cta:r.cta||'Shop now',link:r.link||'all',image:r.image,theme:r.theme||'teal',priority:50,active:true,start_at:new Date().toISOString()})},
   async rejectBannerReq(id,reason){M.breqs=(M.breqs||[]).map(x=>x.id===id?{...x,status:'rejected',reject_reason:reason||null}:x)},
@@ -130,6 +138,12 @@ const API=MOCK?{
     if(error)throw error;return{reasonSaved:true}},
   async savePromo(p){const r={...p};delete r.id;const q=p.id?sb.from('promotions').update(r).eq('id',p.id):sb.from('promotions').insert(r);const {error}=await q;if(error)throw error},
   async delPromo(id){const {error}=await sb.from('promotions').delete().eq('id',id);if(error)throw error},
+  async categories(){const {data,error}=await sb.from('categories').select('*').order('sort').order('name');if(error)throw error;return data||[]},
+  async catAdd(r){const {data,error}=await sb.from('categories').insert(r).select().single();if(error)throw error;return data},
+  async catSave(id,ch){const {error}=await sb.from('categories').update(ch).eq('id',id);if(error)throw error},
+  async catDel(id){const {error}=await sb.from('categories').delete().eq('id',id);if(error)throw error},
+  async catLabels(){const {data,error}=await sb.rpc('admin_category_labels');if(error)throw error;return data||[]},
+  async catMap(src,cat,sub){const {data,error}=await sb.rpc('admin_map_category',{p_source:src,p_cat:cat||null,p_sub:sub||null});if(error)throw error;return data},
   async bannerRequests(){const {data,error}=await sb.from('shop_banner_requests').select('*').order('created_at',{ascending:false}).limit(100);if(error)return [];return data||[]},
   async approveBannerReq(r){
     const {error:e1}=await sb.from('promotions').insert({type:'banner',placement:'hero',shop_id:r.shop_id,title:r.title,subtitle:r.subtitle||null,cta:r.cta||'Shop now',link:r.link||'all',image:r.image||null,theme:r.theme||'teal',priority:50,active:true,start_at:new Date().toISOString()});
@@ -157,15 +171,15 @@ const API=MOCK?{
 };
 
 // =================== state ===================
-const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],breqs:[],subs:[],trade:new Set(),stats:null,
+const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],breqs:[],cats:[],subs:[],trade:new Set(),stats:null,
   imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',pf:'all',subq:'',drawer:null,promo:null,decide:null,wo:null}};
-const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
+const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],categories:['Categories','tag'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
 const page=()=>{const h=location.hash.slice(1);return PAGES[h]?h:'overview'};
 const shopById=id=>ST.shops.find(s=>s.id===id);
 const tradeOK=s=>!!s.bluepark_customer_email&&ST.trade.has(s.bluepark_customer_email.toLowerCase().trim());
 function estFee(o){if(!o||o.fulfilment!=='delivery'||DEAD.includes(o.status))return 0;if(typeof window.NBAdmin?.sellingFeeOf==='function')return window.NBAdmin.sellingFeeOf(o);const s=shopById(o.shop_id);return Math.round((+(o.subtotal||0))*(s&&tradeOK(s)?5:10))/100}
 async function loadAll(){const run=async(k,fn)=>{try{ST[k]=await fn();delete ST.err[k]}catch(e){ST.err[k]=e.message||String(e);console.warn('load '+k+':',ST.err[k])}};
-  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('breqs',API.bannerRequests),run('subs',API.subscribers),
+  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('breqs',API.bannerRequests),run('cats',API.categories),run('subs',API.subscribers),
     run('trade',async()=>new Set((await API.tradeEmails()).map(w=>String(w.trade_email||'').toLowerCase().trim()))),run('stats',API.stats)]);
   if(!(ST.trade instanceof Set))ST.trade=new Set();ST.loaded=true}
 
@@ -198,7 +212,7 @@ const pending=()=>ST.shops.filter(s=>s.status==='pending').length;
 function shell(){const p=page(),[title]=PAGES[p],u=ST.user;
   const nav=(k)=>{const [l,i]=PAGES[k];const n=k==='approvals'?pending():k==='support'?(+window.NBAdmin?.supportUnread?.()||0):0;return `<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${n?`<em>${n}</em>`:''}</a>`};
   return `<div class="L"><aside class="side" id="side"><a class="brand" href="#overview"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Admin</small></a>
-   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','billing','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Growth</div>${['promotions','subscribers'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
+   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','billing','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Catalogue</div>${nav('categories')}<div class="grp">Growth</div>${['promotions','subscribers'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
    <div class="me"><span class="av">${esc((u.email||'?')[0].toUpperCase())}</span><div><b>Administrator</b><small>${esc(u.email)}</small></div><button data-a="logout" title="Sign out" aria-label="Sign out">${svg('out')}</button></div></aside>
    <div class="scrim" data-a="menu"></div>
    <div class="main"><header class="top"><button class="ib menu-b" data-a="menu" aria-label="Open menu">${svg('menu')}</button><h1>${esc(title)}</h1>
@@ -387,22 +401,8 @@ V.orders=()=>{const u=ST.ui,O=filteredOrders(),tot=O.filter(alive).reduce((a,o)=
   <div class="card">${orderTable(O.slice(0,300))}${O.length>300?'<div class="mut" style="padding:12px 16px">Showing the first 300. Narrow the filters or export CSV.</div>':''}</div>`};
 
 // ---------- promotions ----------
-const SHOP_LINKS=[
-  ['','Pick a shop destination…'],
-  ['deals','Shop deals (/deals)'],
-  ['all','All products (/all)'],
-  ['cat:stationery-office','Category: Stationery & Office'],
-  ['cat:cards-gifts-party','Category: Cards, Gifts & Party'],
-  ['cat:groceries-snacks','Category: Groceries & Snacks'],
-  ['cat:drinks-chilled','Category: Drinks & Chilled'],
-  ['cat:household-cleaning','Category: Household & Cleaning'],
-  ['cat:health-beauty','Category: Health & Beauty'],
-  ['cat:hardware-diy','Category: Hardware & DIY'],
-  ['cat:pet-baby','Category: Pet & Baby'],
-  ['cat:alcohol','Category: Alcohol (18+)'],
-  ['cat:tobacco-vapes','Category: Tobacco & Vapes (18+)'],
-  ['cat:other','Category: Other Essentials']
-];
+const SHOP_LINKS={map:f=>[['','Pick a shop destination…'],['deals','Shop deals (/deals)'],['all','All products (/all)']]
+  .concat((ST.cats||[]).filter(c=>!c.parent_id&&c.active!==false).sort(catSort).map(c=>['cat:'+c.slug,'Category: '+c.name])).map(f)};
 V.promotions=()=>{const q=ST.ui.pq.toLowerCase(),pf=ST.ui.pf||'all',
   P=ST.promos.filter(p=>(pf==='all'||(pf==='shop'?p.type==='banner'&&!!p.shop_id:!(p.type==='banner'&&p.shop_id)))&&(!q||[p.title,p.subtitle,p.type,p.sku,shopById(p.shop_id)?.name].join(' ').toLowerCase().includes(q))),
   live=ST.promos.filter(p=>pState(p)[0]==='Live').length,
@@ -445,6 +445,69 @@ function promoModal(){const p=ST.ui.promo;if(!p)return '';const v=k=>esc(p[k]??'
    <div class="df">${p.id?`<button class="btn ghost danger" type="button" data-pd="${esc(p.id)}" style="margin-right:auto">Delete</button>`:''}<button class="btn ghost" type="button" data-a="close">Cancel</button><button class="btn" type="submit" ${ST.ui.busy?'disabled':''}>${ST.ui.busy?'Saving…':'Save promotion'}</button></div></form></div></div>`}
 
 // ---------- subscribers ----------
+const slugify=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+const catSort=(a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.name).localeCompare(String(b.name));
+V.categories=()=>{const C=ST.cats||[],tops=C.filter(c=>!c.parent_id).sort(catSort),subsOf=id=>C.filter(c=>c.parent_id===id).sort(catSort);
+  const nSub=C.filter(c=>c.parent_id).length,nOff=C.filter(c=>!c.active).length;
+  const card=t=>{const S=subsOf(t.id);return `<div class="card catc ${t.active?'':'off'}"><div class="catc-h"><div class="catc-t"><b>${esc(t.name)}</b><small>/${esc(t.slug)} · ${S.length} subcategor${S.length===1?'y':'ies'}${t.age_restricted?' · <span class="pill p-warn">18+</span>':''}${t.active?'':' · <span class="pill p-off">Hidden</span>'}</small></div>
+    <div class="catc-a"><button class="ib" data-cat="up" data-id="${esc(t.id)}" title="Move up" aria-label="Move ${esc(t.name)} up">${svg('up')}</button><button class="ib" data-cat="down" data-id="${esc(t.id)}" title="Move down" aria-label="Move ${esc(t.name)} down">${svg('down')}</button>
+    <button class="btn ghost sm" data-cat="age" data-id="${esc(t.id)}">${t.age_restricted?'18+ only':'All ages'}</button><button class="btn ghost sm" data-cat="toggle" data-id="${esc(t.id)}">${t.active?'Hide':'Show'}</button>
+    <button class="ib" data-cat="rename" data-id="${esc(t.id)}" title="Rename" aria-label="Rename ${esc(t.name)}">${svg('edit')}</button><button class="ib dng" data-cat="del" data-id="${esc(t.id)}" title="Delete" aria-label="Delete ${esc(t.name)}">${svg('trash')}</button></div></div>
+    <div class="catc-subs">${S.map(s=>`<span class="subchip ${s.active?'':'off'}"><span>${esc(s.name)}</span><button data-cat="rename" data-id="${esc(s.id)}" title="Rename" aria-label="Rename ${esc(s.name)}">${svg('edit')}</button><button data-cat="toggle" data-id="${esc(s.id)}" title="${s.active?'Hide':'Show'}">${s.active?'Hide':'Show'}</button><button data-cat="del" data-id="${esc(s.id)}" title="Delete" aria-label="Delete ${esc(s.name)}">×</button></span>`).join('')}
+    <span class="subadd"><input data-subnew="${esc(t.id)}" maxlength="60" placeholder="Add a subcategory" aria-label="New subcategory under ${esc(t.name)}"><button class="btn sm" data-cat="addsub" data-id="${esc(t.id)}">${svg('plus')}Add</button></span></div></div>`};
+  const tab=ST.ui.ctab||'tree';
+  const head=`<div class="ph"><div><h2>Categories</h2><p>The categories and subcategories shoppers browse. Products are filed into them automatically; sellers can change their own.</p></div>
+    <div class="acts">${C.length?'':`<button class="btn ghost" data-cat="seed">${svg('dl')}Import current ShopNip list</button>`}</div></div>
+  ${errBox('cats')}
+  <div class="pills cat-tabs" role="tablist"><button data-cat="tab" data-id="tree" class="pill ${tab==='tree'?'on':''}" aria-pressed="${tab==='tree'}">Category tree</button><button data-cat="tab" data-id="labels" class="pill ${tab==='labels'?'on':''}" aria-pressed="${tab==='labels'}">Shop labels</button></div>`;
+  if(tab==='labels')return head+catLabelsView();
+  return head+`
+  <div class="card cat-add"><input id="catnew" maxlength="60" placeholder="New category name, e.g. Pet &amp; Baby" aria-label="New category name"><button class="btn" data-cat="add">${svg('plus')}Add category</button></div>
+  <div class="cat-stats"><span><b>${tops.length}</b> categories</span><span><b>${nSub}</b> subcategories</span><span><b>${nOff}</b> hidden</span></div>
+  ${tops.length?tops.map(card).join(''):`<div class="card"><div class="empty-c">${svg('tag')}<b>No categories yet</b><p class="mut">Add your first category above, or import the current ShopNip list to start from it and edit later.</p></div></div>`}
+  <p class="mut cat-note">Renaming keeps the web address and every product’s place. Deleting a category sends its products back to automatic sorting.</p>`};
+function catPairs(cat,sub){const C=ST.cats||[];return C.filter(c=>!c.parent_id).sort(catSort).map(t=>`<optgroup label="${esc(t.name)}">${C.filter(c=>c.parent_id===t.id).sort(catSort).map(s=>`<option value="${esc(t.slug+'/'+s.slug)}"${t.slug===cat&&s.slug===sub?' selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}
+function catNameOf(k){const [c,s]=String(k||'').split('/'),C=ST.cats||[],t=C.find(x=>!x.parent_id&&x.slug===c),u=t&&C.find(x=>x.parent_id===t.id&&x.slug===s);return u?u.name:t?t.name:'Not sorted'}
+function catLabelsView(){
+  if(ST.labels===undefined){ST.labels=null;API.catLabels().then(r=>{ST.labels=r;delete ST.err.labels;render()}).catch(er=>{ST.labels=[];ST.err.labels=er.message||String(er);render()})}
+  if(!ST.labels)return `${errBox('labels')}<div class="card"><div class="empty-c"><b>Loading shop labels…</b></div></div>`;
+  const q=(ST.ui.clq||'').toLowerCase(),L=ST.labels.filter(r=>!q||String(r.label||'').toLowerCase().includes(q)),mapped=ST.labels.filter(r=>r.map_cat).length;
+  return `${errBox('labels')}<p class="mut" style="margin:4px 0 12px">Sellers and suppliers use their own labels, like “Parcel Tapes” or “MISCELLANEOUS STATIONERY”. Point a label at a subcategory and every product with that label moves there, now and in future. Labels left unmapped are sorted product by product from the name. A seller’s own choice is never changed.</p>
+  <div class="bar"><div class="sbox">${svg('search')}<input class="inp" id="clq" type="search" placeholder="Search labels…" value="${esc(ST.ui.clq||'')}" aria-label="Search labels"></div><span class="mut">${mapped} of ${ST.labels.length} labels mapped</span></div>
+  <div class="card"><div class="tw"><table class="t cat-lbl"><thead><tr><th>Shop label</th><th class="num">Products</th><th>Where they are now</th><th>Map to</th></tr></thead><tbody>
+  ${L.map(r=>{const placed=Object.entries(r.placed||{}).sort((a,b)=>b[1]-a[1]);return `<tr><td><b>${esc(r.label||'(no label)')}</b><small class="mut">${esc((r.samples||[]).slice(0,2).join(' · '))}</small></td>
+    <td class="num">${r.products}<small class="mut">${r.live} live</small></td>
+    <td><div class="cat-placed">${placed.slice(0,3).map(([k,n])=>`<span>${esc(catNameOf(k))} <b>${n}</b></span>`).join('')}${placed.length>3?`<span class="mut">+${placed.length-3} more</span>`:''}</div></td>
+    <td>${r.source?`<select data-cmap="${esc(r.source)}" aria-label="Map ${esc(r.label)}"><option value="">Not mapped: sort by product name</option>${catPairs(r.map_cat,r.map_sub)}</select>`:'<span class="mut">Products without a label</span>'}</td></tr>`}).join('')}
+  </tbody></table></div></div>`}
+document.addEventListener('change',async e=>{const t=e.target;if(!t.matches||!t.matches('[data-cmap]'))return;const [c,s]=String(t.value).split('/');t.disabled=true;
+  try{const n=await API.catMap(t.dataset.cmap,c||null,s||null);toast(c?`${n} product${n===1?'':'s'} moved to ${catNameOf(t.value)}`:'Mapping removed. Those products are sorted by name again');ST.labels=undefined;render()}
+  catch(er){t.disabled=false;toast(er.message||'Could not save')}});
+document.addEventListener('input',e=>{if(e.target.id!=='clq')return;ST.ui.clq=e.target.value;clearTimeout(window._clqT);window._clqT=setTimeout(()=>{const p=e.target.selectionStart;render();const i=document.getElementById('clq');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(_){}}},200)});
+async function catReload(){try{ST.cats=await API.categories();delete ST.err.cats}catch(er){ST.err.cats=er.message||String(er)}render()}
+async function catSeed(){if(!window.MasterCats){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='/master-cats.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the current category list'));document.head.appendChild(s)})}
+  const T=(window.MasterCats&&MasterCats.TREE)||[];if(!T.length)throw new Error('The current category list is empty');
+  for(let i=0;i<T.length;i++){const t=T[i],top=await API.catAdd({name:t.name,slug:t.slug,sort:i,age_restricted:!!t.age_restricted,parent_id:null});
+    await Promise.all((t.subs||[]).map(([slug,name],k)=>API.catAdd({name,slug,sort:k,parent_id:top.id,age_restricted:!!t.age_restricted})))}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-cat]');if(!b||page()!=='categories')return;e.preventDefault();e.stopPropagation();
+  const a=b.dataset.cat,id=b.dataset.id,C=ST.cats||[],c=C.find(x=>x.id===id);
+  if(a==='tab'){ST.ui.ctab=id;return render()}
+  try{
+    if(a==='seed'){if(C.length)return;if(!confirm('Import the current ShopNip categories and subcategories? You can edit or delete them afterwards.'))return;b.disabled=true;toast('Importing…');await catSeed();toast('Categories imported');return catReload()}
+    if(a==='add'||a==='addsub'){const inp=a==='add'?$('#catnew'):document.querySelector(`[data-subnew="${CSS.escape(id)}"]`),name=(inp&&inp.value||'').trim();if(!name)return toast('Type a name first');
+      const slug=slugify(name),parent=a==='addsub'?id:null;if(!slug)return toast('Use letters or numbers in the name');
+      if(C.some(x=>(x.parent_id||null)===parent&&x.slug===slug))return toast('That name already exists here');
+      const sib=C.filter(x=>(x.parent_id||null)===parent),pc=parent&&C.find(x=>x.id===parent);
+      await API.catAdd({name,slug,parent_id:parent,sort:sib.length?Math.max(...sib.map(x=>+x.sort||0))+1:0,age_restricted:!!(pc&&pc.age_restricted)});toast(parent?'Subcategory added':'Category added');return catReload()}
+    if(!c)return;
+    if(a==='rename'){const v=prompt('New name',c.name);if(v==null||!v.trim()||v.trim()===c.name)return;await API.catSave(id,{name:v.trim().slice(0,60)});toast('Renamed');return catReload()}
+    if(a==='toggle'){await API.catSave(id,{active:!c.active});toast(c.active?'Hidden from shoppers':'Visible to shoppers');return catReload()}
+    if(a==='age'){await API.catSave(id,{age_restricted:!c.age_restricted});toast(c.age_restricted?'Marked for all ages':'Marked 18+ only');return catReload()}
+    if(a==='del'){const n=C.filter(x=>x.parent_id===id).length;if(!confirm(`Delete “${c.name}”${n?` and its ${n} subcategor${n===1?'y':'ies'}`:''}? This cannot be undone.`))return;await API.catDel(id);toast('Deleted');return catReload()}
+    if(a==='up'||a==='down'){const sib=C.filter(x=>(x.parent_id||null)===(c.parent_id||null)).sort(catSort),i=sib.indexOf(c),j=a==='up'?i-1:i+1;if(j<0||j>=sib.length)return;
+      [sib[i],sib[j]]=[sib[j],sib[i]];await Promise.all(sib.map((x,k)=>(+x.sort||0)===k?null:API.catSave(x.id,{sort:k})).filter(Boolean));return catReload()}
+  }catch(er){toast(er.message||'Could not save');b.disabled=false}},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||page()!=='categories')return;const t=e.target;if(t.id==='catnew'){e.preventDefault();$('[data-cat="add"]')?.click()}else if(t.dataset&&t.dataset.subnew){e.preventDefault();document.querySelector(`[data-cat="addsub"][data-id="${CSS.escape(t.dataset.subnew)}"]`)?.click()}});
 V.subscribers=()=>{if(ST.err.subs)return `<div class="ph"><div><h2>Subscribers</h2></div></div><div class="msg err">${esc(ST.err.subs)}</div><div class="card ph-card"><p class="mut">Subscribers are readable only by admins (policy “subscribers admin read” in migration_004_promos.sql). Check that migration ran and that your email is in the admins table.</p></div>`;
   const q=ST.ui.subq.toLowerCase(),A=ST.subs.filter(s=>!q||[s.email,s.postcode,s.source].join(' ').toLowerCase().includes(q)),w=ST.subs.filter(s=>Date.parse(s.created_at)>=Date.now()-7*864e5).length;
   const src=Object.entries(ST.subs.reduce((m,s)=>(m[s.source||'unknown']=(m[s.source||'unknown']||0)+1,m),{})).sort((a,b)=>b[1]-a[1]);

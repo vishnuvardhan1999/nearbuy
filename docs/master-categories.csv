@@ -1,0 +1,172 @@
+﻿Category #,Category,Category slug,18+,Sub #,Subcategory,Subcategory slug,Age check,Seller labels mapped here
+1,Fruit & Veg,fruit-veg,,1,Fresh Fruit,fresh-fruit,,
+1,Fruit & Veg,fruit-veg,,2,Fresh Vegetables,fresh-veg,,
+1,Fruit & Veg,fruit-veg,,3,Salad & Herbs,salad-herbs,,
+1,Fruit & Veg,fruit-veg,,4,"Potatoes, Onions & Garlic",potatoes-onions,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,1,Milk,milk,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,2,Plant Milk & Dairy-Free,plant-based-dairy,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,3,Cheese,cheese,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,4,Yoghurts & Desserts,yoghurts-desserts,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,5,"Butter, Spreads & Cream",cream-butter,,
+2,"Milk, Dairy & Eggs",milk-dairy-eggs,,6,Eggs,eggs,,
+3,"Meat, Fish & Deli",meat-fish,,1,Fresh Meat & Poultry,fresh-meat-poultry,,
+3,"Meat, Fish & Deli",meat-fish,,2,Bacon & Sausages,bacon-sausages,,
+3,"Meat, Fish & Deli",meat-fish,,3,Cooked Meats & Deli,cooked-meats,,
+3,"Meat, Fish & Deli",meat-fish,,4,Fish & Seafood,fish-seafood,,
+3,"Meat, Fish & Deli",meat-fish,,5,Meat-Free & Vegan,meat-free,,
+4,Food to Go & Ready Meals,food-to-go,,1,Sandwiches & Wraps,sandwiches-wraps,,
+4,Food to Go & Ready Meals,food-to-go,,2,Ready Meals,ready-meals,,
+4,Food to Go & Ready Meals,food-to-go,,3,"Pies, Pasties & Sausage Rolls",pies-pastries,,
+4,Food to Go & Ready Meals,food-to-go,,4,"Salads, Dips & Snack Pots",salads-snack-pots,,
+4,Food to Go & Ready Meals,food-to-go,,5,Hot Food,hot-food,,
+5,Bread & Bakery,bakery,,1,Bread,bread,,
+5,Bread & Bakery,bakery,,2,"Rolls, Bagels & Wraps",rolls-wraps,,
+5,Bread & Bakery,bakery,,3,"Croissants, Crumpets & Pastries",croissants-pastries,,
+6,Frozen,frozen,,1,Ice Cream & Lollies,ice-cream,,
+6,Frozen,frozen,,2,Frozen Pizza & Ready Meals,frozen-meals-pizza,,
+6,Frozen,frozen,,3,Frozen Meat & Fish,frozen-meat-fish,,
+6,Frozen,frozen,,4,Frozen Veg & Chips,frozen-veg-chips,,
+6,Frozen,frozen,,5,Frozen Desserts,frozen-desserts,,
+6,Frozen,frozen,,6,Ice,ice,,
+7,Food Cupboard,food-cupboard,,1,Cereals & Breakfast,breakfast-cereals,,
+7,Food Cupboard,food-cupboard,,2,"Tea, Coffee & Hot Drinks",tea-coffee,,
+7,Food Cupboard,food-cupboard,,3,Tins & Cans,tinned-food,,
+7,Food Cupboard,food-cupboard,,4,"Pasta, Rice & Noodles",pasta-rice-noodles,,
+7,Food Cupboard,food-cupboard,,5,Soups,soups,,
+7,Food Cupboard,food-cupboard,,6,"Cooking Sauces, Gravy & Stock",cooking-sauces,,
+7,Food Cupboard,food-cupboard,,7,Table Sauces & Condiments,condiments,,
+7,Food Cupboard,food-cupboard,,8,"Herbs, Spices & Seasoning",herbs-spices,,
+7,Food Cupboard,food-cupboard,,9,"Baking, Flour, Sugar & Oil",baking-ingredients,,
+7,Food Cupboard,food-cupboard,,10,"Jams, Honey & Spreads",spreads,,
+7,Food Cupboard,food-cupboard,,11,World Foods,world-foods,,
+7,Food Cupboard,food-cupboard,,12,Free From,free-from,,
+8,"Crisps, Snacks & Nuts",crisps-snacks,,1,Crisps,crisps,,
+8,"Crisps, Snacks & Nuts",crisps-snacks,,2,Nuts & Seeds,nuts-seeds,,
+8,"Crisps, Snacks & Nuts",crisps-snacks,,3,Popcorn & Pretzels,popcorn-pretzels,,
+8,"Crisps, Snacks & Nuts",crisps-snacks,,4,Meat Snacks,meat-snacks,,
+8,"Crisps, Snacks & Nuts",crisps-snacks,,5,Crackers & Rice Cakes,crackers,,
+9,Chocolate & Sweets,chocolate-sweets,,1,Chocolate Bars,chocolate-bars,,
+9,Chocolate & Sweets,chocolate-sweets,,2,Sharing Bags & Blocks,sharing-chocolate,,
+9,Chocolate & Sweets,chocolate-sweets,,3,Sweets,sweets,,
+9,Chocolate & Sweets,chocolate-sweets,,4,Mints & Chewing Gum,mints-gum,,
+9,Chocolate & Sweets,chocolate-sweets,,5,Boxed Chocolates & Gifts,boxed-chocolates,,
+9,Chocolate & Sweets,chocolate-sweets,,6,Easter & Christmas Treats,seasonal-confectionery,,
+10,Biscuits & Cakes,biscuits-cakes,,1,Biscuits,biscuits,,
+10,Biscuits & Cakes,biscuits-cakes,,2,Cakes & Snack Cakes,snack-cakes,,
+10,Biscuits & Cakes,biscuits-cakes,,3,Cereal & Protein Bars,cereal-bars,,
+11,Soft Drinks,soft-drinks,,1,Fizzy Drinks,fizzy-drinks,,
+11,Soft Drinks,soft-drinks,,2,Water,water,,
+11,Soft Drinks,soft-drinks,,3,Juices & Smoothies,juices-smoothies,,
+11,Soft Drinks,soft-drinks,,4,Energy Drinks,energy-drinks,,
+11,Soft Drinks,soft-drinks,,5,Sports & Protein Drinks,sports-drinks,,
+11,Soft Drinks,soft-drinks,,6,Squash & Cordials,squash,,
+11,Soft Drinks,soft-drinks,,7,Mixers & Tonic,mixers,,
+11,Soft Drinks,soft-drinks,,8,Milkshakes & Iced Coffee,milk-drinks,,
+12,Beer & Cider (18+),beer-cider,Yes,1,Lager,lager,Alcohol licence + Challenge 25,
+12,Beer & Cider (18+),beer-cider,Yes,2,"Ales, Bitters & Stouts",ale-stout,Alcohol licence + Challenge 25,
+12,Beer & Cider (18+),beer-cider,Yes,3,Craft & World Beer,craft-beer,Alcohol licence + Challenge 25,
+12,Beer & Cider (18+),beer-cider,Yes,4,Cider,cider,Alcohol licence + Challenge 25,
+12,Beer & Cider (18+),beer-cider,Yes,5,Low & No Alcohol,low-no-alcohol,Alcohol licence + Challenge 25,
+13,Wine (18+),wine,Yes,1,Red Wine,red-wine,Alcohol licence + Challenge 25,
+13,Wine (18+),wine,Yes,2,White Wine,white-wine,Alcohol licence + Challenge 25,
+13,Wine (18+),wine,Yes,3,Rosé Wine,rose-wine,Alcohol licence + Challenge 25,
+13,Wine (18+),wine,Yes,4,Champagne & Sparkling,sparkling-wine,Alcohol licence + Challenge 25,
+13,Wine (18+),wine,Yes,5,"Port, Sherry & Fortified",fortified-wine,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,1,Vodka,vodka,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,2,Gin,gin,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,3,Whisky & Bourbon,whisky,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,4,Rum,rum,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,5,Brandy & Cognac,brandy-cognac,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,6,Tequila & Other Spirits,tequila-other,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,7,Liqueurs & Aperitifs,liqueurs,Alcohol licence + Challenge 25,
+14,Spirits & Liqueurs (18+),spirits,Yes,8,Pre-Mixed Cans & RTDs,ready-to-drink,Alcohol licence + Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,1,Cigarettes,cigarettes,Tobacco: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,2,Rolling Tobacco,rolling-tobacco,Tobacco: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,3,Papers & Filters,papers-filters,Tobacco: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,4,Cigars,cigars,Tobacco: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,5,Vape Kits & Pods,vape-kits,Vapes: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,6,E-Liquids,e-liquids,Vapes: Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,7,Nicotine Pouches,nicotine-pouches,Challenge 25,
+15,Tobacco & Vapes (18+),tobacco-vapes,Yes,8,Lighters & Smoking Accessories,lighters-matches,Challenge 25,LIGHTERS + SMOKERS ACCESSORIES; Smoking Accessories
+16,Household & Cleaning,household-cleaning,,1,Cleaning Sprays & Bleach,cleaning-supplies,,
+16,Household & Cleaning,household-cleaning,,2,Washing Up & Dishwasher,washing-up,,
+16,Household & Cleaning,household-cleaning,,3,Laundry,laundry,,
+16,Household & Cleaning,household-cleaning,,4,"Toilet Roll, Tissues & Kitchen Roll",toilet-kitchen-roll,,
+16,Household & Cleaning,household-cleaning,,5,Bin Bags & Carrier Bags,bin-bags,,Bin Bags & Sacks; Carrier Bags
+16,Household & Cleaning,household-cleaning,,6,"Foil, Cling Film & Food Bags",foil-cling,,Foil Rolls
+16,Household & Cleaning,household-cleaning,,7,Food Containers & Foil Trays,food-storage,,Foil Containers; Food Containers
+16,Household & Cleaning,household-cleaning,,8,"Disposable Cups, Plates & Cutlery",disposables,,Cups; Cutlery & Straws; Napkins; Other Disposables; Plates & Bowls; DISPOSABLES
+16,Household & Cleaning,household-cleaning,,9,Air Fresheners,air-fresheners,,
+16,Household & Cleaning,household-cleaning,,10,Kitchenware & Utensils,kitchenware,,
+17,Health & Beauty,health-beauty,,1,Medicines & Pain Relief,medicines,,
+17,Health & Beauty,health-beauty,,2,Plasters & First Aid,first-aid,,
+17,Health & Beauty,health-beauty,,3,Vitamins & Supplements,vitamins,,
+17,Health & Beauty,health-beauty,,4,Dental Care,oral-care,,
+17,Health & Beauty,health-beauty,,5,"Bath, Shower & Soap",bath-shower,,
+17,Health & Beauty,health-beauty,,6,Hair Care,hair-care,,
+17,Health & Beauty,health-beauty,,7,Deodorants,deodorants,,
+17,Health & Beauty,health-beauty,,8,Shaving & Hair Removal,shaving,,
+17,Health & Beauty,health-beauty,,9,Skin Care & Sun Care,skincare,,
+17,Health & Beauty,health-beauty,,10,Feminine Care,feminine-care,,
+17,Health & Beauty,health-beauty,,11,Condoms & Sexual Health,sexual-health,,
+17,Health & Beauty,health-beauty,,12,Make-Up & Nails,makeup,,
+18,Baby & Toddler,baby-toddler,,1,Nappies & Wipes,nappies-wipes,,
+18,Baby & Toddler,baby-toddler,,2,Baby Food & Milk,baby-food,,
+18,Baby & Toddler,baby-toddler,,3,Baby Toiletries & Accessories,baby-toiletries,,
+19,Pet Supplies,pet-supplies,,1,Dog Food & Treats,dog-food,,
+19,Pet Supplies,pet-supplies,,2,Cat Food & Treats,cat-food,,
+19,Pet Supplies,pet-supplies,,3,Cat Litter,cat-litter,,
+19,Pet Supplies,pet-supplies,,4,"Small Animal, Bird & Fish",other-pets,,
+19,Pet Supplies,pet-supplies,,5,Pet Accessories,pet-accessories,,
+20,Stationery & Office,stationery-office,,1,Pens,pens,,Ballpoint Pens; Pens
+20,Stationery & Office,stationery-office,,2,"Pencils, Sharpeners & Erasers",pencils,,Pencils; Pens Pencils
+20,Stationery & Office,stationery-office,,3,"Colouring Pencils, Crayons & Felt Tips",colouring,,Colouring Pencils
+20,Stationery & Office,stationery-office,,4,Markers & Highlighters,markers-highlighters,,Highlighters; Markers
+20,Stationery & Office,stationery-office,,5,Notebooks & Exercise Books,notebooks,,Exercise Books; Notebooks
+20,Stationery & Office,stationery-office,,6,Notepads & Sticky Notes,notepads,,Notepads; Sticky Notes
+20,Stationery & Office,stationery-office,,7,Copier Paper & Card,paper-card,,Copier Paper
+20,Stationery & Office,stationery-office,,8,"Files, Folders & Filing",files-folders,,Clipboards; Display Books; Dividers; Document Wallets; Files & Folders; Punched Pockets
+20,Stationery & Office,stationery-office,,9,Envelopes,envelopes,,Envelopes
+20,Stationery & Office,stationery-office,,10,Labels & Tags,labels-tags,,Labels & Tags
+20,Stationery & Office,stationery-office,,11,"Tape, Glue & Adhesives",tapes-glue,,Double Sided Tape; Glue Sticks; PVA & Liquid Glue; Sticky Tack & Pads; Super Glue; TAPES; Tapes & Adhesives
+20,Stationery & Office,stationery-office,,12,Desk Essentials,desk-essentials,,Desk Essentials
+20,Stationery & Office,stationery-office,,13,Maths & Geometry,maths-geometry,,Maths & Geometry Sets
+20,Stationery & Office,stationery-office,,14,Pencil Cases & School Bags,pencil-cases,,Pencil Cases
+20,Stationery & Office,stationery-office,,15,Printer Ink & Refills,ink-refills,,Ink & Refills
+20,Stationery & Office,stationery-office,,16,Diaries & Calendars,diaries-calendars,,*2027 Diaries; *Diaries & Calendars; Diaries & Calendars
+21,Packaging & Post,packaging-post,,1,Parcel & Packing Tape,parcel-tape,,Parcel Tapes
+21,Packaging & Post,packaging-post,,2,Mailing Bags,mailing-bags,,Mailing Bags; Packaging & Mailing
+21,Packaging & Post,packaging-post,,3,Padded & Bubble Envelopes,padded-envelopes,,Padded & Bubble Envelopes
+21,Packaging & Post,packaging-post,,4,Cardboard Boxes,boxes,,Boxes
+21,Packaging & Post,packaging-post,,5,Bubble Wrap & Void Fill,bubble-wrap,,Bubble Wrap
+21,Packaging & Post,packaging-post,,6,Postal Tubes,postal-tubes,,Postal Tubes
+21,Packaging & Post,packaging-post,,7,Grip Seal Bags,grip-seal,,Grip Seal Bags
+21,Packaging & Post,packaging-post,,8,String & Twine,string-twine,,String & Twine
+22,Arts & Crafts,arts-crafts,,1,Paints,paints,,Paints
+22,Arts & Crafts,arts-crafts,,2,Paint Brushes,paint-brushes,,Paint Brushes
+22,Arts & Crafts,arts-crafts,,3,Sketch Pads & Art Paper,sketch-pads,,Sketch Pads
+22,Arts & Crafts,arts-crafts,,4,Craft Essentials,craft-essentials,,Craft Essentials
+22,Arts & Crafts,arts-crafts,,5,Activity & Colouring Books,activity-books,,Activity & Colouring Books; Activity Books
+23,"Cards, Gifts & Party",cards-gifts-party,,1,Greeting Cards,greeting-cards,,Greeting Cards; CHRISTMAS ACETATE CARDS
+23,"Cards, Gifts & Party",cards-gifts-party,,2,Gift Bags,gift-bags,,Gift Bags
+23,"Cards, Gifts & Party",cards-gifts-party,,3,"Gift Wrap, Bows & Ribbons",gift-wrap,,Bows; Gift Wrap; Ribbons; CHRISTMAS GIFTWRAP / ROLLWRAP; GIFTWRAP
+23,"Cards, Gifts & Party",cards-gifts-party,,4,Balloons,latex-balloons,,Latex Balloons
+23,"Cards, Gifts & Party",cards-gifts-party,,5,Number & Age Balloons,number-balloons,,Number & Age Balloons
+23,"Cards, Gifts & Party",cards-gifts-party,,6,"Balloon Pumps, Helium & Accessories",balloon-accessories,,Balloon Accessories; Pumps & Helium
+23,"Cards, Gifts & Party",cards-gifts-party,,7,Party Tableware,party-tableware,,
+23,"Cards, Gifts & Party",cards-gifts-party,,8,"Banners, Bunting & Decorations",party-decorations,,Banners; Bunting; Road Signs
+23,"Cards, Gifts & Party",cards-gifts-party,,9,Badges,badges,,Badges
+23,"Cards, Gifts & Party",cards-gifts-party,,10,"Party Poppers, Blowers & Crackers",party-poppers,,Blowers; Party Poppers; Christmas Crackers
+23,"Cards, Gifts & Party",cards-gifts-party,,11,Candles,candles,,Candles
+23,"Cards, Gifts & Party",cards-gifts-party,,12,Christmas & Seasonal,seasonal,,
+23,"Cards, Gifts & Party",cards-gifts-party,,13,Toys & Games,toys-games,,Summer Toys; Toys
+24,Hardware & Electrical,hardware-diy,,1,Batteries,batteries,,BATTERIES
+24,Hardware & Electrical,hardware-diy,,2,Light Bulbs & Torches,light-bulbs,,
+24,Hardware & Electrical,hardware-diy,,3,Phone Chargers & Cables,phone-accessories,,
+24,Hardware & Electrical,hardware-diy,,4,"Plugs, Adaptors & Extensions",plugs-extensions,,
+24,Hardware & Electrical,hardware-diy,,5,"Tools, Tape & Fixings",tools-fixings,,
+24,Hardware & Electrical,hardware-diy,,6,Car & Bike,car-bike,,
+24,Hardware & Electrical,hardware-diy,,7,Umbrellas & Travel,umbrellas-travel,,Umbrella
+25,Other Essentials,other,,1,Newspapers & Magazines,news-magazines,,
+25,Other Essentials,other,,2,Mobile Top-Ups & Gift Cards,topups,,
+25,Other Essentials,other,,3,Miscellaneous,miscellaneous,,
