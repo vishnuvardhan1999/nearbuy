@@ -99,17 +99,20 @@ function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
   const m=document.createElement('div');m.id='lpmod';m.className='mod on lp-mod';
   m.innerHTML=`<div class="bg" data-lp-close></div><div class="box" role="dialog" aria-label="Add your own product"><div class="dh"><h3 style="flex:1">Add your own product</h3><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
   <div class="db"><form id="lpownf" class="lp-own" novalidate>
-   <div class="lp-shot"><img id="lp_prev" alt="" hidden><div class="lp-btns"><label class="btn">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost">Upload a photo<input type="file" accept="image/*" id="lp_file" hidden></label></div><p class="mut" id="lp_msg" style="margin:0">Take a clear photo of the front of the pack. We'll fill in the title for you.</p></div>
-   <label class="fld"><span>Barcode <small class="mut">(optional)</small></span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
-   <label class="fld"><span>Title</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola Original Taste 500ml"></label>
+   <div class="lp-shot"><img id="lp_prev" alt="" hidden><label class="btn lg" style="width:100%">📷 Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="mut" style="font-size:13px;cursor:pointer;text-decoration:underline">or choose from gallery<input type="file" accept="image/*" id="lp_file" hidden></label><p class="mut" id="lp_msg" style="margin:0">Snap the front of the pack. We'll fill in the title.</p></div>
+   <label class="fld"><span>Title</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
+   <div class="row2"><label class="fld"><span>Price (£)</span><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
+   <div class="alert" id="lp_err" role="alert" hidden></div>
+   <button class="btn coral lg" type="submit" style="width:100%">Add product</button>
+   <details id="lp_more"><summary class="mut" style="cursor:pointer;font-size:13px">More options (barcode, category, 18+)</summary><div class="lp-own" style="margin-top:10px">
+   <label class="fld"><span>Barcode</span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
    <label class="fld"><span>Category</span><select name="category" id="lp_cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
-   <div class="row2"><label class="fld"><span>Price (£)</span><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required></label><label class="fld"><span>Stock</span><input name="stock" type="number" step="1" min="0" value="10" inputmode="numeric" required></label></div>
    <label class="tg"><span><b>Age-restricted (18+)</b><small id="lp_agehint">Alcohol, tobacco, vapes, lighter refills and blades. Customers confirm they're 18+ and you check ID.</small></span><span class="sw"><input type="checkbox" name="age" id="lp_age"><i></i></span></label>
    <label class="fld" id="lp_kindw" hidden><span>Type</span><select name="age_kind" id="lp_kind">${Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <label class="tg"><span><b>Show in my shop now</b><small>${termsOk()?'Customers can order it straight away.':'Accept the seller terms first. Until then it is saved as hidden.'}</small></span><span class="sw"><input type="checkbox" name="live" ${termsOk()?'checked':''}><i></i></span></label>
-   <div class="alert" id="lp_err" role="alert" hidden></div>
-   <button class="btn coral lg" type="submit" style="width:100%">Add product</button></form></div></div>`;
-  document.body.appendChild(m)}
+   </div></details></form></div></div>`;
+  document.body.appendChild(m);
+  if(matchMedia('(pointer:coarse)').matches)document.getElementById('lp_cam').click()}
 function setAge(kind){const a=document.getElementById('lp_age'),k=document.getElementById('lp_kind'),w=document.getElementById('lp_kindw');if(!a)return;
   if(kind){a.checked=true;k.value=kind;w.hidden=false;document.getElementById('lp_agehint').textContent=kind==='energy'?'Looks like an energy drink. Many shops sell these to 16+ only; untick if you do not age-check them.':'Looks age-restricted ('+KIND[kind].toLowerCase()+'). Customers confirm 18+ and you check ID.'}
   else{w.hidden=!a.checked}}
@@ -124,11 +127,11 @@ async function onPhoto(file){const msg=document.getElementById('lp_msg');if(!fil
   try{const big=await shrink(file,1280);OWN.blob=big.blob;OWN.dataUrl=big.dataUrl;const p=document.getElementById('lp_prev');p.src=big.dataUrl;p.hidden=false;
     const bc=await scanBarcode(big.canvas);if(bc&&!document.getElementById('lp_bc').value)document.getElementById('lp_bc').value=bc;
     const small=await shrink(file,768);const r=await lookup({image:small.dataUrl,barcode:document.getElementById('lp_bc').value||''});
-    if(r&&r.title){fill(r);msg.textContent='Title filled in. Check it, then add your price and stock.'}
+    if(r&&r.title){fill(r);msg.textContent='Title filled in. Now add your price.';document.querySelector('#lpownf [name=price]')?.focus()}
     else{msg.textContent='We couldn’t read the title. Type it below, or enter the barcode numbers.';document.getElementById('lp_name').focus()}}
   catch(e){msg.textContent=e.message||'Could not read that photo'}}
 async function saveOwn(f){const F=new FormData(f),err=document.getElementById('lp_err'),b=f.querySelector('button[type=submit]');const fail=m=>{err.textContent=m;err.hidden=false};
-  err.hidden=true;const name=String(F.get('name')||'').trim().replace(/\s+/g,' '),price=Math.round(+F.get('price')*100)/100,stock=Math.max(0,Math.round(+F.get('stock')||0));
+  err.hidden=true;const name=String(F.get('name')||'').trim().replace(/\s+/g,' '),price=Math.round(+F.get('price')*100)/100,stockRaw=String(F.get('stock')||'').trim(),stock=stockRaw===''?10:Math.max(0,Math.round(+stockRaw||0));
   let bc=String(F.get('barcode')||'').replace(/\D/g,'');if(bc&&(bc.length<6||bc.length>14))return fail('Barcodes are 8 to 14 numbers. Check it, or leave it blank.');
   if(name.length<2)return fail('Add a title for this product.');if(!(price>0))return fail('Enter a price above £0.');
   if(bc&&D.L.some(l=>l.barcode===bc||l.sku===bc))return fail('This barcode is already in your shop. Find it under Products to change its price or stock.');

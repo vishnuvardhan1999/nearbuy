@@ -93,6 +93,9 @@ const API=MOCK?{
   async pinShop(id,lat,lng){Object.assign(M.shops.find(s=>s.id===id),{lat,lng,location_source:'postcode',location_set_at:new Date().toISOString()})},
   async savePromo(p){if(p.id)Object.assign(M.promos.find(x=>x.id===p.id),p);else M.promos.unshift({...p,id:'p'+Date.now(),created_at:new Date().toISOString()})},
   async delPromo(id){M.promos=M.promos.filter(p=>p.id!==id)},async upload(f){return URL.createObjectURL(f)},
+  async bannerRequests(){return M.breqs||[]},
+  async approveBannerReq(r){M.breqs=(M.breqs||[]).map(x=>x.id===r.id?{...x,status:'approved'}:x);M.promos.unshift({id:'p'+Date.now(),type:'banner',placement:'hero',shop_id:r.shop_id,title:r.title,subtitle:r.subtitle,cta:r.cta||'Shop now',link:r.link||'all',image:r.image,theme:r.theme||'teal',priority:50,active:true,start_at:new Date().toISOString()})},
+  async rejectBannerReq(id,reason){M.breqs=(M.breqs||[]).map(x=>x.id===id?{...x,status:'rejected',reject_reason:reason||null}:x)},
   async walletRefund(id,amt,why){const o=M.O.find(x=>x.id===id),left=(o.status==='completed'?(+o.total||0):(+o.wallet_applied||0))-(+o.refunded_to_wallet||0)-(o.wallet_reversed?(+o.wallet_applied||0):0);if(!(amt>0))throw new Error('Refund amount must be more than £0');if(amt>left+1e-9)throw new Error('You can refund at most '+gbp(left)+' on this order');o.refunded_to_wallet=Math.round(((+o.refunded_to_wallet||0)+amt)*100)/100;o.order_events=[...(o.order_events||[]),{status:'refunded_to_wallet',at:new Date().toISOString(),note:gbp(amt)+' refunded to ShopNip wallet'+(why?' · '+why:''),by_role:'admin'}]},
   async setOrderStatus(id,st,note){const o=M.O.find(x=>x.id===id),from=o.status;if(from===st)throw new Error('Order is already '+st);o.status=st;if(note&&DEAD.includes(st))o.reject_reason=note;
     o.order_events=[...(o.order_events||[]),{status:st,at:new Date().toISOString(),note:note||'Changed by ShopNip admin',from_status:from,by_role:'admin'}];return{audited:true}},
@@ -127,6 +130,14 @@ const API=MOCK?{
     if(error)throw error;return{reasonSaved:true}},
   async savePromo(p){const r={...p};delete r.id;const q=p.id?sb.from('promotions').update(r).eq('id',p.id):sb.from('promotions').insert(r);const {error}=await q;if(error)throw error},
   async delPromo(id){const {error}=await sb.from('promotions').delete().eq('id',id);if(error)throw error},
+  async bannerRequests(){const {data,error}=await sb.from('shop_banner_requests').select('*').order('created_at',{ascending:false}).limit(100);if(error)return [];return data||[]},
+  async approveBannerReq(r){
+    const {error:e1}=await sb.from('promotions').insert({type:'banner',placement:'hero',shop_id:r.shop_id,title:r.title,subtitle:r.subtitle||null,cta:r.cta||'Shop now',link:r.link||'all',image:r.image||null,theme:r.theme||'teal',priority:50,active:true,start_at:new Date().toISOString()});
+    if(e1)throw e1;
+    const {error:e2}=await sb.from('shop_banner_requests').update({status:'approved',reviewed_at:new Date().toISOString(),reject_reason:null}).eq('id',r.id);
+    if(e2)throw e2;
+  },
+  async rejectBannerReq(id,reason){const {error}=await sb.from('shop_banner_requests').update({status:'rejected',reviewed_at:new Date().toISOString(),reject_reason:reason||null}).eq('id',id);if(error)throw error},
   async upload(f){const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''),path=`promos/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${ext}`;
     const {error}=await sb.storage.from('shop-media').upload(path,f,{contentType:f.type});if(error)throw error;return sb.storage.from('shop-media').getPublicUrl(path).data.publicUrl},
   // migration_008_admin_orders.sql: admin_set_order_status() (audited, stock-aware). Fallback: plain UPDATE via "orders admin update" policy.
@@ -135,21 +146,26 @@ const API=MOCK?{
     if(!/admin_set_order_status|function|schema cache/i.test(error.message||''))throw error;
     const patch={status:st,updated_at:new Date().toISOString()};if(note&&DEAD.includes(st))patch.reject_reason=note;
     const {data,error:e2}=await sb.from('orders').update(patch).eq('id',id).select('id');if(e2)throw e2;if(!data?.length)throw new Error('Not allowed: run migration_008_admin_orders.sql');return{audited:false}},
-  async listingsFor(shop){const out=[];for(let f=0;f<20000;f+=1000){const {data,error}=await sb.from('shop_listings').select('name,sku,stock,retail_price,active,updated_at').eq('shop_id',shop).range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
+  async listingsFor(shop){const out=[];for(let f=0;f<20000;f+=1000){let {data,error}=await sb.from('shop_listings').select('id,name,sku,stock,retail_price,active,discontinued,updated_at').eq('shop_id',shop).range(f,f+999);
+    if(error&&/discontinued|column/i.test(error.message||'')){const r2=await sb.from('shop_listings').select('id,name,sku,stock,retail_price,active,updated_at').eq('shop_id',shop).range(f,f+999);data=r2.data;error=r2.error}
+    if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
+  async addListing(row){if(MOCK){const l={id:'adm'+Date.now(),...row};M.L.unshift(l);return l}const {data,error}=await sb.from('shop_listings').insert(row).select().single();if(error)throw error;return data},
+  async updListing(id,ch){if(MOCK){const l=M.L.find(x=>x.id===id);if(l)Object.assign(l,ch);return}const {error}=await sb.from('shop_listings').update({...ch,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error},
+  async pauseShop(s,on){const opt={...(s.delivery_options||{}),paused:!!on};delete opt.paused_until;if(!on)opt.busy=false;if(MOCK){const m=M.shops.find(x=>x.id===s.id);if(m)m.delivery_options=opt;return}const {error}=await sb.from('shops').update({delivery_options:opt}).eq('id',s.id);if(error)throw error},
   async importedLines(shop){const {data,error}=await sb.from('wholesale_import_lines').select('order_ref,sku').eq('shop_id',shop).limit(20000);if(error)return null;return data},   // null = migration 009 not run
   async importWholesale(shop,items,upd){const {data,error}=await sb.rpc('admin_import_wholesale',{p_shop:shop,p_items:items,p_update_prices:!!upd});if(error)throw error;return data}
 };
 
 // =================== state ===================
-const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],subs:[],trade:new Set(),stats:null,
-  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',subq:'',drawer:null,promo:null,decide:null,wo:null}};
+const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],breqs:[],subs:[],trade:new Set(),stats:null,
+  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',pf:'all',subq:'',drawer:null,promo:null,decide:null,wo:null}};
 const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
 const page=()=>{const h=location.hash.slice(1);return PAGES[h]?h:'overview'};
 const shopById=id=>ST.shops.find(s=>s.id===id);
 const tradeOK=s=>!!s.bluepark_customer_email&&ST.trade.has(s.bluepark_customer_email.toLowerCase().trim());
 function estFee(o){if(!o||o.fulfilment!=='delivery'||DEAD.includes(o.status))return 0;if(typeof window.NBAdmin?.sellingFeeOf==='function')return window.NBAdmin.sellingFeeOf(o);const s=shopById(o.shop_id);return Math.round((+(o.subtotal||0))*(s&&tradeOK(s)?5:10))/100}
 async function loadAll(){const run=async(k,fn)=>{try{ST[k]=await fn();delete ST.err[k]}catch(e){ST.err[k]=e.message||String(e);console.warn('load '+k+':',ST.err[k])}};
-  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('subs',API.subscribers),
+  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('breqs',API.bannerRequests),run('subs',API.subscribers),
     run('trade',async()=>new Set((await API.tradeEmails()).map(w=>String(w.trade_email||'').toLowerCase().trim()))),run('stats',API.stats)]);
   if(!(ST.trade instanceof Set))ST.trade=new Set();ST.loaded=true}
 
@@ -210,8 +226,22 @@ V.overview=()=>{const S=ST.shops,O=ST.orders,by=k=>S.filter(s=>s.status===k).len
   const days=[...Array(14)].map((_,i)=>{const a=+day0(13-i),b=a+864e5,os=O.filter(o=>{const t=Date.parse(o.created_at);return t>=a&&t<b});return{d:new Date(a),n:os.length,v:os.filter(alive).reduce((x,o)=>x+ +o.total,0)}});
   const top=Object.entries(O.filter(o=>Date.parse(o.created_at)>=Date.now()-30*864e5&&alive(o)).reduce((m,o)=>(m[o.shop_id]=(m[o.shop_id]||0)+ +o.total,m),{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const tot=S.length||1,stc={approved:'#0f766e',pending:'#f59e0b',rejected:'#ef4444',suspended:'#94a3b8'};
+  const stuck=O.filter(o=>o.status==='placed'&&Date.now()-Date.parse(o.created_at)>5*60000);
+  const unreadSup=+window.NBAdmin?.supportUnread?.()||0;
+  const failedDD=S.filter(s=>s.dd_status==='failed'||s.sub_status==='past_due').length;
+  const gq=(ST.ui.gq||'').trim().toLowerCase();
+  const gHits=gq.length>=2?[...S.filter(s=>(s.name+' '+(s.postcode||'')).toLowerCase().includes(gq)).slice(0,4).map(s=>`<button type="button" class="pill" data-shop="${esc(s.id)}">🏪 ${esc(s.name)} <span class="mut">${esc(s.postcode||'')}</span></button>`),
+    ...O.filter(o=>(o.order_number+' '+(o.customer_name||'')).toLowerCase().includes(gq)).slice(0,4).map(o=>`<button type="button" class="pill" data-order="${esc(o.id)}">📦 ${esc(o.order_number)} <span class="mut">${esc(o.customer_name||'')}</span></button>`)]:[];
   return `${errBox('shops')}${errBox('orders')}<div class="ph"><div><h2>Marketplace overview</h2><p>${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})} · all shops</p></div>
-   <div class="acts">${by('pending')?`<a class="btn coral" href="#approvals">${svg('shield')}Review ${by('pending')} pending</a>`:''}<a class="btn ghost" href="#orders">${svg('bag')}All orders</a></div></div>
+   <div class="acts"><input id="gq" class="inp" type="search" placeholder="Quick jump: shop or order (/)" value="${esc(ST.ui.gq||'')}" style="width:230px;padding:7px 11px">${by('pending')?`<a class="btn coral" href="#approvals">${svg('shield')}Review ${by('pending')} pending</a>`:''}<a class="btn ghost" href="#orders">${svg('bag')}All orders</a></div></div>
+  ${gHits.length?`<div class="card" style="padding:10px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="mut" style="font-size:12px">Matches:</span>${gHits.join('')}</div>`:''}
+  ${stuck.length?`<div class="card" style="border-left:4px solid #dc2626;padding:14px 16px;margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="color:#b42318">⚠ ${stuck.length} stuck order${stuck.length===1?'':'s'} waiting &gt;5 min</b><a href="#orders" class="mut" style="font-size:12.5px">View all orders</a></div>
+    <div style="display:grid;gap:8px">${stuck.slice(0,5).map(o=>{const sh=shopById(o.shop_id),mins=Math.round((Date.now()-Date.parse(o.created_at))/60000);return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13.5px"><span><b>${esc(o.order_number)}</b> · ${esc(sh?.name||'Shop')} · <b style="color:#b42318">${mins}m waiting</b> · ${gbp(o.total)}</span><span style="display:flex;gap:6px">${sh?.phone?`<a class="btn ghost sm" href="tel:${esc(sh.phone)}">Call shop</a>`:''}<button class="btn sm" data-order="${esc(o.id)}">Open order</button></span></div>`}).join('')}</div></div>`:''}
+  ${(by('pending')||stuck.length||unreadSup||failedDD)?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+    ${by('pending')?`<a class="pill" href="#approvals">🛡 Pending approvals <b>${by('pending')}</b></a>`:''}
+    ${stuck.length?`<a class="pill" href="#orders" style="border-color:#fecaca;color:#b42318">⏱ Stuck orders <b>${stuck.length}</b></a>`:''}
+    ${unreadSup?`<a class="pill" href="#support" style="border-color:#fde68a;color:#92400e">💬 Unread support <b>${unreadSup}</b></a>`:''}
+    ${failedDD?`<a class="pill" href="#billing" style="border-color:#fecaca;color:#b42318">💳 Failed Direct Debit <b>${failedDD}</b></a>`:''}</div>`:''}
   <div class="kpis">${k('store','Shops',S.length,`<b style="color:var(--ok)">${by('approved')} approved</b> · ${by('pending')} pending · ${by('rejected')} rejected · ${by('suspended')} suspended`)}
    ${k('bag','Orders today',today.length,`${week.length} this week · ${today.filter(o=>o.status==='placed').length} awaiting shops`,'c')}
    ${k('pound','Sales this week',gbp0(sales),delta==null?'Excl. cancelled & rejected':`<b style="color:${delta>=0?'var(--ok)':'var(--bad)'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}%</b> vs last week (${gbp0(lastSales)})`)}
@@ -357,32 +387,60 @@ V.orders=()=>{const u=ST.ui,O=filteredOrders(),tot=O.filter(alive).reduce((a,o)=
   <div class="card">${orderTable(O.slice(0,300))}${O.length>300?'<div class="mut" style="padding:12px 16px">Showing the first 300. Narrow the filters or export CSV.</div>':''}</div>`};
 
 // ---------- promotions ----------
-V.promotions=()=>{const q=ST.ui.pq.toLowerCase(),P=ST.promos.filter(p=>!q||[p.title,p.subtitle,p.type,p.sku].join(' ').toLowerCase().includes(q)),live=ST.promos.filter(p=>pState(p)[0]==='Live').length;
+const SHOP_LINKS=[
+  ['','Pick a shop destination…'],
+  ['deals','Shop deals (/deals)'],
+  ['all','All products (/all)'],
+  ['cat:stationery-office','Category: Stationery & Office'],
+  ['cat:cards-gifts-party','Category: Cards, Gifts & Party'],
+  ['cat:groceries-snacks','Category: Groceries & Snacks'],
+  ['cat:drinks-chilled','Category: Drinks & Chilled'],
+  ['cat:household-cleaning','Category: Household & Cleaning'],
+  ['cat:health-beauty','Category: Health & Beauty'],
+  ['cat:hardware-diy','Category: Hardware & DIY'],
+  ['cat:pet-baby','Category: Pet & Baby'],
+  ['cat:alcohol','Category: Alcohol (18+)'],
+  ['cat:tobacco-vapes','Category: Tobacco & Vapes (18+)'],
+  ['cat:other','Category: Other Essentials']
+];
+V.promotions=()=>{const q=ST.ui.pq.toLowerCase(),pf=ST.ui.pf||'all',
+  P=ST.promos.filter(p=>(pf==='all'||(pf==='shop'?p.type==='banner'&&!!p.shop_id:!(p.type==='banner'&&p.shop_id)))&&(!q||[p.title,p.subtitle,p.type,p.sku,shopById(p.shop_id)?.name].join(' ').toLowerCase().includes(q))),
+  live=ST.promos.filter(p=>pState(p)[0]==='Live').length,
+  shopB=ST.promos.filter(p=>p.type==='banner'&&p.shop_id).length,
+  pend=(ST.breqs||[]).filter(r=>r.status==='pending');
   return `${ST.err.promos?`<div class="msg err">${/relation|promotions/.test(ST.err.promos)?'Run migration_004_promos.sql to enable promotions.':esc(ST.err.promos)}</div>`:''}
-  <div class="ph"><div><h2>Promotions & ads</h2><p>Hero and mid-page banners, featured shops, sponsored products and deal tiles on the public homepage. ${live} live now.</p></div>
-   <div class="acts"><button class="btn coral" data-a="newpromo">${svg('plus')}New promotion</button></div></div>
-  <div class="tools"><label class="srch">${svg('search')}<input id="pq" placeholder="Search promotions" value="${esc(ST.ui.pq)}"></label></div>
+  <div class="ph"><div><h2>Promotions &amp; shop banners</h2><p>Manage shop page hero banners, homepage banners, featured shops and deals. ${live} live now (${shopB} shop banner${shopB===1?'':'s'}).</p></div>
+   <div class="acts"><button class="btn" data-a="newshopbanner">${svg('plus')}New shop banner</button><button class="btn coral" data-a="newpromo">${svg('plus')}New promotion</button></div></div>
+  ${pend.length?`<div class="card" style="margin-bottom:16px"><div class="chd"><h3>Pending shop banner requests · ${pend.length}</h3></div><div class="tw"><table class="t resp"><thead><tr><th>Banner</th><th>Shop</th><th>Link</th><th>Submitted</th><th></th></tr></thead><tbody>${pend.map(r=>`<tr>
+    <td class="first"><div class="sh"><span class="pthumb th-${esc(r.theme||'teal')}" ${r.image?`style="background-image:url('${esc(r.image)}')"`:''}></span><div><b>${esc(r.title)}</b><div class="mut">${esc(r.subtitle||'')}</div></div></div></td>
+    <td data-l="Shop">${esc(shopById(r.shop_id)?.name||'–')}</td>
+    <td data-l="Link" class="mut">${esc(r.link||'all')}</td>
+    <td data-l="Submitted" class="mut nowrap">${fmtD(r.created_at)}</td>
+    <td class="full"><div class="racts"><button class="btn sm" data-brapp="${esc(r.id)}">Approve &amp; publish</button><button class="btn ghost sm danger" data-brrej="${esc(r.id)}">Reject</button></div></td>
+  </tr>`).join('')}</tbody></table></div></div>`:''}
+  <div class="tools"><div class="seg">${[['all','All ('+ST.promos.length+')'],['shop','Shop banners ('+shopB+')'],['home','Homepage ('+(ST.promos.length-shopB)+')']].map(([k,l])=>`<button type="button" class="${pf===k?'on':''}" data-pf="${k}">${l}</button>`).join('')}</div><label class="srch">${svg('search')}<input id="pq" placeholder="Search promotions or shops" value="${esc(ST.ui.pq)}"></label></div>
   <div class="card">${P.length?`<div class="tw"><table class="t resp"><thead><tr><th>Promotion</th><th>Type</th><th>Schedule</th><th class="num">Priority</th><th>Status</th><th></th></tr></thead><tbody>${P.map(p=>{const s=pState(p);return `<tr class="click" data-pe="${esc(p.id)}">
    <td class="first"><div class="sh"><span class="pthumb th-${esc(p.theme||'teal')}" ${p.image?`style="background-image:url('${esc(p.image)}')"`:''}></span><div><b>${esc(p.title)}</b><div class="mut">${esc(p.subtitle||(p.sku?'SKU '+p.sku:''))}</div></div></div></td>
-   <td data-l="Type" class="mut">${PT[p.type]||esc(p.type)}${p.type==='banner'?' · '+(p.placement==='mid'?'mid-page':'hero'):''}${p.shop_id?' · '+esc(shopById(p.shop_id)?.name||''):''}</td>
+   <td data-l="Type" class="mut">${p.type==='banner'&&p.shop_id?'Shop banner':(PT[p.type]||esc(p.type))}${p.type==='banner'&&!p.shop_id?' · '+(p.placement==='mid'?'mid-page':'hero'):''}${p.shop_id?' · '+esc(shopById(p.shop_id)?.name||''):''}</td>
    <td data-l="Schedule" class="mut nowrap">${p.start_at?fmtD(p.start_at):'Now'} → ${p.end_at?fmtD(p.end_at):'no end'}</td><td data-l="Priority" class="num">${+p.priority||0}</td>
    <td data-l="Status"><span class="pill ${s[1]}">${s[0]}</span></td><td class="full"><div class="racts"><button class="btn ghost sm" data-pe="${esc(p.id)}">Edit</button><button class="btn ghost sm danger" data-pd="${esc(p.id)}">Delete</button></div></td></tr>`}).join('')}</tbody></table></div>`
-   :`<div class="empty">${svg('mega')}<b>No promotions</b>House promos are showing on the homepage. Create a banner to replace them.</div>`}</div>`};
+   :`<div class="empty">${svg('mega')}<b>No promotions</b>Create a shop banner or homepage promotion to get started.</div>`}</div>`};
 const dtl=v=>{if(!v)return '';const d=new Date(v);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
 function promoModal(){const p=ST.ui.promo;if(!p)return '';const v=k=>esc(p[k]??''),appr=ST.shops.filter(s=>s.status==='approved');
-  return `<div class="mod" role="dialog" aria-modal="true" aria-label="Promotion"><div class="ov" data-a="close"></div><div class="box" style="z-index:71"><div class="dh"><h3>${p.id?'Edit promotion':'New promotion'}</h3><button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
+  return `<div class="mod" role="dialog" aria-modal="true" aria-label="Promotion"><div class="ov" data-a="close"></div><div class="box" style="z-index:71"><div class="dh"><h3>${p.id?'Edit promotion':(p._shopBanner?'New shop banner':'New promotion')}</h3><button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
   <form id="promof" style="display:contents"><div class="db">
    <div class="row2"><label class="fld"><span>Type</span><select name="type">${Object.entries(PT).map(([k,l])=>`<option value="${k}" ${p.type===k?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="fld"><span>Placement (banners)</span><select name="placement"><option value="hero" ${p.placement!=='mid'?'selected':''}>Hero carousel</option><option value="mid" ${p.placement==='mid'?'selected':''}>Mid-page banner</option></select></label></div>
-   <label class="fld"><span>Title</span><input name="title" required maxlength="120" value="${v('title')}"></label>
-   <label class="fld"><span>Subtitle</span><input name="subtitle" maxlength="200" value="${v('subtitle')}"></label>
-   <div class="row2"><label class="fld"><span>Button label</span><input name="cta" maxlength="40" value="${v('cta')}" placeholder="Shop now"></label><label class="fld"><span>Link (#sell, #shop=&lt;id&gt;, sec:N, q:term or https://…)</span><input name="link" value="${v('link')}"></label></div>
-   <div class="row2"><label class="fld"><span>Shop (featured shop / sponsored)</span><select name="shop_id"><option value="">None</option>${appr.map(s=>`<option value="${esc(s.id)}" ${p.shop_id===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+   <label class="fld"><span>Title</span><input name="title" required maxlength="120" value="${v('title')}" placeholder="e.g. Back to school stationery deals"></label>
+   <label class="fld"><span>Subtitle</span><input name="subtitle" maxlength="200" value="${v('subtitle')}" placeholder="Short supporting line shown under the headline"></label>
+   <div class="row2"><label class="fld"><span>Button label</span><input name="cta" maxlength="40" value="${v('cta')}" placeholder="Shop now"></label><label class="fld"><span>Quick link (shop banners)</span><select data-qlink>${SHOP_LINKS.map(([k,l])=>`<option value="${esc(k)}" ${p.link===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label></div>
+   <label class="fld"><span>Link (deals, all, cat:slug, q:term, #shop=&lt;id&gt; or https://…)</span><input name="link" value="${v('link')}" placeholder="deals or cat:stationery-office"></label>
+   <div class="row2"><label class="fld"><span>Shop (pick a shop for a shop-page banner)</span><select name="shop_id"><option value="">None (homepage)</option>${appr.map(s=>`<option value="${esc(s.id)}" ${p.shop_id===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
     <label class="fld"><span>SKU (sponsored / deal)</span><input name="sku" value="${v('sku')}"></label></div>
    <div class="row2"><label class="fld"><span>Theme</span><select name="theme">${THEMES.map(k=>`<option ${(p.theme||'teal')===k?'selected':''}>${k}</option>`).join('')}</select></label><label class="fld"><span>Priority (higher first)</span><input type="number" name="priority" value="${+p.priority||0}"></label></div>
    <div class="row2"><label class="fld"><span>Starts</span><input type="datetime-local" name="start_at" value="${dtl(p.start_at)}"></label><label class="fld"><span>Ends (optional)</span><input type="datetime-local" name="end_at" value="${dtl(p.end_at)}"></label></div>
    <label class="fld"><span>Image URL</span><input name="image" value="${v('image')}" placeholder="https://…"></label>
-   <label class="fld"><span>…or upload (to shop-media/promos, max 5 MB)</span><div class="imgpv"><span class="pthumb th-${esc(p.theme||'teal')}" ${p.image?`style="background-image:url('${esc(p.image)}')"`:''}></span><input type="file" name="file" accept="image/*"></div></label>
+   <label class="fld"><span>…or upload banner photo (shop-media/promos, max 5 MB)</span><div class="imgpv"><span class="pthumb th-${esc(p.theme||'teal')}" ${p.image?`style="background-image:url('${esc(p.image)}')"`:''}></span><input type="file" name="file" accept="image/*"></div></label>
    <label class="sw"><input type="checkbox" name="active" ${p.active!==false?'checked':''}>Active</label></div>
    <div class="df">${p.id?`<button class="btn ghost danger" type="button" data-pd="${esc(p.id)}" style="margin-right:auto">Delete</button>`:''}<button class="btn ghost" type="button" data-a="close">Cancel</button><button class="btn" type="submit" ${ST.ui.busy?'disabled':''}>${ST.ui.busy?'Saving…':'Save promotion'}</button></div></form></div></div>`}
 
@@ -438,8 +496,16 @@ function drawer(){const d=ST.ui.drawer;if(!d)return '';
      <dt>Declaration</dt><dd>${s.licence_declaration_accepted||s.licence_declaration_accepted_at?'Accepted'+(s.licence_declaration_accepted_at?' · '+fmtDT(s.licence_declaration_accepted_at):''):'Not accepted'}</dd>
      <dt>Admin verified</dt><dd>${s.licence_verified_by_admin?'Yes':'No'}</dd></dl>
     ${(s.alcohol_enabled||s.tobacco_vapes_enabled)?`<button class="btn sm" data-a="licverify" data-id="${esc(s.id)}">${s.licence_verified_by_admin?'Clear licence verification':'Mark licence verified'}</button>`:''}
-    ${s.status==='approved'?`<form id="deliveryf" data-id="${esc(s.id)}"><div class="sec-t">Delivery assignment</div>${deliverySelect(deliveryBy(s)||'collect')}<button class="btn sm" type="submit">Save delivery assignment</button></form>`:''}
-    ${(function(){const L=ST.ui.listings;if(L==null)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">Loading listings…</p>`;if(L.error)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">${esc(L.error)}</p>`;if(!L.length)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">No listings yet.</p>`;const rows=[...L].sort((a,b)=>(a.name||a.sku||'').localeCompare(b.name||b.sku||''));const show=rows.slice(0,150);return `<div class="sec-t">Prices &amp; stock <span class="mut">set by the shop · ${rows.length} listing${rows.length===1?'':'s'}</span></div><div class="tw"><table class="t resp"><thead><tr><th>Product</th><th>SKU</th><th class="num">Price</th><th class="num">Stock</th><th>Status</th></tr></thead><tbody>${show.map(l=>`<tr><td class="first"><b>${esc(l.name||'–')}</b></td><td data-l="SKU" class="mut">${esc(l.sku||'')}</td><td data-l="Price" class="num">${gbp(l.retail_price)}</td><td data-l="Stock" class="num">${l.stock??'–'}</td><td data-l="Status">${l.active!==false?'Live':'Hidden'}</td></tr>`).join('')}</tbody></table></div>${rows.length>150?`<p class="mut">Showing the first 150 of ${rows.length}.</p>`:''}`})()}
+    ${s.status==='approved'?`<div class="sec-t">Busy mode / Pause shop</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px">${del.paused||del.busy?`<span class="chip no">Temporarily closed · not taking orders</span><button class="btn sm" data-pause="0" data-id="${esc(s.id)}">Resume orders</button>`:`<button class="btn ghost sm" data-pause="1" data-id="${esc(s.id)}">Pause orders</button><span class="mut" style="font-size:12px">Customers see “Temporarily closed” until resumed.</span>`}</div>
+    <form id="deliveryf" data-id="${esc(s.id)}"><div class="sec-t">Delivery assignment</div>${deliverySelect(deliveryBy(s)||'collect')}<button class="btn sm" type="submit">Save delivery assignment</button></form>`:''}
+    <div class="sec-t">Quick add product</div>
+    <form id="admaddf" data-shop="${esc(s.id)}" style="display:grid;grid-template-columns:1fr 90px 80px auto;gap:6px;align-items:center;margin-bottom:12px">
+      <input class="inp" name="name" required maxlength="120" placeholder="Product title">
+      <input class="inp" name="price" type="number" step="0.01" min="0.01" required placeholder="£ Price">
+      <input class="inp" name="stock" type="number" step="1" min="0" placeholder="Stock (10)">
+      <button class="btn sm" type="submit">+ Add</button>
+    </form>
+    ${(function(){const L=ST.ui.listings;if(L==null)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">Loading listings…</p>`;if(L.error)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">${esc(L.error)}</p>`;if(!L.length)return `<div class="sec-t">Prices &amp; stock</div><p class="mut">No listings yet.</p>`;const rows=[...L].sort((a,b)=>(a.name||a.sku||'').localeCompare(b.name||b.sku||''));const show=rows.slice(0,150);return `<div class="sec-t">Prices &amp; stock <span class="mut">editable · ${rows.length} listing${rows.length===1?'':'s'}</span></div><div class="tw"><table class="t resp"><thead><tr><th>Product</th><th class="num">Price (£)</th><th class="num">Stock</th><th>Live</th><th>Disc.</th></tr></thead><tbody>${show.map(l=>`<tr data-al="${esc(l.id||'')}" style="${l.discontinued?'opacity:.55':''}"><td class="first"><b>${esc(l.name||'–')}</b><div class="mut" style="font-size:11.5px">${esc(l.sku||'')}</div></td><td data-l="Price" class="num"><input class="inp" style="width:76px;padding:5px 7px" type="number" step="0.01" min="0" data-alf="retail_price" value="${(+l.retail_price||0).toFixed(2)}"></td><td data-l="Stock" class="num"><input class="inp" style="width:64px;padding:5px 7px" type="number" step="1" min="0" data-alf="stock" value="${l.stock??0}"></td><td data-l="Live"><input type="checkbox" data-alf="active" ${l.active!==false?'checked':''}></td><td data-l="Disc."><input type="checkbox" data-alf="discontinued" ${l.discontinued?'checked':''} title="Discontinued"></td></tr>`).join('')}</tbody></table></div>${rows.length>150?`<p class="mut">Showing the first 150 of ${rows.length}.</p>`:''}`})()}
     ${wo&&wo.rows&&wo.rows.length?`<div class="sec-t">Recent wholesale lines</div><div class="tw"><table class="t"><thead><tr><th>Ref</th><th>SKU</th><th class="num">Qty</th><th>Shipped</th></tr></thead><tbody>${wo.rows.slice(0,6).map(r=>`<tr><td>${esc(r.order_ref||'–')}</td><td class="mut">${esc(r.sku)}</td><td class="num">${r.qty}</td><td class="mut">${r.shipped_at?fmtD(r.shipped_at):'Not shipped'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>
    <div class="df">${s.status==='approved'?`<a class="btn ghost" style="margin-right:auto" href="${esc(PUB)}/#shop=${esc(s.id)}" target="_blank" rel="noopener">${svg('ext')}View public page</a>`:''}${actBtns(s,false)}</div></aside>`}
 async function openShop(id){ST.ui.drawer={type:'shop',id};ST.ui.wo=null;ST.ui.listings=null;render();const s=shopById(id);
@@ -520,7 +586,7 @@ function csv(name,rows){const c=v=>{const s=String(v??'');return /[",\n]/.test(s
 
 // =================== events ===================
 document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],input,select,label'))if(e.target.closest('.imp-c,.imp-i,.imp-k,.ostbox'))return;
-  const t=e.target.closest('[data-a],[data-af],[data-bf],[data-shop],[data-order],[data-dec],[data-pe],[data-pd],[data-impopen]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-a],[data-af],[data-bf],[data-pf],[data-brapp],[data-brrej],[data-shop],[data-order],[data-dec],[data-pe],[data-pd],[data-impopen]');if(!t)return;const d=t.dataset;
   if(d.bf){ST.ui.bf=d.bf;render();return}
   if(d.impopen){ST.imp.open=d.impopen;render();return}
   if(d.pd){e.preventDefault();e.stopPropagation();if(!confirm('Delete this promotion? This cannot be undone.'))return;try{await API.delPromo(d.pd);ST.promos=await API.promos();ST.ui.promo=null;toast('Promotion deleted');render()}catch(er){toast(er.message)}return}
@@ -549,6 +615,10 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],inp
   if(a==='logout'){await API.signOut();ST.user=null;ST.ok=false;ST.authMsg='You’ve been signed out.';if(MOCK)ST.authMsg+=' (mock)';render();return}
   if(a==='licverify'){const s=shopById(d.id);if(!s)return;const next=!s.licence_verified_by_admin;try{if(!MOCK){const {error}=await sb.from('shops').update({licence_verified_by_admin:next}).eq('id',s.id);if(error)throw error}s.licence_verified_by_admin=next;toast(next?'Licence marked verified':'Licence verification cleared');render()}catch(er){toast(er.message||'Could not update licence verification')}return}
   if(a==='reload'){ST.loaded=false;render();await loadAll();render();toast('Data refreshed');return}
+  if(d.pf){ST.ui.pf=d.pf;render();return}
+  if(d.brapp){const r=(ST.breqs||[]).find(x=>String(x.id)===String(d.brapp));if(!r)return;try{await API.approveBannerReq(r);ST.breqs=await API.bannerRequests();ST.promos=await API.promos();toast('Shop banner approved & published');render()}catch(er){toast(er.message||'Could not approve banner')}return}
+  if(d.brrej){const reason=prompt('Reason for rejecting this banner (optional):');if(reason===null)return;try{await API.rejectBannerReq(d.brrej,reason.trim());ST.breqs=await API.bannerRequests();toast('Banner request rejected');render()}catch(er){toast(er.message||'Could not reject banner')}return}
+  if(a==='newshopbanner'){const first=ST.shops.find(s=>s.status==='approved');ST.ui.promo={_shopBanner:true,type:'banner',placement:'hero',shop_id:first?first.id:'',link:'deals',cta:'Shop now',theme:'teal',active:true,priority:50,start_at:new Date().toISOString()};render();return}
   if(a==='newpromo'){ST.ui.promo={type:'banner',placement:'hero',theme:'teal',active:true,priority:0,start_at:new Date().toISOString()};render();return}
   if(a==='csv-orders')return csv('shopnip-orders',[['order','shop','customer','email','phone','fulfilment','postcode','status','subtotal','delivery_fee','total','created_at'],...filteredOrders().map(o=>[o.order_number,shopById(o.shop_id)?.name,o.customer_name,o.customer_email,o.customer_phone,o.fulfilment,o.delivery_postcode,o.status,o.subtotal,o.delivery_fee,o.total,o.created_at])]);
   if(a==='csv-shops')return csv('shopnip-shops',[['id','name','status','wholesale_email','address','postcode','phone','created_at','approved_at','direct_debit'],...ST.shops.map(s=>[s.id,s.name,s.status,s.bluepark_customer_email,s.address,s.postcode,s.phone,s.created_at,s.approved_at,s.dd_status||'none'])]);
@@ -572,6 +642,12 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
     try{if(!isAdminEmail(email))throw new Error('This email isn’t authorised to use ShopNip Admin.');
       if(ST.authMode==='otp'){await API.signInOtp(email);ST.authMsg='Check your inbox: we sent a sign-in link to '+email+'.';render();return}
       const r=await API.signInPassword(email,String(F.get('password')||''));ST.authMsg='';await setUser(r.user||(await API.session())?.user)}catch(er){ST.authMsg=er.message||'Sign-in failed';render()}return}
+  if(f.id==='admaddf'){const sid=f.dataset.shop,name=String(F.get('name')||'').trim(),price=Math.round(+F.get('price')*100)/100,stRaw=String(F.get('stock')||'').trim(),stock=stRaw===''?10:Math.max(0,Math.round(+stRaw||0));
+    if(name.length<2)return toast('Enter a product title');if(!(price>0))return toast('Enter a price above £0');
+    const btn=f.querySelector('button');btn.disabled=true;
+    try{const row={shop_id:sid,sku:'ADM-'+Date.now().toString(36).toUpperCase(),name,retail_price:price,stock,active:true,source:'own'};
+      const created=await API.addListing(row);if(Array.isArray(ST.ui.listings))ST.ui.listings.unshift({...row,...created});
+      ST.ls=await API.listingStats().catch(()=>ST.ls);toast('Product added');render()}catch(er){toast(er.message||'Could not add product');btn.disabled=false}return}
   if(f.id==='deliveryf'){const s=shopById(f.dataset.id),mode=String(F.get('delivery_by')||'');if(!deliveryChoices.some(([v])=>v===mode))return toast('Choose a delivery assignment');const btn=f.querySelector('button');btn.disabled=true;
     try{await API.setDelivery(s.id,assignedOptions(s,mode));ST.shops=await API.shops();toast('Delivery assignment saved');render()}catch(er){toast(er.message||'Could not save delivery assignment');btn.disabled=false}return}
   if(f.id==='decf'){const d=ST.ui.decide,reason=String(F.get('reason')||'').trim(),mode=String(F.get('delivery_by')||'');if(d.status==='approved'&&!deliveryChoices.some(([v])=>v===mode)){toast('Choose a delivery assignment before approving');return}if(d.status!=='approved'&&!reason){toast('Please give a reason');return}
@@ -589,6 +665,20 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
       if(!p.title)throw new Error('Title is required');if(p.end_at&&Date.parse(p.end_at)<=Date.parse(p.start_at))throw new Error('End must be after start');
       if(p.type==='featured_shop'&&!p.shop_id)throw new Error('Choose a shop to feature');if(p.type==='sponsored'&&!p.sku)throw new Error('Enter the SKU to sponsor');
       await API.savePromo(p);ST.promos=await API.promos();ST.ui.promo=null;toast('Promotion saved')}catch(er){toast(er.message||String(er))}ST.ui.busy=false;render()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pause]');if(!b)return;e.preventDefault();const s=shopById(b.dataset.id);if(!s)return;
+  const on=b.dataset.pause==='1';
+  try{await API.pauseShop(s,on);ST.shops=await API.shops();toast(on?'Shop paused: customers see Temporarily closed':'Shop resumed');render()}catch(er){toast(er.message||'Could not update pause state')}});
+document.addEventListener('change',e=>{if(e.target?.matches?.('[data-qlink]')&&e.target.value){const inp=document.querySelector('#promof input[name="link"]');if(inp)inp.value=e.target.value}});
+document.addEventListener('change',async e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.alf)return;const tr=t.closest('[data-al]');if(!tr||!tr.dataset.al)return;
+  const id=tr.dataset.al,f=t.dataset.alf,l=Array.isArray(ST.ui.listings)&&ST.ui.listings.find(x=>x.id===id);
+  let ch;if(f==='discontinued')ch=t.checked?{discontinued:true,active:false,stock:0}:{discontinued:false};
+  else if(f==='active')ch=t.checked?{active:true,discontinued:false}:{active:false};
+  else if(f==='stock')ch={stock:Math.max(0,Math.round(+t.value||0))};
+  else if(f==='retail_price'){const p=Math.round(+t.value*100)/100;if(!(p>0))return toast('Price must be > £0');ch={retail_price:p}}
+  try{await API.updListing(id,ch);if(l)Object.assign(l,ch);toast('Saved');if(f==='discontinued'||f==='active')render()}catch(er){
+    if(f==='discontinued'&&/discontinued|column/i.test(er.message||'')){try{await API.updListing(id,{active:false,stock:0});if(l)Object.assign(l,{discontinued:true,active:false,stock:0});toast('Hidden & stock set to 0');render()}catch(e2){toast(e2.message||'Could not save')}}else toast(er.message||'Could not save')}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='gq'){ST.ui.gq=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById('gq');if(el){el.focus();el.setSelectionRange(pos,pos)}}});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){const el=document.getElementById('gq');if(el){e.preventDefault();el.focus()}}});
 window.NBAdmin={ST,PAGES,V,API,sb,MOCK,render,esc,svg,toast,gbp,fmtD,fmtDT,I,shopById,estFee,tradeOK};
 boot();
 })();

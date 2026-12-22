@@ -1,7 +1,7 @@
 :root{--navy:#0f766e;--navy2:#134e4a;--orange:#ff6b4a;--org2:#e8553a;--bg:#f7f6f2;--card:#fff;--txt:#14202e;--mut:#6b7785;--line:#e6eaf0;
 --r:16px;--sh:0 1px 2px rgba(16,32,56,.06),0 4px 16px rgba(16,32,56,.06);--sh2:0 8px 28px rgba(16,32,56,.12)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:80px;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:80px;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .wrap{max-width:1200px;margin:0 auto;padding:0 16px}.hidden{display:none!important}
 /* header */

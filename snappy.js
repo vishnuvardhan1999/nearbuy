@@ -161,7 +161,7 @@ function enhanceOwnModal(){
     if(cat){const wrap=cat.closest('label');if(wrap)wrap.outerHTML=catFields()}
     const bar=document.createElement('div');bar.className='snp-scan';
     bar.innerHTML=`<button type="button" class="btn" data-snp="scan">Scan barcode</button><button type="button" class="btn ghost" data-snp="lookup">Look up barcode</button>`;
-    form.insertBefore(bar,form.firstChild);
+    const more=document.querySelector('#lp_more .lp-own');if(more)more.insertBefore(bar,more.firstChild);else form.insertBefore(bar,form.firstChild);
   });
 }
 

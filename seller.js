@@ -92,6 +92,9 @@ const API=MOCK?{
   async updListing(id,ch){Object.assign(M.L.find(l=>l.id===id)||{},ch)},async addListing(l){l.id='l'+Math.random().toString(36).slice(2,8);l.updated_at=new Date().toISOString();M.L.unshift(l);return l},
   async createShop(r){const x={...r,id:'s'+Date.now(),owner_id:'u1',status:'pending'};M.shops.push(x);return x},
   async saveShop(s){const x=M.shops.find(z=>z.id===s.id);Object.assign(x,s);if(s.bluepark_customer_email&&s._tradeChanged)x.status='pending';return x},async upload(f){return URL.createObjectURL(f)},
+  async bannerRequests(shopId){return (M.breqs=M.breqs||[]).filter(r=>String(r.shop_id)===String(shopId))},
+  async submitBannerReq(r){const row={...r,id:'br'+Date.now(),status:'pending',created_at:new Date().toISOString()};(M.breqs=M.breqs||[]).unshift(row);return row},
+  async withdrawBannerReq(id){M.breqs=(M.breqs||[]).filter(r=>r.id!==id)},
   async cardToWallet(id,amt,why){const o=M.O.find(x=>x.id===id),left=cardLeft(o);if(!(amt>0))throw new Error('Refund amount must be more than £0');if(amt>left+1e-9)throw new Error('You can refund at most '+gbp(left)+' of the card payment');
     o.card_refunded_to_wallet=r2((+o.card_refunded_to_wallet||0)+amt);o.refunded_to_wallet=r2((+o.refunded_to_wallet||0)+amt);o.order_events.push({status:'refunded_to_wallet',at:new Date().toISOString(),note:gbp(amt)+' of the card payment refunded to ShopNip wallet'+(why?' · '+why:'')})},
   async walletRefund(id,amt,why){const o=M.O.find(x=>x.id===id),left=walletLeft(o);if(!(amt>0))throw new Error('Refund amount must be more than £0');if(amt>left+1e-9)throw new Error('You can refund at most '+gbp(left)+' on this order');o.refunded_to_wallet=Math.round(((+o.refunded_to_wallet||0)+amt)*100)/100;o.order_events.push({status:'refunded_to_wallet',at:new Date().toISOString(),note:gbp(amt)+' refunded to ShopNip wallet'+(why?' · '+why:'')})},
@@ -137,6 +140,9 @@ for(let i=data.length-1;i>=0;i--)if(cardWait(data[i]))data.splice(i,1); // v139
     const {error}=await sb.storage.from('shop-media').upload(path,f,{upsert:true,contentType:f.type});if(error)throw error;return sb.storage.from('shop-media').getPublicUrl(path).data.publicUrl},
   async walletRefund(id,amt,why){const {error}=await sb.rpc('refund_order_to_wallet',{p_order:id,p_amount:amt,p_reason:why||null});if(error)throw error},
   async cardToWallet(id,amt,why){if(!window.NBPay)throw new Error('Card payments are not loaded');return NBPay.call('stripe-refund',{order_id:id,amount:amt,destination:'wallet',reason:why||null})},
+  async bannerRequests(shopId){const {data,error}=await sb.from('shop_banner_requests').select('*').eq('shop_id',shopId).order('created_at',{ascending:false}).limit(20);if(error)throw error;return data||[]},
+  async submitBannerReq(r){const {data,error}=await sb.from('shop_banner_requests').insert(r).select().single();if(error)throw error;return data},
+  async withdrawBannerReq(id){const {error}=await sb.from('shop_banner_requests').delete().eq('id',id);if(error)throw error},
   async stockCheck(id,stock){const {data,error}=await sb.rpc('accept_order_stock_check',{p_order:id,p_stock:stock});
     if(error){if(/accept_order_stock_check|schema cache|could not find the function/i.test(error.message||'')){await this.status(id,'accepted',null,null,{quiet:true});return {id,status:'accepted',fallback:true}}throw error}
     const ev=data&&(data.status==='cancelled'||data.status==='rejected')?'declined':data&&data.awaiting_customer?'out_of_stock':'accepted';
@@ -509,17 +515,17 @@ PAGES.restock=()=>{if(!canRestock())return PAGES.overview();const u=D.ui,q=u.rq,
   <div class="rbar${bask.n?' on':''}" ${bask.n?`style="display:flex"`:''}><div class="rful" role="group" aria-label="How you want the order"><button type="button" class="${u.rful==='delivery'?'on':''}" data-rful="delivery">Deliver to my shop</button><button type="button" class="${u.rful==='collect'?'on':''}" data-rful="collect">I’ll collect</button></div>
    <div class="rsum"><b>${bask.n} item${bask.n===1?'':'s'}</b><span>${gbp(bask.tot)}</span></div>
    <button class="btn coral" data-a="rplace" ${!bask.n||!ok||u.rbusy?'disabled':''}>${u.rbusy?'Placing…':'Place order with Suman Bros'}</button></div>`};
-const PF={all:['All',()=>true],live:['Live',l=>l.active],hidden:['Hidden',l=>!l.active],low:['Low stock',l=>l.stock>0&&l.stock<=LOW],out:['Out of stock',l=>l.stock<=0],auto:['Auto-listed',l=>!['manual','own'].includes(l.source)],own:['My own',l=>l.source==='own'],nophoto:['No photo',l=>!l.image]};
+const PF={all:['All',l=>!l.discontinued],live:['Live',l=>!l.discontinued&&l.active],hidden:['Hidden',l=>!l.discontinued&&!l.active],low:['Low stock',l=>!l.discontinued&&l.stock>0&&l.stock<=LOW],out:['Out of stock',l=>!l.discontinued&&l.stock<=0],disc:['Discontinued',l=>!!l.discontinued],auto:['Auto-listed',l=>!l.discontinued&&!['manual','own'].includes(l.source)],own:['My own',l=>!l.discontinued&&l.source==='own'],nophoto:['No photo',l=>!l.discontinued&&!l.image]};
 PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]).filter(l=>!q||(l.name+' '+l.sku).toLowerCase().includes(q)),L=all.slice(0,u.pn);
   return `<div class="ph pph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button><button class="btn sm ghost" data-a="scan-bc">📷 Scan barcode</button><button class="btn sm ghost" data-a="csv-open">↑ Bulk CSV import</button></div></div>
   <div class="tools ptools"><label class="srch">${svg('search')}<input id="pq" type="search" placeholder="Search name or SKU" value="${esc(u.pq)}" aria-label="Search products"></label>
    <div class="seg" role="tablist" aria-label="Filter products">${Object.entries(PF).map(([k,[l,f]])=>`<button data-pf="${k}" class="${u.pf===k?'on':''}" aria-pressed="${u.pf===k}">${l}<em>${D.L.filter(f).length}</em></button>`).join('')}</div></div>
   <div class="card pcard">${L.length?`<div class="pcount mut">Showing ${L.length} of ${all.length} product${all.length===1?'':'s'}</div><table class="tbl resp prod"><thead><tr><th>Product</th><th class="num">Trade</th><th>Price</th><th>Was</th><th>Stock</th><th class="num">Margin</th><th class="c">Live</th></tr></thead><tbody>
-   ${L.map(l=>{const m=+l.retail_price>0?pct(+l.retail_price,+l.trade_price)+'%':'–';return `<tr data-l-id="${esc(l.id)}" class="${l.active?'':'off'}"><td class="full c-prod"><div class="pc"><label class="lp-pic" title="${l.image?'Change photo':'Add a photo'}"><img class="pimg" src="${esc(l.image||'icon-192.png')}" alt="" loading="lazy" data-fb><input type="file" accept="image/*" data-lp-photo="${esc(l.id)}" hidden><em>${l.image?'Change':'Add photo'}</em></label><div class="pinfo"><b>${esc(l.name)}</b><small class="mut"><span class="sku">${esc(l.sku)}</span>${l.source==='own'?'<span class="auto">My own</span>':l.source!=='manual'?'<span class="auto">Auto-listed</span>':''}<button type="button" class="lp-age ${l.age_restricted?'on':''}" data-lp-age="${esc(l.id)}" aria-pressed="${l.age_restricted?'true':'false'}" title="Age-restricted (18+)">18+</button>${l.stock<=0?'<span class="oos">Out of stock</span>':l.stock<=LOW?'<span class="lowt">Low</span>':''}</small></div></div></td>
+   ${L.map(l=>{const m=+l.retail_price>0?pct(+l.retail_price,+l.trade_price)+'%':'–';return `<tr data-l-id="${esc(l.id)}" class="${l.active?'':'off'}"><td class="full c-prod"><div class="pc"><label class="lp-pic" title="${l.image?'Change photo':'Add a photo'}"><img class="pimg" src="${esc(l.image||'icon-192.png')}" alt="" loading="lazy" data-fb><input type="file" accept="image/*" data-lp-photo="${esc(l.id)}" hidden><em>${l.image?'Change':'Add photo'}</em></label><div class="pinfo"><b>${esc(l.name)}</b><small class="mut"><span class="sku">${esc(l.sku)}</span>${l.source==='own'?'<span class="auto">My own</span>':l.source!=='manual'?'<span class="auto">Auto-listed</span>':''}<button type="button" class="lp-age ${l.age_restricted?'on':''}" data-lp-age="${esc(l.id)}" aria-pressed="${l.age_restricted?'true':'false'}" title="Age-restricted (18+)">18+</button><label style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;cursor:pointer;font-size:11px"><input type="checkbox" data-f="discontinued" ${l.discontinued?'checked':''}>Discontinued</label>${l.discontinued?'<span class="oos">Discontinued</span>':l.stock<=0?'<span class="oos">Out of stock</span>':l.stock<=LOW?'<span class="lowt">Low</span>':''}</small></div></div></td>
     <td class="num mut c-trade" data-l="Trade">${gbp(l.trade_price)}</td>
     <td class="c-in" data-l="Price"><span class="mi"><i>£</i><input type="number" step="0.01" min="0" inputmode="decimal" data-f="retail_price" value="${(+l.retail_price||0).toFixed(2)}" aria-label="Price for ${esc(l.name)}"></span></td>
     <td class="c-in" data-l="Was"><span class="mi"><i>£</i><input type="number" step="0.01" min="0" inputmode="decimal" data-f="compare_at_price" value="${l.compare_at_price?(+l.compare_at_price).toFixed(2):''}" placeholder="–" aria-label="Was price for ${esc(l.name)}"></span></td>
-    <td class="c-in" data-l="Stock"><span class="mi st"><input type="number" step="1" min="0" inputmode="numeric" data-f="stock" value="${+l.stock||0}" aria-label="Stock for ${esc(l.name)}"></span></td>
+    <td class="c-in" data-l="Stock"><span class="mi st"><input type="number" step="1" min="0" inputmode="numeric" data-f="stock" value="${+l.stock||0}" aria-label="Stock for ${esc(l.name)}"></span><div style="display:flex;gap:3px;margin-top:4px">${[0,3,10,25].map(n=>`<button type="button" data-stq="${n}" style="border:1px solid #d0d5dd;background:${+l.stock===n?'#0f766e':'#fff'};color:${+l.stock===n?'#fff':'#475467'};border-radius:6px;padding:1px 6px;font-size:11px;cursor:pointer">${n}</button>`).join('')}</div></td>
     <td class="num mut c-mg" data-l="Margin">${m}</td>
     <td class="c-live" data-l="Live"><div class="lv"><label class="sw"><input type="checkbox" data-f="active" ${l.active?'checked':''} aria-label="Live"><i></i></label><button type="button" class="ib psv" data-a="psave" title="Save price &amp; stock" aria-label="Save price and stock">✓</button></div></td></tr>`}).join('')}</tbody></table>
    ${all.length>L.length?`<div class="more"><button class="btn ghost" data-a="pmore">Show more (${all.length-L.length} left)</button></div>`:''}`
@@ -575,8 +581,55 @@ PAGES.settings=()=>{const s=D.shop,d=s.delivery_options||{};
      <label class="fld"><span>Time to pack an order (minutes)</span><input name="prep_minutes" type="number" min="5" max="90" step="1" value="${+(d.prep_minutes||15)}"><small class="mut">Added to the drive time to give the customer a promised time.</small></label></div></div>
     <div class="card fs"><div class="chd"><h3>Branding</h3></div><div class="cb">
      <div class="upl"><span class="lgp">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="">`:esc(s.name[0])}</span><div><b>Logo</b><small class="mut">Square, at least 256px</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="logo" hidden></label></div>
-     <div class="upl"><span class="cvp">${s.cover_url?`<img src="${esc(s.cover_url)}" alt="">`:''}</span><div><b>Cover image</b><small class="mut">Wide, shown on your shop page</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="cover" hidden></label></div></div></div></div>
+     <div class="upl"><span class="cvp">${s.cover_url?`<img src="${esc(s.cover_url)}" alt="">`:''}</span><div><b>Cover image</b><small class="mut">Wide, shown on your shop page</small></div><label class="btn ghost sm">Upload<input type="file" accept="image/*" data-up="cover" hidden></label></div></div></div>${bannerCardHTML()}</div>
    <div class="savebar wide"><span class="mut">Status: <b>${statusLabel(s.status)}</b></span><button class="btn" type="submit">Save changes</button></div></form>`};
+// ---------- shop banners: sellers request, admin approves (see shop_banner_requests) ----------
+const BANNER_LINKS=[['deals','Shop deals'],['all','All products'],['cat:stationery-office','Stationery & Office'],['cat:cards-gifts-party','Cards, Gifts & Party'],['cat:groceries-snacks','Groceries & Snacks'],['cat:drinks-chilled','Drinks & Chilled'],['cat:household-cleaning','Household & Cleaning'],['cat:health-beauty','Health & Beauty'],['cat:hardware-diy','Hardware & DIY'],['cat:pet-baby','Pet & Baby'],['cat:other','Other Essentials']];
+const BREQ_STATUS={pending:['Waiting for review','pend'],approved:['Live on your shop page','ok'],rejected:['Not approved','no']};
+(function(){const c=document.createElement('style');c.id='brcss';c.textContent=`
+.bnf{display:grid;gap:10px;margin-top:12px;padding-top:14px;border-top:1px solid #E5E7EB}
+.breq{display:grid;gap:8px;margin-bottom:6px}
+.breqrow{display:flex;align-items:center;gap:12px;border:1px solid #E5E7EB;border-radius:12px;padding:8px 10px}
+.breqrow>div{flex:1;min-width:0;display:grid;gap:2px}
+.breqimg{width:56px;height:40px;border-radius:8px;background:#F1F5F9 center/cover no-repeat;flex:none}
+.bnf-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}`;document.head.appendChild(c)})();
+function bannerCardHTML(){
+  const s=D.shop;if(!s)return '';
+  if(D.breq===undefined){D.breq=null;API.bannerRequests(s.id).then(r=>{D.breq=r;rerender()}).catch(er=>{D.breq=[];toast(er.message||'Could not load shop banners')})}
+  const reqs=D.breq;
+  const list=reqs===null?'<p class="mut">Loading your banners…</p>':reqs.length?`<div class="breq">${reqs.map(r=>{const [lbl,cls]=BREQ_STATUS[r.status]||[r.status,''];return `<div class="breqrow"><span class="breqimg"${r.image?` style="background-image:url('${esc(r.image)}')"`:''}></span><div><b>${esc(r.title)}</b><small class="mut">${esc(lbl)}${r.status==='rejected'&&r.reject_reason?' · '+esc(r.reject_reason):''}</small></div>${r.status==='pending'?`<button type="button" class="btn ghost sm" data-brw="${esc(r.id)}">Withdraw</button>`:`<span class="pill ${cls}">${esc(lbl)}</span>`}</div>`}).join('')}</div>`:'';
+  return `<div class="card fs"><div class="chd"><h3>Shop banners</h3></div><div class="cb">
+    <p class="mut">Banners appear at the top of your shop page. ShopNip checks each one before it goes live.</p>
+    ${list}
+    <div class="bnf" id="bannerf">
+      <label class="fld"><span>Headline</span><input name="br_title" maxlength="80" placeholder="e.g. Back to school stationery"></label>
+      <label class="fld"><span>Supporting line (optional)</span><input name="br_subtitle" maxlength="160" placeholder="e.g. Pens, pads and folders, ready to collect today"></label>
+      <div class="row2"><label class="fld"><span>Button text</span><input name="br_cta" maxlength="30" value="Shop now"></label>
+        <label class="fld"><span>Button goes to</span><select name="br_link">${BANNER_LINKS.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label></div>
+      <label class="fld"><span>Banner photo (wide, 1200px or more, under 5MB)</span><input type="file" name="br_file" accept="image/*"></label>
+      <div class="bnf-foot"><small class="mut">Up to 3 can wait for review at once.</small><button class="btn" type="button" data-brsend="1">Send for review</button></div>
+    </div></div></div>`;
+}
+document.addEventListener('click',async e=>{
+  const w=e.target.closest('[data-brw]');
+  if(w){e.preventDefault();if(!confirm('Withdraw this banner request?'))return;try{await API.withdrawBannerReq(w.dataset.brw);D.breq=(D.breq||[]).filter(r=>String(r.id)!==String(w.dataset.brw));toast('Banner withdrawn');rerender()}catch(er){toast(er.message||'Could not withdraw')}return}
+  const b=e.target.closest('[data-brsend]');if(!b)return;e.preventDefault();
+  const box=document.getElementById('bannerf');if(!box||!D.shop)return;
+  const g=k=>{const el=box.querySelector('[name="'+k+'"]');return el?String(el.value||'').trim():''};
+  const file=box.querySelector('[name="br_file"]')?.files?.[0];
+  const title=g('br_title');
+  if(title.length<3)return toast('Add a headline (at least 3 characters)');
+  if((D.breq||[]).filter(r=>r.status==='pending').length>=3)return toast('You already have 3 banners waiting for review');
+  if(file&&!file.type.startsWith('image/'))return toast('Banner photo must be an image');
+  if(file&&file.size>5e6)return toast('Image must be under 5MB');
+  b.disabled=true;b.textContent='Sending…';
+  try{
+    let image=null;if(file){toast('Uploading photo…');image=await API.upload(file,'banner')}
+    const row=await API.submitBannerReq({shop_id:D.shop.id,title,subtitle:g('br_subtitle')||null,cta:g('br_cta')||'Shop now',link:g('br_link')||'deals',image,theme:'teal'});
+    D.breq=[row,...(D.breq||[])];toast('Sent for review. We will let you know when it is live');rerender();
+  }catch(er){toast(er.message||'Could not send banner');b.disabled=false;b.textContent='Send for review'}
+});
+
 // Shop availability: open / temporarily closed (delivery_options.paused, same flag as Pause / busy) / permanently closed (delivery_options.closed_perm)
 function shopAvail(){const s=D.shop||{},d=s.delivery_options||{};return d.closed_perm?'perm':(d.paused||d.busy)?'temp':'open'}
 function availCard(){const s=D.shop;if(!s)return '';const a=shopAvail();
@@ -649,15 +702,21 @@ async function setStatus(id,st){let note=null,pack=null;if(st==='rejected'){note
   try{await API.status(id,st,note,pack);D.O=await API.orders();if(DEAD.includes(st))D.L=await API.listings();toast('Order '+LBL[st].toLowerCase());rerender()}catch(e){toast(e.message||'Could not update order')}}
 const saveT={};
 function saveField(inp){const tr=inp.closest('[data-l-id]'),id=tr.dataset.lId,f=inp.dataset.f,l=D.L.find(x=>x.id===id);if(!l)return;
+  if(f==='discontinued'){const on=inp.checked,ch=on?{discontinued:true,active:false,stock:0}:{discontinued:false};
+    clearTimeout(saveT[id+f]);saveT[id+f]=setTimeout(async()=>{try{await API.updListing(id,ch);Object.assign(l,ch);toast(on?'Marked discontinued':'Restored from discontinued');rerender()}catch(e){
+      if(/discontinued|column/i.test(e.message||'')){try{if(on){await API.updListing(id,{active:false,stock:0});Object.assign(l,{discontinued:true,active:false,stock:0});toast('Hidden & stock set to 0 (run DB migration to save Discontinued permanently)');rerender()}else{l.discontinued=false;rerender()}}catch(e2){toast(e2.message||'Could not save')}}else toast(e.message||'Could not save')}},0);return}
   let v=f==='active'?inp.checked:inp.value===''?null:+inp.value;if(f==='stock')v=Math.max(0,Math.round(v||0));if(f==='retail_price'&&!(v>0)){inp.value=+l.retail_price>0?(+l.retail_price).toFixed(2):'';return toast('Enter a price above £0')}
   if(f==='active'&&v&&!(+l.retail_price>0)){inp.checked=false;return toast('Set a price above £0 before switching this live')}
   if(f==='compare_at_price'&&v!==null&&v<=+l.retail_price){toast('“Was” price must be higher than the retail price');inp.value=l.compare_at_price?(+l.compare_at_price).toFixed(2):'';return}
-  clearTimeout(saveT[id+f]);saveT[id+f]=setTimeout(async()=>{try{await API.updListing(id,{[f]:v});l[f]=v;toast('Saved');if(f==='active'||f==='stock')rerender()}catch(e){toast(e.message||'Could not save')}},f==='active'?0:400)}
+  const ch=f==='active'&&v&&l.discontinued?{active:true,discontinued:false}:{[f]:v};
+  clearTimeout(saveT[id+f]);saveT[id+f]=setTimeout(async()=>{try{await API.updListing(id,ch);Object.assign(l,ch);toast('Saved');if(f==='active'||f==='stock')rerender()}catch(e){toast(e.message||'Could not save')}},f==='active'?0:400)}
 document.addEventListener('click',async e=>{const t=e.target.closest('a,button,[data-o],.bg,.iq');if(!t)return;const d=t.dataset;
   if(d.jump){e.preventDefault();document.getElementById(d.jump)?.scrollIntoView({behavior:'smooth'});return}
   if(d.pf&&t.tagName==='A'){D.ui.pf=d.pf;return}
   if(d.a==='menu'){e.preventDefault();$('#side')?.classList.toggle('open');document.body.classList.toggle('sbo');return}
   if(d.a==='menu-close'||t.closest('.side a')){$('#side')?.classList.remove('open');document.body.classList.remove('sbo');if(d.a==='menu-close')return}
+  if(d.stq!=null){e.preventDefault();const tr=t.closest('[data-l-id]');if(!tr)return;const id=tr.dataset.lId,l=D.L.find(x=>x.id===id),n=+d.stq;if(!l)return;
+    try{await API.updListing(id,{stock:n});l.stock=n;toast('Stock set to '+n);rerender()}catch(er){toast(er.message||'Could not save')}return}
   if(d.a==='psave'){e.preventDefault();const tr=t.closest('[data-l-id]');if(!tr)return;const id=tr.dataset.lId,l=D.L.find(x=>x.id===id);if(!l)return;
     const rp=+(tr.querySelector('[data-f=retail_price]')?.value||0),wpRaw=tr.querySelector('[data-f=compare_at_price]')?.value,st=Math.max(0,Math.round(+(tr.querySelector('[data-f=stock]')?.value||0)));
     if(!(rp>0))return toast('Enter a price above £0');const wp=wpRaw===''||wpRaw==null?null:+wpRaw;if(wp!==null&&wp<=rp)return toast('“Was” price must be higher than retail price');

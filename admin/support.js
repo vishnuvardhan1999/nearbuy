@@ -61,7 +61,7 @@ function caseCard(c){const me=meId(),mine=c.owner&&c.owner===me,o=orderOf(c),sho
   return `<div class="card spc ${c.needs_admin&&c.status!=='resolved'?'new':''}"><div class="sph">${(()=>{const [l,k]=STL[c.status]||[c.status,'p-off'];return `<span class="pill ${k}">${esc(l)}</span>`})()}
     ${c.needs_admin&&c.status!=='resolved'?'<span class="pill p-bad">Unread</span>':''}<b>${c.raised_by==='seller'?'Seller':'Customer'}${o?' · '+esc(o.order_number||''):''}${shop?' · '+esc(shop.name):c.shop_name?' · '+esc(c.shop_name):''}</b>
     <span class="mut">${fmtDT(c.created_at)}${c.user_email?' · '+esc(c.user_email):''}</span>
-    ${c.status!=='resolved'?`<span class="${late?'spl':'mut'}">${late?'Overdue · ':''}Reply by ${fmtDT(c.reply_due_at)}</span>`:''}</div>
+    ${c.status!=='resolved'?`<span class="${late?'spl':'mut'}">${late?'Overdue · ':''}Reply by ${fmtDT(c.reply_due_at)}</span>`:''}${o?`<button class="btn ghost sm" style="margin-left:auto" data-order="${esc(o.id)}">Open order / Refund</button>`:''}</div>
    <p class="spm">${esc(c.message)}</p>${c.photo_path?`<button class="btn ghost sm" data-sp="photo" data-id="${esc(c.id)}">View photo</button>`:''}
    ${rs.map(r=>`<div class="spr ${r.author_role==='admin'?'a':''}"><b>${r.author_role==='admin'?'ShopNip':r.author_role==='seller'?'Seller':'Customer'}</b> ${esc(r.body)}<small>${fmtDT(r.created_at)}</small></div>`).join('')}
    <div class="spo mut">${c.status==='resolved'?`Resolved${c.owner_email?' by '+esc(c.owner_email):''}${+c.refund_amount?` · <b style="color:#15803d">${gbp(c.refund_amount)} refunded to wallet</b>`:''}`:c.owner?(mine?'You own this case':'Owned by '+esc(c.owner_email||'another admin')+'. Only they can reply or resolve.'):'Nobody owns this case yet.'}</div>

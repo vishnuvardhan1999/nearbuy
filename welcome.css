@@ -31,11 +31,11 @@ html.is-welcome main#view{max-width:none!important;width:100%!important;padding:
 @media (max-width:768px){html.is-welcome .wl-burger{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border:0;background:transparent;color:#111827;cursor:pointer;padding:0;margin-right:-8px;border-radius:12px}}
 @media (min-width:769px){
  html.is-welcome .wl-acts{display:flex;align-items:center;gap:26px}
- .wl-act{position:relative;display:inline-flex;align-items:center;gap:9px;border:0;background:transparent;color:#111827;font:600 17px/1 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;padding:8px 2px;border-radius:10px}
+ .wl-act{position:relative;display:inline-flex;align-items:center;gap:9px;border:0;background:transparent;color:#111827;font:600 17px/1 "Inter",system-ui,sans-serif;cursor:pointer;padding:8px 2px;border-radius:10px}
  .wl-act:hover{color:#0f766e}
  .wl-act svg{width:25px;height:25px}
 }
-.wl-badge{position:absolute;top:-2px;left:14px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ff6b4a;color:#fff;font:800 11px/18px "Plus Jakarta Sans",system-ui,sans-serif;text-align:center;box-sizing:border-box}
+.wl-badge{position:absolute;top:-2px;left:14px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ff6b4a;color:#fff;font:800 11px/18px "Inter",system-ui,sans-serif;text-align:center;box-sizing:border-box}
 .wl-badge.hidden{display:none}
 
 /* hero */
@@ -50,14 +50,14 @@ html.is-welcome main#view{max-width:none!important;width:100%!important;padding:
 .wl-geo:hover{background:#f1f5f9;color:#0f766e}
 .wl-geo.busy svg{animation:wl-spin 1s linear infinite}
 @keyframes wl-spin{to{transform:rotate(360deg)}}
-.wl-field input{width:100%;height:100%;border:0;outline:0;background:transparent;text-align:center;font:800 18px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.04em;color:#111827;text-transform:uppercase;padding:0 50px;border-radius:14px}
+.wl-field input{width:100%;height:100%;border:0;outline:0;background:transparent;text-align:center;font:800 18px/1 "Inter",system-ui,sans-serif;letter-spacing:.04em;color:#111827;text-transform:uppercase;padding:0 50px;border-radius:14px}
 .wl-field input::placeholder{color:#64748b;font-weight:600;letter-spacing:0;text-transform:none}
 .wl-field:focus-within{box-shadow:0 10px 28px rgba(4,47,46,.18),0 0 0 3px rgba(255,255,255,.55)}
-.wl-go{width:100%;height:54px;border:0;border-radius:14px;background:#ff6b4a;color:#fff;font:800 18px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 10px 24px rgba(127,29,29,.18);transition:background .15s,transform .15s}
+.wl-go{width:100%;height:54px;border:0;border-radius:14px;background:#ff6b4a;color:#fff;font:800 18px/1 "Inter",system-ui,sans-serif;letter-spacing:-.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 10px 24px rgba(127,29,29,.18);transition:background .15s,transform .15s}
 .wl-go:hover{background:#f25a38}
 .wl-go:active{transform:translateY(1px)}
 .wl-go.busy{opacity:.8}
-.wl-err{margin:0;background:#fff;color:#b91c1c;font:700 13.5px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;padding:8px 12px;border-radius:10px}
+.wl-err{margin:0;background:#fff;color:#b91c1c;font:700 13.5px/1.3 "Inter",system-ui,sans-serif;padding:8px 12px;border-radius:10px}
 .wl-p{position:absolute;z-index:2;pointer-events:none;user-select:none;filter:drop-shadow(0 14px 18px rgba(2,30,28,.28));height:auto}
 
 /* Full-bleed emerald hero: edge to edge, fills the viewport under the white header.
@@ -110,7 +110,7 @@ html.is-welcome main#view{max-width:none!important;width:100%!important;padding:
 }
 
 /* mobile menu drawer */
-.wl-drawer{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;overflow-y:auto;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.wl-drawer{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;overflow-y:auto;font-family:"Inter",system-ui,sans-serif}
 .wl-drawer[hidden]{display:none}
 .wl-drawer.on{transform:none}
 .wl-dh{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 14px;border-bottom:1px solid #eef2f4}
