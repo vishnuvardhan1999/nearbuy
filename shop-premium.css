@@ -1,5 +1,5 @@
 /* shop-premium.css: premium single-shop page (/shop/:id). Loaded last; overrides the base storefront styles in p32.js. */
-main#view:has(.sp3){max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
+html body main#view.wrap:has(.sp3),html body main#view:has(.sp3){max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
 html body .sp.sp3.sp3{--pp-ink:#0f172a;--pp-mut:#64748b;--pp-line:#e9edf2;--pp-teal:#0f766e;--pp-coral:#ff6b4a;max-width:none!important;width:100%;margin:0!important;padding:0 0 64px!important;font-family:Inter,system-ui,sans-serif!important;color:var(--pp-ink)}
 
 /* page width: everything sits in one centred column */
@@ -128,11 +128,45 @@ html body .sp.sp3.sp3 .spb-go{border-radius:999px!important;background:var(--pp-
  html body .sp.sp3.sp3 .sp3-meta{justify-content:flex-start!important}
  html body .sp.sp3.sp3 .sp3-logo{width:64px!important;height:64px!important;border-radius:18px!important}
  html body .sp.sp3.sp3 .sp3-right{display:flex!important;flex-direction:column!important}
- html body .sp.sp3.sp3 .spx-facts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-18px;padding-right:18px}
- html body .sp.sp3.sp3 .spx-facts::-webkit-scrollbar{display:none}
- html body .sp.sp3.sp3 .spx-facts li{flex:none}
- html body .sp.sp3.sp3 .sp3-tabs{margin-top:12px!important}
- html body .sp.sp3.sp3 .spx-act{white-space:nowrap;padding:0 8px!important;font-size:13px!important;gap:5px}
- html body .sp.sp3.sp3 .spx-trust{grid-template-columns:1fr 1fr!important;gap:8px!important}
+ html body .sp.sp3.sp3 .sp3-fulwrap,html body .sp.sp3.sp3 .sp3-ful{width:100%!important;max-width:none!important;align-self:stretch!important;margin:0!important}
+ html body .sp.sp3.sp3 .spx-acts{width:100%}
+ html body .sp.sp3.sp3 .spx-act{flex:1 1 0!important;min-width:0;white-space:nowrap;padding:0 8px!important;font-size:13px!important;gap:5px}
+}
+/* phones */
+@media (max-width:600px){
+ html body .sp.sp3.sp3 .sp-top{padding:14px!important;gap:12px!important}
+ html body .sp.sp3.sp3 .sp3-brand{gap:12px!important}
+ html body .sp.sp3.sp3 .sp3-logo{width:56px!important;height:56px!important;border-radius:16px!important}
+ html body .sp.sp3.sp3 .sp3-copy{gap:6px}
+ html body .sp.sp3.sp3 .sp3-copy h1{font-size:23px!important}
+ html body .sp.sp3.sp3 .spx-title{gap:6px 8px}
+ html body .sp.sp3.sp3 .spx-verified{font-size:11.5px;padding:4px 9px 4px 5px}
+ html body .sp.sp3.sp3 .spx-verified svg{width:15px;height:15px}
+ html body .sp.sp3.sp3 .sp3-meta{font-size:13px!important;gap:4px 8px}
+ html body .sp.sp3.sp3 .spx-open{font-size:12px!important;padding:4px 10px!important}
+ html body .sp.sp3.sp3 .spx-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 0 -68px}
+ html body .sp.sp3.sp3 .sp-pc .sp-pf{justify-content:space-between!important;width:100%}
+ html body .sp.sp3.sp3 .sp-pc .sp3-pr{flex:1 1 auto;justify-content:flex-start!important;text-align:left!important}
+ html body .sp.sp3.sp3 .spx-facts li{min-width:0;gap:8px;padding:8px 10px 8px 8px;border-radius:14px}
+ html body .sp.sp3.sp3 .spx-facts svg{flex:none;width:30px;height:30px;padding:7px;border-radius:9px}
+ html body .sp.sp3.sp3 .spx-facts b{font-size:13.5px}
+ html body .sp.sp3.sp3 .spx-facts small{font-size:11.5px}
+ html body .sp.sp3.sp3 .sp3-search input{height:44px!important;font-size:14.5px!important}
+ html body .sp.sp3.sp3 .sp3-ful button{padding:9px 10px!important;font-size:13.5px!important}
+ html body .sp.sp3.sp3 .spx-act{height:40px}
+ html body .sp.sp3.sp3 .sp3-tabs{margin-top:10px!important;padding:8px 10px!important;gap:8px}
+ html body .sp.sp3.sp3 .sp3-tab{height:34px;padding:0 13px!important;font-size:13.5px!important}
+ html body .sp.sp3.sp3 .sp3-sort{height:34px;padding:0 2px 0 10px}
+ html body .sp.sp3.sp3 .sp3-sort>span{display:none}
+ html body .sp.sp3.sp3 .sp3-sort select{font-size:13px!important;max-width:104px}
+ html body .sp.sp3.sp3 .sp-body{padding:16px 12px 0!important;gap:22px!important}
+ html body .sp.sp3.sp3 .spx-h h2{font-size:20px!important}
+ html body .sp.sp3.sp3 .spx-trust{display:flex!important;gap:8px!important;overflow-x:auto!important;scrollbar-width:none;margin:0 -12px 22px!important;padding:0 12px!important;scroll-snap-type:x mandatory}
+ html body .sp.sp3.sp3 .spx-trust::-webkit-scrollbar{display:none}
+ html body .sp.sp3.sp3 .spx-trust li{flex:0 0 72%!important;scroll-snap-align:start;padding:12px 14px!important;border-radius:16px!important}
+ html body .sp.sp3.sp3 .sp-pc{padding:8px 8px 10px!important;border-radius:18px!important}
+ html body .sp.sp3.sp3 .sp-pc h3{font-size:13.5px!important;margin-top:8px!important}
+ html body .sp.sp3.sp3 .sp3-pr b{font-size:15px!important}
+ html body .sp.sp3.sp3 .sp3-plus{width:34px!important;height:34px!important;font-size:20px!important}
 }
 @media (prefers-reduced-motion:reduce){html body .sp.sp3.sp3 *{transition:none!important}}
