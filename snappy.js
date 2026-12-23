@@ -100,9 +100,9 @@ PAGES.settings=function(...a){
 
 function catFields(cat,sub){
   const c=cat||'stationery-office',s=sub||MC.catBySlug(c).subs[0][0];
-  return `<label class="fld"><span>Master category</span><select name="master_category" id="lp_mcat">${MC.optionsHTML(c)}</select></label>
-    <label class="fld"><span>Subcategory</span><select name="subcategory" id="lp_msub">${MC.subOptionsHTML(c,s)}</select></label>
-    <label class="fld"><span>Shop shelf <small class="mut">(optional, this shop only)</small></span><select name="shelf_id" id="lp_shelf"><option value="">None</option>${SHELVES.map(sh=>`<option value="${esc(sh.id)}">${esc(sh.name)}</option>`).join('')}</select></label>`;
+  return `<div class="row2"><label class="fld"><span>Category</span><select name="master_category" id="lp_mcat">${MC.optionsHTML(c)}</select></label>
+    <label class="fld"><span>Subcategory</span><select name="subcategory" id="lp_msub">${MC.subOptionsHTML(c,s)}</select></label></div>
+    <label class="fld"><span>Shop shelf <small class="mut">(optional)</small></span><select name="shelf_id" id="lp_shelf"><option value="">None</option>${SHELVES.map(sh=>`<option value="${esc(sh.id)}">${esc(sh.name)}</option>`).join('')}</select></label>`;
 }
 function fillMaster(cat,sub){
   const mc=document.getElementById('lp_mcat'),ms=document.getElementById('lp_msub');if(!mc)return;
@@ -154,8 +154,8 @@ async function startScan(){
 }
 
 function enhanceOwnModal(){
-  const form=document.getElementById('lpownf');if(!form||form.dataset.snp)return;
-  form.dataset.snp='1';
+  const form=document.getElementById('lpownf');if(!form||form.dataset.snpDone)return;
+  form.dataset.snpDone='1';
   loadShelves().then(()=>{
     const cat=document.getElementById('lp_cat');
     if(cat){const wrap=cat.closest('label');if(wrap)wrap.outerHTML=catFields()}

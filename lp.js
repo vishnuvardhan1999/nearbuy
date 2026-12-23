@@ -30,9 +30,22 @@ const css=`.lp-agree{display:flex;gap:10px;align-items:flex-start;margin:6px 0 1
 .lp-terms{align-items:center;flex-wrap:wrap}.lp-terms .lp-agree{margin:8px 0}
 .lp-pic{position:relative;display:inline-block;cursor:pointer;flex:none}.lp-pic em{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:10px;font-weight:700;text-align:center;color:#fff;background:rgba(15,23,42,.65);border-radius:0 0 10px 10px;padding:1px 0}
 .lp-age{margin-left:6px;border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:999px;font:700 11px/1 inherit;padding:3px 7px;cursor:pointer;min-height:22px}.lp-age.on{background:#7f1d1d;border-color:#7f1d1d;color:#fff}
-.lp-mod .box{max-width:520px}.lp-own{display:grid;gap:12px}.lp-own .fld{display:grid;gap:4px}.lp-own input,.lp-own select{font:inherit;padding:11px 12px;border:1px solid #d7dde4;border-radius:12px;min-height:44px;width:100%;box-sizing:border-box}
-.lp-own .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lp-shot{display:grid;gap:8px;justify-items:center;text-align:center;background:#f4fbf9;border-radius:14px;padding:14px}.lp-shot img{max-width:100%;max-height:220px;border-radius:12px;object-fit:contain}
-.lp-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.lp-btns .btn{min-height:44px}
+.lp-mod .box{max-width:520px;overflow:hidden}#lpmod .box>.db{padding:18px 22px 22px;overflow:auto}
+.lp-own{display:grid;gap:14px}.lp-own .fld{display:grid;gap:6px}.lp-own .fld>span{font-size:13px;font-weight:600;color:#334155}.lp-own .fld>span small{font-weight:500}
+.lp-own input,.lp-own select{font:inherit;font-size:15px;padding:11px 13px;border:1px solid #d7dde4;border-radius:12px;min-height:46px;width:100%;box-sizing:border-box;background:#fff;color:#0f172a;transition:border-color .15s,box-shadow .15s}
+.lp-own input:focus,.lp-own select:focus{outline:0;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.14)}
+.lp-own .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#lpmod .lp-ownbox{max-width:560px;border-radius:24px}#lpmod .lp-ownbox .dh{padding:18px 22px}#lpmod .lp-ownbox .dh h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}.lp-sub{margin:3px 0 0;font-size:13px;color:#64748b}
+#lpownf{display:flex;flex-direction:column;flex:1;min-height:0}#lpownf>.db{flex:1;min-height:0;overflow:auto;padding:18px 22px 20px}
+#lpownf>.df{display:flex;gap:10px;padding:14px 22px;border-top:1px solid #e9edf2;background:#fff}#lpownf>.df .btn{min-height:48px;border-radius:999px;font-weight:700;padding:0 22px}#lpownf>.df .coral{flex:1}
+.lp-shot{display:flex;gap:14px;align-items:center;background:#f4fbf9;border:1.5px dashed #9fd8ce;border-radius:16px;padding:14px}
+.lp-ph{flex:none;width:88px;height:88px;border-radius:14px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#0f766e;box-shadow:0 1px 3px rgba(15,23,42,.08)}.lp-ph img{width:100%;height:100%;object-fit:cover}.lp-ph img:not([hidden])+.lp-phi{display:none}
+.lp-shotc{min-width:0}.lp-shotc b{display:block;font-size:15px;color:#0f172a}.lp-shotc p{margin:2px 0 10px;font-size:13px;line-height:1.4;color:#64748b}
+.lp-btns{display:flex;gap:8px;flex-wrap:wrap}.lp-btns .btn{min-height:40px;border-radius:999px;cursor:pointer}
+.lp-pfx{position:relative;display:block}.lp-pfx i{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-style:normal;font-weight:600;color:#64748b;pointer-events:none}.lp-own .lp-pfx input{padding-left:28px}
+#lp_more{border:1px solid #e9edf2;border-radius:14px;padding:0 14px}#lp_more>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:13px 0;font-weight:700;font-size:14px;color:#0f172a;cursor:pointer}#lp_more>summary::-webkit-details-marker{display:none}
+#lp_more>summary small{font-weight:500;color:#64748b;font-size:12.5px;flex:1}#lp_more>summary:after{content:'+';font-size:20px;line-height:1;color:#64748b}#lp_more[open]>summary:after{content:'\\2013'}#lp_more>.lp-own{padding-bottom:14px}
+@media (max-width:600px){#lpmod.lp-mod{padding:0;place-items:end center}#lpmod .box{width:100%;max-width:none;max-height:94vh;border-radius:22px 22px 0 0}#lpownf>.db,#lpmod .box>.db{padding:16px}#lpownf>.df{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.lp-ph{width:72px;height:72px}}
 .lp-c25{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}.lp-c25.ok{background:#f0fdf4;border-color:#bbf7d0;color:#14532d}
 .lp-chip{display:inline-block;margin-left:6px;background:#7f1d1d;color:#fff;border-radius:999px;font-size:10px;font-weight:800;padding:2px 6px;vertical-align:middle}
 .lp-plan .pr{font-size:34px;font-weight:800}.lp-plan .pr small{font-size:14px;font-weight:600;color:#64748b}.lp-plan ul{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}.lp-plan li:before{content:"✓ ";color:#0f766e;font-weight:800}
@@ -107,21 +120,23 @@ let OWN=null;
 function closeMod(){const m=document.getElementById('lpmod');if(m)m.remove();OWN=null}
 function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
   const m=document.createElement('div');m.id='lpmod';m.className='mod on lp-mod';
-  m.innerHTML=`<div class="bg" data-lp-close></div><div class="box" role="dialog" aria-label="Add your own product"><div class="dh"><h3 style="flex:1">Add your own product</h3><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
-  <div class="db"><form id="lpownf" class="lp-own" novalidate>
-   <div class="lp-shot"><img id="lp_prev" alt="" hidden><label class="btn lg" style="width:100%">📷 Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="mut" style="font-size:13px;cursor:pointer;text-decoration:underline">or choose from gallery<input type="file" accept="image/*" id="lp_file" hidden></label><p class="mut" id="lp_msg" style="margin:0">Snap the front of the pack. We'll fill in the title.</p></div>
-   <label class="fld"><span>Title</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
-   <div class="row2"><label class="fld"><span>Price (£)</span><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
-   ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the title, change it if it’s wrong)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous')}</select></label>`:''}
-   <div class="alert" id="lp_err" role="alert" hidden></div>
-   <button class="btn coral lg" type="submit" style="width:100%">Add product</button>
-   <details id="lp_more"><summary class="mut" style="cursor:pointer;font-size:13px">More options (barcode, category, 18+)</summary><div class="lp-own" style="margin-top:10px">
+  m.innerHTML=`<div class="bg" data-lp-close></div><div class="box lp-ownbox" role="dialog" aria-label="Add your own product"><div class="dh"><div style="flex:1;min-width:0"><h3>Add your own product</h3><p class="lp-sub">Snap a photo and we'll fill in the details.</p></div><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
+  <form id="lpownf" novalidate><div class="db lp-own">
+   <div class="lp-shot"><div class="lp-ph"><img id="lp_prev" alt="" hidden><svg class="lp-phi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+    <div class="lp-shotc"><b>Product photo</b><p id="lp_msg">Snap the front of the pack. We'll fill in the title.</p>
+    <div class="lp-btns"><label class="btn sm">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost sm">Upload<input type="file" accept="image/*" id="lp_file" hidden></label></div></div></div>
+   <label class="fld"><span>Product name</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
+   <div class="row2"><label class="fld"><span>Price</span><span class="lp-pfx"><i>£</i><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></span></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
+   ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the name)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous')}</select></label>`:''}
+   <details id="lp_more"><summary>More options <small>Barcode, 18+, visibility</small></summary><div class="lp-own">
    <label class="fld"><span>Barcode</span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
    ${MCx()?'':`<label class="fld"><span>Category</span><select name="category" id="lp_cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`}
    <label class="tg"><span><b>Age-restricted (18+)</b><small id="lp_agehint">Alcohol, tobacco, vapes, lighter refills and blades. Customers confirm they're 18+ and you check ID.</small></span><span class="sw"><input type="checkbox" name="age" id="lp_age"><i></i></span></label>
    <label class="fld" id="lp_kindw" hidden><span>Type</span><select name="age_kind" id="lp_kind">${Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <label class="tg"><span><b>Show in my shop now</b><small>${termsOk()?'Customers can order it straight away.':'Accept the seller terms first. Until then it is saved as hidden.'}</small></span><span class="sw"><input type="checkbox" name="live" ${termsOk()?'checked':''}><i></i></span></label>
-   </div></details></form></div></div>`;
+   </div></details>
+   <div class="alert" id="lp_err" role="alert" hidden></div></div>
+   <div class="df"><button type="button" class="btn ghost" data-lp-close>Cancel</button><button class="btn coral" type="submit">Add product</button></div></form></div>`;
   document.body.appendChild(m);
   if(matchMedia('(pointer:coarse)').matches)document.getElementById('lp_cam').click()}
 function setAge(kind){const a=document.getElementById('lp_age'),k=document.getElementById('lp_kind'),w=document.getElementById('lp_kindw');if(!a)return;
