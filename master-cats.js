@@ -92,6 +92,16 @@
       ['batteries','Batteries'],['light-bulbs','Light Bulbs & Torches'],['phone-accessories','Phone Chargers & Cables'],
       ['plugs-extensions','Plugs, Adaptors & Extensions'],['tools-fixings','Tools, Tape & Fixings'],['car-bike','Car & Bike'],
       ['umbrellas-travel','Umbrellas & Travel']]},
+    {slug:'takeaway-hot-food',name:'Takeaway & Hot Food',art:'drinks-chilled',subs:[
+      ['starters-sides','Starters & Sides'],['mains-curries','Mains & Curries'],['pizza','Pizza'],['burgers-kebabs','Burgers & Kebabs'],
+      ['fried-chicken','Fried Chicken'],['fish-chips','Fish & Chips'],['pasta-noodles','Pasta & Noodles'],['wraps-sandwiches','Wraps & Sandwiches'],
+      ['meal-deals','Meal Deals & Combos'],['desserts-waffles','Desserts & Waffles'],['barista-coffee','Barista Coffee & Hot Drinks'],
+      ['milkshakes-smoothies','Milkshakes & Smoothies'],['dips-sauces','Dips & Sauces']]},
+    {slug:'world-halal',name:'World & Halal Foods',art:'groceries-snacks',subs:[
+      ['south-asian','South Asian'],['halal-meat','Halal Meat & Poultry'],['polish-eastern','Polish & Eastern European'],
+      ['african-caribbean','African & Caribbean'],['oriental-asian','Oriental & East Asian'],['mediterranean-middle-east','Mediterranean & Middle Eastern']]},
+    {slug:'flowers-plants',name:'Flowers & Plants',art:'cards-gifts-party',subs:[
+      ['bouquets','Bouquets'],['plants','Plants'],['flower-gift-bundles','Gift & Flower Bundles']]},
     {slug:'other',name:'Other Essentials',art:'other',subs:[
       ['news-magazines','Newspapers & Magazines'],['topups','Mobile Top-Ups & Gift Cards'],['miscellaneous','Miscellaneous']]}
   ];
@@ -402,19 +412,64 @@
     if(p.age_restricted)return true;
     return isAgeRestrictedCat(resolve(p).cat);
   }
-  function optionsHTML(selected){
+  const SHOP_TYPE_CATS={
+    conv:['soft-drinks','crisps-snacks','chocolate-sweets','milk-dairy-eggs','bakery','food-cupboard','food-to-go','frozen','fruit-veg','biscuits-cakes','beer-cider','wine','spirits','tobacco-vapes','household-cleaning','health-beauty','baby-toddler','pet-supplies','hardware-diy','world-halal','other'],
+    off:['beer-cider','wine','spirits','soft-drinks','tobacco-vapes','crisps-snacks','chocolate-sweets','frozen','food-cupboard','other'],
+    groc:['fruit-veg','milk-dairy-eggs','meat-fish','bakery','food-cupboard','world-halal','frozen','soft-drinks','crisps-snacks','chocolate-sweets','biscuits-cakes','household-cleaning','health-beauty','baby-toddler','pet-supplies','other'],
+    world:['world-halal','fruit-veg','meat-fish','food-cupboard','bakery','milk-dairy-eggs','frozen','soft-drinks','crisps-snacks','chocolate-sweets','household-cleaning','other'],
+    rest:['takeaway-hot-food','soft-drinks','food-to-go','biscuits-cakes','beer-cider','wine','spirits','other'],
+    take:['takeaway-hot-food','soft-drinks','food-to-go','biscuits-cakes','frozen','other'],
+    cafe:['takeaway-hot-food','bakery','biscuits-cakes','food-to-go','soft-drinks','chocolate-sweets','other'],
+    bake:['bakery','biscuits-cakes','food-to-go','takeaway-hot-food','chocolate-sweets','soft-drinks','milk-dairy-eggs','other'],
+    butch:['meat-fish','world-halal','food-to-go','food-cupboard','frozen','other'],
+    pharm:['health-beauty','baby-toddler','soft-drinks','household-cleaning','other'],
+    flower:['flowers-plants','cards-gifts-party','chocolate-sweets','other'],
+    stat:['stationery-office','packaging-post','arts-crafts','cards-gifts-party','household-cleaning','hardware-diy','other']
+  };
+  function shopTypeOf(shop){
+    if(!shop)return 'conv';
+    const explicit=(shop.delivery_options&&shop.delivery_options.shop_type)||shop.shop_type||'';
+    if(explicit&&SHOP_TYPE_CATS[explicit])return explicit;
+    const hay=[shop.name,shop.category,explicit].join(' ').toLowerCase();
+    if(/suman|stationer|post office|packaging|office supply/.test(hay))return 'stat';
+    if(/off.?licen|wine|bottle shop|liquor|booze/.test(hay))return 'off';
+    if(/takeaway|kebab|pizza|chicken|fish.?bar|chippy|burger|curry|tandoori/.test(hay))return 'take';
+    if(/restaurant|kitchen|grill|bistro|diner|sushi|tapas|noodle/.test(hay))return 'rest';
+    if(/cafe|café|coffee|tea room|dessert|waffle|gelato/.test(hay))return 'cafe';
+    if(/baker|patisserie|bread|cake/.test(hay))return 'bake';
+    if(/butcher|halal meat|fishmonger/.test(hay))return 'butch';
+    if(/pharmac|chemist/.test(hay))return 'pharm';
+    if(/florist|flower/.test(hay))return 'flower';
+    if(/world food|asian|polish|oriental|mediterranean|supermarket|grocer/.test(hay))return 'groc';
+    return 'conv';
+  }
+  function catsForShop(shop){
+    const slugs=SHOP_TYPE_CATS[shopTypeOf(shop)]||SHOP_TYPE_CATS.conv;
+    const set=new Set(slugs);
+    const primary=slugs.map(s=>BY_SLUG[s]).filter(Boolean);
+    const rest=TREE.filter(c=>!set.has(c.slug));
+    return {primary,rest,type:shopTypeOf(shop)};
+  }
+  function optionsHTML(selected,shop){
     const sel=canonCat(selected);
-    return TREE.map(c=>'<option value="'+c.slug+'"'+(c.slug===sel?' selected':'')+'>'+c.name+'</option>').join('');
+    const opt=c=>'<option value="'+c.slug+'"'+(c.slug===sel?' selected':'')+'>'+c.name+'</option>';
+    if(!shop)return TREE.map(opt).join('');
+    const {primary,rest}=catsForShop(shop);
+    return '<optgroup label="For your shop">'+primary.map(opt).join('')+'</optgroup>'
+      +(rest.length?'<optgroup label="Other categories">'+rest.map(opt).join('')+'</optgroup>':'');
   }
   function subOptionsHTML(catSlug,selected){
     const sel=canonSub(selected);
     return (catBySlug(catSlug).subs||[]).map(([slug,name])=>'<option value="'+slug+'"'+(slug===sel?' selected':'')+'>'+name+'</option>').join('');
   }
   /* One grouped <select>: value "cat/sub". */
-  function pairOptionsHTML(cat,sub){
+  function pairOptionsHTML(cat,sub,shop){
     const r=canonCat(cat),s=canonSub(sub);
-    return TREE.map(c=>'<optgroup label="'+c.name.replace(/"/g,'&quot;')+'">'+(c.subs||[]).map(([k,n])=>
-      '<option value="'+c.slug+'/'+k+'"'+(c.slug===r&&k===s?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>').join('');
+    const grp=c=>'<optgroup label="'+c.name.replace(/"/g,'&quot;')+'">'+(c.subs||[]).map(([k,n])=>
+      '<option value="'+c.slug+'/'+k+'"'+(c.slug===r&&k===s?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>';
+    if(!shop)return TREE.map(grp).join('');
+    const {primary,rest}=catsForShop(shop);
+    return primary.concat(rest).map(grp).join('');
   }
   function applyToListing(l){
     if(!l)return l;
@@ -467,6 +522,6 @@
   }
 
   return {TREE,BASE,ALIASES,get BY_SLUG(){return BY_SLUG},catBySlug,catName,subName,slugFromName,guessCat,guessSub,guessSubAny,resolve,displayName,
-    isAgeRestrictedCat,isAlcohol,kindOf,listingRestricted,optionsHTML,subOptionsHTML,pairOptionsHTML,applyToListing,shopCanList,
+    isAgeRestrictedCat,isAlcohol,kindOf,listingRestricted,optionsHTML,subOptionsHTML,pairOptionsHTML,applyToListing,shopCanList,shopTypeOf,catsForShop,SHOP_TYPE_CATS,
     canonCat,canonSub,setTree,loadFromDB,parentOf:s=>SUB_PARENT[canonSub(s)]||''};
 });

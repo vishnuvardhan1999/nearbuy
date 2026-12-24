@@ -13,14 +13,17 @@ const TYPES=[
   ['rest','Restaurants','M7 2v9a2 2 0 0 0 4 0V2M9 11v11M17 2c-2 0-3 3-3 6s1 4 3 4v10'],
   ['take','Takeaway','M4 10h16l-1.5 10a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM8 10V7a4 4 0 0 1 8 0v3'],
   ['groc','Grocery','M3 3h2l2.5 12h11L21 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z'],
+  ['world','World Foods','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20'],
+  ['cafe','Café & Coffee','M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3'],
   ['bake','Bakery','M4 15c0-5 3.6-9 8-9s8 4 8 9v3H4zM8 11v3M12 9v5M16 11v3'],
   ['pharm','Pharmacy','M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z'],
   ['butch','Butcher','M15 4a5 5 0 0 1 3 9l-6 6a3 3 0 0 1-4-4l6-6a5 5 0 0 1 1-5zM6 18l-2 2'],
+  ['flower','Flowers & Gifts','M12 7.5a4.5 4.5 0 1 1 4.5 4.5M12 7.5A4.5 4.5 0 1 0 7.5 12M12 12v10M9 17c1.5 0 3 1 3 2.5M15 17c-1.5 0-3 1-3 2.5'],
   ['stat','Stationery','M4 20l4-1 11-11-3-3L5 16zM14 6l3 3']
 ];
 const TNAME=Object.fromEntries(TYPES.map(t=>[t[0],t[1]]));
-const TART={conv:'groceries-snacks',off:'alcohol',groc:'groceries-snacks',bake:'groceries-snacks',pharm:'health-beauty',stat:'stationery-office',butch:'other',rest:'',take:''};
-const HUE={conv:168,off:345,rest:18,take:32,groc:96,bake:38,pharm:200,butch:4,stat:222};
+const TART={conv:'groceries-snacks',off:'alcohol',groc:'groceries-snacks',world:'groceries-snacks',cafe:'drinks-chilled',bake:'groceries-snacks',pharm:'health-beauty',flower:'cards-gifts-party',stat:'stationery-office',butch:'other',rest:'',take:''};
+const HUE={conv:168,off:345,rest:18,take:32,groc:96,world:140,cafe:28,bake:38,pharm:200,butch:4,flower:325,stat:222};
 const ico=(d,w=22)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const TICO=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
 
@@ -75,8 +78,7 @@ function realShops(){
     const d=s.delivery_options||{},st=window.shopStatus?shopStatus(s):{open:true,unknown:true};
     const dist=S.me&&s.lat!=null&&window.miles?Math.round(miles(S.me,s)*10)/10:null;
     const prep=+d.prep_minutes||15,fee=d.delivery_fee??d.fee??s.delivery_fee;
-    const hay=[s.name,s.category,s.shop_type].join(' ').toLowerCase();
-    const type=/suman|stationer|post office/.test(hay)?'stat':/off.?licen|wine/.test(hay)?'off':/restaurant|cafe|takeaway/.test(hay)?'rest':'conv';
+    const type=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):(/suman|stationer|post office/.test([s.name,s.category,s.shop_type].join(' ').toLowerCase())?'stat':'conv');
     return {id:s.id,real:true,name:s.name,type,tags:TNAME[type],area:(String(s.address||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0])||s.postcode||'Local',
       dist,delRad:+d.delivery_radius_miles||0,rating:null,reviews:0,eta:[prep+10,prep+25],prep,fee:fee!=null&&!isNaN(+fee)?+fee:null,min:+d.min_order||0,
       st:{open:st.unknown||st.open,unknown:st.unknown,label:st.unknown?'':(st.open?(st.closesAt?'Open until '+st.closesAt:'Open now'):(String(st.label||'Closed').replace(/^Opens at /i,'Opens ')))},

@@ -577,6 +577,7 @@ PAGES.settings=()=>{const s=D.shop,d=s.delivery_options||{};
     <label class="fld"><span>Postcode</span><input name="postcode" required value="${esc(s.postcode||'')}"><small class="mut" id="pcok">${s.lat?(s.location_source==='device'?'Precise location set ✓':'Location set from postcode ✓'):''}</small></label>
     <p class="mut"><button type="button" class="btn ghost sm" data-a="shophere">Use this device’s location</button> Saves the exact spot, not only the postcode centre.</p>
     <div class="fld"><span>Opening hours</span>${HoursPicker.html('opening_hours',s.opening_hours)}</div>
+    <label class="fld"><span>Shop type</span><select name="shop_type">${[['conv','Convenience store'],['off','Off-licence'],['groc','Grocery / Supermarket'],['world','World / Halal foods'],['rest','Restaurant'],['take','Takeaway'],['cafe','Café & Coffee'],['bake','Bakery'],['butch','Butcher / Fishmonger'],['pharm','Pharmacy'],['flower','Florist & Gifts'],['stat','Stationery / Post Office']].map(([k,v])=>`<option value="${k}"${((d.shop_type||(window.MasterCats&&MasterCats.shopTypeOf(s))||'conv')===k)?' selected':''}>${v}</option>`).join('')}</select><small class="mut">Sets which product categories appear first for your shop.</small></label>
     <label class="fld"><span>Wholesale account email</span><input name="bluepark_customer_email" type="email" value="${esc(s.bluepark_customer_email||'')}"><small class="mut">Products ordered with this account are listed automatically. Changing it sends your shop for re-approval.</small></label></div></div>
    ${(()=>{const al=(d.order_alerts||{}),mob=esc(al.mobile||'');return `<div class="fs" style="grid-column:1/-1">${availCard()}</div><div class="card fs"><div class="chd"><h3>New order alerts</h3></div><div class="cb">
      <p class="mut" style="margin:0 0 12px">We’ll contact this number when a customer places an order, even if this app isn’t open.</p>
@@ -891,7 +892,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
    const ownDrv=!!F.get('own_driver_delivery'),delOn=!!(F.get('delivery')||ownDrv),dStart=(F.get('delivery_start')||'').trim(),dEnd=(F.get('delivery_end')||'').trim();if(delOn&&dStart&&dEnd&&dEnd<=dStart){toast('Delivery end time must be after the start time');return}
    const prep=Math.min(90,Math.max(5,+F.get('prep_minutes')||15));
    const r={id:s.id,name:F.get('name').trim(),phone:F.get('phone').trim(),address:F.get('address').trim(),postcode:F.get('postcode').trim().toUpperCase(),opening_hours:F.get('opening_hours').trim(),bluepark_customer_email:F.get('bluepark_customer_email').trim().toLowerCase(),
-    delivery_options:{...(s.delivery_options||{}),collect:!!F.get('collect'),own_driver_delivery:ownDrv,delivery:delOn,delivery_radius_miles:+F.get('delivery_radius_miles')||0,delivery_fee:+F.get('delivery_fee')||0,prep_minutes:prep,order_cutoff:(F.get('order_cutoff')||'').trim()||null,delivery_start:(F.get('delivery_start')||'').trim()||null,delivery_end:(F.get('delivery_end')||'').trim()||null,order_alerts}};
+    delivery_options:{...(s.delivery_options||{}),shop_type:F.get('shop_type')||null,collect:!!F.get('collect'),own_driver_delivery:ownDrv,delivery:delOn,delivery_radius_miles:+F.get('delivery_radius_miles')||0,delivery_fee:+F.get('delivery_fee')||0,prep_minutes:prep,order_cutoff:(F.get('order_cutoff')||'').trim()||null,delivery_start:(F.get('delivery_start')||'').trim()||null,delivery_end:(F.get('delivery_end')||'').trim()||null,order_alerts}};
    if(pcI.dataset.lat){r.lat=+pcI.dataset.lat;r.lng=+pcI.dataset.lng;r.location_source=pcI.dataset.src||'device';r.location_set_at=new Date().toISOString()}
    else if(!s.lat){try{const g=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(r.postcode)).then(x=>x.json());if(g.result){r.lat=g.result.latitude;r.lng=g.result.longitude;r.postcode=g.result.postcode;r.location_source='postcode';r.location_set_at=new Date().toISOString()}}catch(_){}}
    if(r.bluepark_customer_email!==(s.bluepark_customer_email||'')){if(!confirm('Changing your wholesale email sends your shop for re-approval. Continue?'))return;r._tradeChanged=true}
@@ -914,7 +915,7 @@ document.addEventListener('focusout',e=>{if(e.target&&e.target.matches('[data-l-
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pcat]');if(!b||!MCS())return;e.preventDefault();e.stopPropagation();
   const l=D.L.find(x=>x.id===b.dataset.pcat);if(!l)return;const r=MasterCats.resolve(l);
   const s=document.createElement('select');s.className='pcatsel';s.dataset.pcatsel=l.id;s.setAttribute('aria-label','Category for '+l.name);
-  s.innerHTML=MasterCats.pairOptionsHTML(r.cat,r.sub);b.replaceWith(s);s.focus();
+  s.innerHTML=MasterCats.pairOptionsHTML(r.cat,r.sub,D.shop);b.replaceWith(s);s.focus();
   s.addEventListener('blur',()=>{if(!s.dataset.saving)rerender()},{once:true})},true);
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.matches&&t.matches('[data-pcatf]')){D.ui.pcat=t.value;rerender();return}

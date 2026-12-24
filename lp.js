@@ -127,7 +127,7 @@ function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
     <div class="lp-btns"><label class="btn sm">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost sm">Upload<input type="file" accept="image/*" id="lp_file" hidden></label></div></div></div>
    <label class="fld"><span>Product name</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
    <div class="row2"><label class="fld"><span>Price</span><span class="lp-pfx"><i>£</i><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></span></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
-   ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the name)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous')}</select></label>`:''}
+   ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the name)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous',D.shop)}</select></label>`:''}
    <details id="lp_more"><summary>More options <small>Barcode, 18+, visibility</small></summary><div class="lp-own">
    <label class="fld"><span>Barcode</span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
    ${MCx()?'':`<label class="fld"><span>Category</span><select name="category" id="lp_cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`}

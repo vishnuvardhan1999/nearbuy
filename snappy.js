@@ -99,8 +99,9 @@ PAGES.settings=function(...a){
 };
 
 function catFields(cat,sub){
-  const c=cat||'stationery-office',s=sub||MC.catBySlug(c).subs[0][0];
-  return `<div class="row2"><label class="fld"><span>Category</span><select name="master_category" id="lp_mcat">${MC.optionsHTML(c)}</select></label>
+  const defCat=(MC.catsForShop&&D.shop&&MC.catsForShop(D.shop).primary[0]?.slug)||'other';
+  const c=cat||defCat,s=sub||MC.catBySlug(c).subs[0][0];
+  return `<div class="row2"><label class="fld"><span>Category</span><select name="master_category" id="lp_mcat">${MC.optionsHTML(c,D.shop)}</select></label>
     <label class="fld"><span>Subcategory</span><select name="subcategory" id="lp_msub">${MC.subOptionsHTML(c,s)}</select></label></div>
     <label class="fld"><span>Shop shelf <small class="mut">(optional)</small></span><select name="shelf_id" id="lp_shelf"><option value="">None</option>${SHELVES.map(sh=>`<option value="${esc(sh.id)}">${esc(sh.name)}</option>`).join('')}</select></label>`;
 }
