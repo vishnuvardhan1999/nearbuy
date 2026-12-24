@@ -431,6 +431,7 @@ document.addEventListener('submit',async e=>{const form=e.target&&e.target.close
   if(a.fulfilment==='delivery'&&a.addrParts){const why=NBAddr.problem(a.addrParts);if(why){CO.err=why;restore();render();return}a.address=NBAddr.line(a.addrParts);a.postcode=NBAddr.normPc(a.addrParts.pc);if(a.addrParts.notes)a.note=[a.note,'Delivery notes: '+a.addrParts.notes].filter(Boolean).join('\n')}
   CO.phoneErr='';if(!a.phone){CO.phoneErr='Mobile number is required.';CO.err=CO.phoneErr;return render()}
   if(!/^[0-9+\s()-]{10,16}$/.test(a.phone)){CO.phoneErr='Enter a valid UK mobile number, for example 07700 900123.';CO.err=CO.phoneErr;return render()}
+  if(a.fulfilment==='collect'&&S.me&&CO.shop&&CO.shop.lat!=null){const mi=miles(S.me,CO.shop),rad=+S.radius||5;if(mi>rad){CO.err=`${CO.shop.name} is ${mi.toFixed(1)} miles from you, outside your ${rad} mile area. Choose a shop near you.`;return render()}}
   if(wantCard&&!(window.NBPay&&NBPay.shopReady(CO.shop))){CO.err='This shop is not taking cards yet. Choose Pay at the store.';CO.pay='shop';return render()}
   document.querySelectorAll('#placebtn,.placebtn').forEach(b=>{b.disabled=true;b.textContent='Placing order…'});
   try{const r=await placeOrder(a);scrollTo(0,0);

@@ -45,8 +45,9 @@ function shopTypes(s){
 }
 function listShops(){
   const q=String(HF.store||'').trim().toLowerCase();
-  const typ=HF.stype||'';
+  const typ=HF.stype||'',rad=+S.radius||5;
   return shops().map(s=>({...s,dist:distOf(s),_st:shopStatus(s),_types:shopTypes(s)}))
+    .filter(s=>!S.me||(s.dist!=null&&s.dist<=rad))
     .filter(s=>!q||String(s.name||'').toLowerCase().includes(q)||String(s.postcode||'').toLowerCase().includes(q)||String(s.address||'').toLowerCase().includes(q))
     .filter(s=>!typ||s._types.has(typ))
     .sort(S.me?(a,b)=>(a.dist??1e9)-(b.dist??1e9):(a,b)=>String(a.name).localeCompare(b.name,'en-GB'));
@@ -56,7 +57,7 @@ function shopCount(id){
   if(rows.length)return rows.filter(x=>String(x.shop_id)===String(id)&&(+x.stock||0)>0).length;
   return live().filter(p=>sids(p).some(x=>String(x)===String(id))&&inStock(p)).length;
 }
-function stocked(){return live().filter(p=>inStock(p)&&!BAD.has(p.sku))}
+function stocked(){const R=+S.radius||5;return live().filter(p=>inStock(p)&&!BAD.has(p.sku)&&(!S.me||(prodDist(p)!=null&&prodDist(p)<=R)))}
 function mixCats(L,n){
   const by={};L.forEach(p=>{const c=catName(p)||'Other';(by[c]=by[c]||[]).push(p)});
   const g=Object.values(by).sort((a,b)=>b.length-a.length),out=[];
@@ -287,8 +288,9 @@ function exampleShopsSec(){
 }
 
 function shopsSec(){
-  const list=listShops();
+  const list=listShops(),rad=+S.radius||5;
   if(!list.length&&(HF.store||HF.stype))return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="Nearby stores"><div class="sn-h sn-h-stack"><h2>Nearby stores</h2><p class="sn-h-sub">No stores match this search.</p></div></section>`;
+  if(!list.length&&S.me)return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="Local shops near ${esc(S.pc||'you')}"><div class="sn-h sn-h-stack"><h2>No registered shops near ${esc(S.pc||'you')} yet</h2><p class="sn-h-sub">There are no registered shops within ${rad} miles of ${esc(S.pc||'your location')}. ${rad<10?`<button type="button" class="btn sm" data-r="10" style="margin-left:6px">Try within 10 miles</button>`:''} <button type="button" class="btn ghost sm" id="setpc2" style="margin-left:6px">Change postcode</button> · <a href="/seller" style="color:#0f766e;font-weight:600">Own a shop here? List it on ShopNip →</a></p></div></section>`;
   if(!list.length)return exampleShopsSec();
   const title=S.pc?`Local shops near ${esc(S.pc)}`:'Local shops on ShopNip';
   const del=[],col=[],cls=[];
@@ -296,11 +298,12 @@ function shopsSec(){
     const st=s._st||shopStatus(s);
     const d=s.delivery_options||{};
     if(!st.unknown&&!st.open){cls.push(s);return}
-    const dv=shopDelivers(s),cc=shopCollects(s);
+    const delRad=+d.delivery_radius_miles||0;
+    const dv=shopDelivers(s)&&(!S.me||!delRad||(s.dist!=null&&s.dist<=delRad)),cc=shopCollects(s);
     if(dv)del.push(s);
     if(cc||!dv)col.push(s);
   });
-  const grp=(label,clsName,items,mode,always)=>(items.length||always)?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3>${items.length?`<div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div>`:`<p class="sn-sgrp-empty">No shops registered yet</p>`}</div>`:'';
+  const grp=(label,clsName,items,mode,always)=>(items.length||always)?`<div class="sn-sgrp"><h3 class="sn-sgrp-h ${clsName}">${label} <span>(${items.length})</span></h3>${items.length?`<div class="sn-shops">${items.map(s=>shopCard(s,mode)).join('')}</div>`:`<p class="sn-sgrp-empty">${mode==='delivery'?'No delivery shops around here yet':'No shops registered yet'}</p>`}</div>`:'';
   return `<section class="sn-sec sn-shops-sec" id="shops" aria-label="${title}">
     <div class="sn-h sn-h-stack"><h2>${title}</h2><p class="sn-h-sub">Order direct from independent local shops.</p></div>
     ${grp('Stores for delivery','is-del',del,'delivery',true)}
@@ -311,7 +314,7 @@ function shopsSec(){
 
 function nearby(){
   let L=stocked().slice();
-  if(S.me)L.sort((a,b)=>(prodDist(a)??1e9)-(prodDist(b)??1e9)||a.price-b.price);
+  if(S.me){const rad=+S.radius||5;L=L.filter(p=>{const d=prodDist(p);return d!=null&&d<=rad}).sort((a,b)=>(prodDist(a)??1e9)-(prodDist(b)??1e9)||a.price-b.price)}
   else L.sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
   L=L.slice(0,16);
   if(!L.length)return '';

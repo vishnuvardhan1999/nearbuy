@@ -132,6 +132,7 @@ P4.card=function(p){let h=_card(p);const s=S.shops.find(x=>x.id===p.shop_id),r=!
 // ---------- All products view ----------
 const offersOf=p=>p.offers&&p.offers.length?p.offers:(p.listing_id||p.demo?[{listing_id:p.listing_id,shop_id:p.shop_id,shop:S.shops.find(s=>s.id===p.shop_id)||null,price:p.price,stock:p.stock??null,updated:p.updated||'',dist:p.dist??null}]:[]);
 function okO(o,f,skip){const d=o.shop?.delivery_options||{};
+  if(S.me&&(o.dist==null||o.dist>(+S.radius||5)))return false;
   if(skip!=='shop'&&f.shop&&String(o.shop_id)!==f.shop)return false;
   if(f.stock&&!(o.stock>0))return false;
   if(f.ful==='collect'&&(!o.shop||d.collect===false))return false;
@@ -159,7 +160,7 @@ function catList(cats,byCat,rad){const T=window.SUBC?.tree;if(!T)return cats.map
 function panel(){const byCat={},byShop={};results(PF,'cat').forEach(p=>new Set(catKeys(p)).forEach(k=>byCat[k]=(byCat[k]||0)+1));
   results(PF,'shop').forEach(p=>offersOf(p).forEach(o=>{if(o.shop)byShop[o.shop_id]=(byShop[o.shop_id]||0)+1}));
   const cats=[...new Set(pool().map(p=>catOf(p)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en-GB'));
-  const shops=S.shops.filter(s=>pool().some(p=>offersOf(p).some(o=>String(o.shop_id)===String(s.id))));
+  const shops=S.shops.filter(s=>pool().some(p=>offersOf(p).some(o=>String(o.shop_id)===String(s.id)&&(!S.me||(o.dist!=null&&o.dist<=(+S.radius||5))))));
   const rad=(name,val,on,label,count)=>`<label class="pfo ${on?'on':''}"><input type="radio" name="${name}" value="${esc(val)}" ${on?'checked':''} data-pf="${name}"><span>${label}</span>${count!=null?`<em>${count}</em>`:''}</label>`;
   const tot=results({...PF,cat:''},'cat').length;
   return `<div class="pfh"><b>Filters</b><button class="pfx" data-pfclose aria-label="Close filters">✕</button></div>

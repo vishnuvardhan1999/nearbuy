@@ -78,7 +78,7 @@ function realShops(){
     const hay=[s.name,s.category,s.shop_type].join(' ').toLowerCase();
     const type=/suman|stationer|post office/.test(hay)?'stat':/off.?licen|wine/.test(hay)?'off':/restaurant|cafe|takeaway/.test(hay)?'rest':'conv';
     return {id:s.id,real:true,name:s.name,type,tags:TNAME[type],area:(String(s.address||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0])||s.postcode||'Local',
-      dist,rating:null,reviews:0,eta:[prep+10,prep+25],prep,fee:fee!=null&&!isNaN(+fee)?+fee:null,min:+d.min_order||0,
+      dist,delRad:+d.delivery_radius_miles||0,rating:null,reviews:0,eta:[prep+10,prep+25],prep,fee:fee!=null&&!isNaN(+fee)?+fee:null,min:+d.min_order||0,
       st:{open:st.unknown||st.open,unknown:st.unknown,label:st.unknown?'':(st.open?(st.closesAt?'Open until '+st.closesAt:'Open now'):(String(st.label||'Closed').replace(/^Opens at /i,'Opens ')))},
       offer:d.free_delivery_over?'Free delivery over £'+(+d.free_delivery_over).toFixed(0):'',
       del:window.shopDelivers?shopDelivers(s):false,col:window.shopCollects?shopCollects(s):true,isNew:false,
@@ -94,9 +94,21 @@ const CHIPS=[['open','Open now'],['free','Free delivery'],['fast','Under 30 min'
 const SORTS=[['rec','Recommended'],['dist','Distance'],['eta','Fastest'],['rating','Top rated'],['fee','Delivery fee']];
 const etaOf=s=>F.mode==='collect'?s.prep:s.eta[0];
 function score(s){return (s.real?100:0)+(s.st.open?50:0)+(s.rating||4.3)*6-(s.dist??2)*3+(s.offer?4:0)}
+const RADS=[3,5,10];
+function inArea(s){
+  if(!S.me||s.demo)return true;
+  if(s.dist==null)return false;
+  const r=+S.radius||5;
+  if(s.dist>r)return false;
+  if(F.mode==='delivery'&&s.delRad>0&&s.dist>s.delRad)return false;
+  return true;
+}
+function areaShops(){
+  return all().filter(s=>F.mode==='collect'?s.col:s.del).filter(inArea);
+}
 function filtered(){
   const q=F.q.trim().toLowerCase(),C=F.chips;
-  let L=all().filter(s=>F.mode==='collect'?s.col:s.del)
+  let L=areaShops()
     .filter(s=>!F.type||s.type===F.type)
     .filter(s=>!q||(s.name+' '+s.tags+' '+s.area+' '+TNAME[s.type]).toLowerCase().includes(q))
     .filter(s=>!C.has('open')||s.st.open)
@@ -149,9 +161,9 @@ function rail(id,title,sub,list){
 
 /* page */
 function view(){
-  const L=filtered(),explore=!F.type&&!F.q&&!F.chips.size&&F.sort==='rec';
-  const counts={};all().filter(s=>F.mode==='collect'?s.col:s.del).forEach(s=>counts[s.type]=(counts[s.type]||0)+1);
-  const open=L.filter(s=>s.st.open);
+  const baseArea=areaShops(),L=filtered(),explore=!F.type&&!F.q&&!F.chips.size&&F.sort==='rec';
+  const counts={};baseArea.forEach(s=>counts[s.type]=(counts[s.type]||0)+1);
+  const open=L.filter(s=>s.st.open),rad=+S.radius||5;
   const top=`<div class="sb-top">
     <div class="sb-top-in">
       <div class="sb-mode" role="tablist" aria-label="Order type">
@@ -165,11 +177,12 @@ function view(){
       ${TYPES.filter(t=>counts[t[0]]).map(([k,l,d])=>`<button type="button" data-sb-type="${k}" class="sb-type${F.type===k?' on':''}" style="--h:${HUE[k]}"><span class="sb-tico">${ico(d)}</span><b>${l}</b><em>${counts[k]}</em></button>`).join('')}
     </div>
     <div class="sb-filters">
+      ${S.me?`<label class="sb-sort">${ico('M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 10a3 3 0 1 0 0 .01',16)}<select id="sb-rad" aria-label="Distance">${RADS.map(r=>`<option value="${r}"${rad===r?' selected':''}>Within ${r} mi</option>`).join('')}</select></label>`:''}
       <label class="sb-sort">${ico('M3 6h18M6 12h12M10 18h4',16)}<select id="sb-sort" aria-label="Sort shops">${SORTS.map(([k,l])=>`<option value="${k}"${F.sort===k?' selected':''}>${l}</option>`).join('')}</select></label>
       ${CHIPS.filter(c=>!(F.mode==='collect'&&c[0]==='free')).map(([k,l])=>`<button type="button" class="sb-chip${F.chips.has(k)?' on':''}" data-sb-chip="${k}" aria-pressed="${F.chips.has(k)}">${l}</button>`).join('')}
     </div>
   </div>`;
-  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${open.length} open now · ${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Localhost demo data</span>':''}</p></div>`;
+  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${S.me?`Within ${rad} mi · `:''}${open.length} open now · ${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Localhost demo data</span>':''}</p></div>`;
   let body='';
   if(explore){
     const favs=L.filter(s=>FAV.has(String(s.id)));
@@ -181,10 +194,13 @@ function view(){
     body+=rail('sb-r-conv','Convenience on your doorstep','Milk, snacks and essentials',open.filter(s=>s.type==='conv').slice(0,12));
   }
   const shown=L.slice(0,F.shown);
+  const emptyArea=S.me&&!baseArea.length
+    ?`<div class="sb-empty"><b>${F.mode==='delivery'?`No delivery shops around ${esc(S.pc||'here')} yet`:`No registered shops within ${rad} miles of ${esc(S.pc||'here')}`}</b><p>${F.mode==='delivery'?`None of our registered shops deliver within ${rad} miles of ${esc(S.pc||'your location')} right now.`:`We haven't got any registered shops within ${rad} miles of ${esc(S.pc||'your location')} yet.`}</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">${rad<10?'<button type="button" data-sb-rad="10">Try within 10 miles</button>':''}${F.mode==='delivery'?'<button type="button" data-sb-mode="collect">Try Collection</button>':''}<button type="button" id="setpc2">Change postcode</button></div><p style="margin-top:12px;font-size:13px"><a href="/seller" style="color:#0f766e;font-weight:600">Own a local shop here? List it on ShopNip →</a></p></div>`
+    :`<div class="sb-empty"><b>No shops match</b><p>Try removing a filter or switching to ${F.mode==='collect'?'delivery':'collection'}.</p><button type="button" data-sb-clear>Clear filters</button></div>`;
   body+=`<section class="sb-sec"><div class="sb-sh"><div><h2>${explore?'All shops':F.type?esc(TNAME[F.type]):'Results'} <span class="sb-n">${L.length}</span></h2></div>${!explore?'<button type="button" class="sb-clear" data-sb-clear>Clear all</button>':''}</div>
     ${L.length?`<div class="sb-grid">${shown.map(s=>card(s,false)).join('')}</div>
     ${L.length>F.shown?`<div class="sb-more"><span>Showing ${shown.length} of ${L.length}</span><button type="button" data-sb-more>Show more shops</button></div>`:''}`
-    :`<div class="sb-empty"><b>No shops match</b><p>Try removing a filter or switching to ${F.mode==='collect'?'delivery':'collection'}.</p><button type="button" data-sb-clear>Clear filters</button></div>`}
+    :emptyArea}
   </section>`;
   return `<div class="sb">${top}<div class="sb-wrap">${head}${body}</div></div>`;
 }
@@ -207,6 +223,7 @@ document.addEventListener('click',e=>{
   const t=e.target;
   const fav=t.closest('[data-sb-fav]');
   if(fav){e.preventDefault();e.stopPropagation();const id=String(fav.dataset.sbFav);FAV.has(id)?FAV.delete(id):FAV.add(id);localStorage.nb_favs=JSON.stringify([...FAV]);say(FAV.has(id)?'Saved to favourites':'Removed from favourites');repaint();return}
+  const rd=t.closest('[data-sb-rad]');if(rd){S.radius=+rd.dataset.sbRad;localStorage.nb_r=S.radius;F.shown=PAGE;repaint();return}
   const m=t.closest('[data-sb-mode]');if(m){F.mode=m.dataset.sbMode;localStorage.nb_sb_mode=F.mode;F.shown=PAGE;repaint();return}
   const ty=t.closest('[data-sb-type]');if(ty){F.type=ty.dataset.sbType;F.shown=PAGE;repaint();return}
   const c=t.closest('[data-sb-chip]');if(c){const k=c.dataset.sbChip;F.chips.has(k)?F.chips.delete(k):F.chips.add(k);F.shown=PAGE;repaint();return}
@@ -215,7 +232,7 @@ document.addEventListener('click',e=>{
   const r=t.closest('[data-sb-rail]');if(r){const el=document.getElementById(r.dataset.sbRail);if(el)el.scrollBy({left:+r.dataset.dir*Math.max(280,el.clientWidth*.8),behavior:'smooth'});return}
   const d=t.closest('[data-sb-demo]');if(d){e.preventDefault();say(d.dataset.sbDemo+' is a demo shop for testing the layout');return}
 },true);
-document.addEventListener('change',e=>{if(e.target.id==='sb-sort'){F.sort=e.target.value;F.shown=PAGE;repaint()}});
+document.addEventListener('change',e=>{if(e.target.id==='sb-sort'){F.sort=e.target.value;F.shown=PAGE;repaint()}if(e.target.id==='sb-rad'){S.radius=+e.target.value;localStorage.nb_r=S.radius;F.shown=PAGE;repaint()}});
 document.addEventListener('input',e=>{if(e.target.id!=='sb-q')return;F.q=e.target.value;F.shown=PAGE;clearTimeout(F._t);F._t=setTimeout(()=>repaint(true),180)});
 setInterval(()=>{if(cur&&cur[0]==='shops'&&!document.activeElement?.closest?.('.sb-top'))repaint()},60000);
 if(cur&&cur[0]==='shops')render();

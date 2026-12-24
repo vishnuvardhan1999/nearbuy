@@ -73,6 +73,7 @@ $('#sf').addEventListener('submit',()=>saveRec($('#q').value));
 const match=(p,t)=>{const s=(p.name+' '+p.category).toLowerCase();return t.every(w=>s.includes(w.replace(/s$/,'')))};
 function okOffer(o){const d=o.shop.delivery_options||{};
   if(F.stock&&!o.stock)return false;if(F.dist&&(o.dist==null||o.dist>F.dist))return false;
+  if(S.me&&(o.dist==null||o.dist>(+S.radius||5)))return false;
   if(F.ful==='delivery'&&!(d.delivery&&(o.dist==null||!d.delivery_radius_miles||o.dist<=d.delivery_radius_miles)))return false;if(F.ful==='collect'&&d.collect===false)return false;
   if(F.min!==''&&o.price<+F.min)return false;if(F.max!==''&&o.price>+F.max)return false;return true}
 let SFOPEN=false;
@@ -102,7 +103,7 @@ function shopResult(s){const d=dOf(s),img=s.logo_url||s.cover_url||'',href=shopH
 V.search=function(){const q=$('#q').value.trim(),t=q.toLowerCase().split(/\s+/).filter(Boolean);
   const live=S.products.filter(p=>p.offers);
   const catOf=p=>window.canonCat?canonCat(p.category):p.category;
-  const mShops=q?S.shops.filter(s=>!s.demo&&shopMatches(s,t)).sort((a,b)=>(dOf(a)??1e9)-(dOf(b)??1e9)).slice(0,6):[];
+  const mShops=q?S.shops.filter(s=>!s.demo&&shopMatches(s,t)&&(!S.me||(dOf(s)!=null&&dOf(s)<=(+S.radius||5)))).sort((a,b)=>(dOf(a)??1e9)-(dOf(b)??1e9)).slice(0,6):[];
   const mIds=new Set(mShops.map(s=>String(s.id)));
   let res=live.map(p=>{const fs=t.length?fuzzyProdScore(p,t):1;const shHit=p.offers.some(o=>mIds.has(String(o.shop_id)));if((!fs&&!shHit)||(F.cat&&catOf(p)!==F.cat))return null;let of=p.offers.filter(okOffer);if(!of.length)return null;
     if(mIds.size&&!fs){const mo=of.filter(o=>mIds.has(String(o.shop_id)));if(mo.length)of=mo}
