@@ -79,12 +79,17 @@ function realShops(){
     const dist=S.me&&s.lat!=null&&s.lng!=null&&typeof miles==='function'?Math.round(miles(S.me,s)*10)/10:null;
     const prep=+d.prep_minutes||15,fee=d.delivery_fee??d.fee??s.delivery_fee;
     const type=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):(/suman|stationer|post office/.test([s.name,s.category,s.shop_type].join(' ').toLowerCase())?'stat':'conv');
+    const thumbs=[];
+    if(!s.cover_url&&Array.isArray(S.L)){
+      const seen=new Set();
+      for(const x of S.L){if(String(x.shop_id)===String(s.id)&&x.image&&!seen.has(x.image)){seen.add(x.image);thumbs.push(x.image);if(thumbs.length>=3)break}}
+    }
     return {id:s.id,real:true,name:s.name,type,tags:TNAME[type],area:(String(s.address||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0])||s.postcode||'Local',
       dist,delRad:+d.delivery_radius_miles||0,rating:null,reviews:0,eta:[prep+10,prep+25],prep,fee:fee!=null&&!isNaN(+fee)?+fee:null,min:+d.min_order||0,
       st:{open:st.unknown||st.open,unknown:st.unknown,label:st.unknown?'':(st.open?(st.closesAt?'Open until '+st.closesAt:'Open now'):(String(st.label||'Closed').replace(/^Opens at /i,'Opens ')))},
       offer:d.free_delivery_over?'Free delivery over £'+(+d.free_delivery_over).toFixed(0):'',
       del:window.shopDelivers?shopDelivers(s):false,col:window.shopCollects?shopCollects(s):true,isNew:false,
-      logo:/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||''),art:s.cover_url||''};
+      logo:/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||''),art:s.cover_url||(thumbs.length?'':(TART[type]?'/img/cats/'+TART[type]+'.webp':'')),thumbs};
   });
 }
 function all(){
@@ -134,7 +139,9 @@ function card(s,rail){
   const feeTxt=isCol?'Free collection':s.fee==null?'Local delivery':s.fee===0?'Free delivery':'£'+s.fee.toFixed(2)+' delivery';
   const meta=[s.rating?`<span class="sb-rate">${STAR}${s.rating.toFixed(1)}<em>(${s.reviews>999?Math.floor(s.reviews/100)/10+'k':s.reviews}+)</em></span>`:'',s.dist!=null?s.dist.toFixed(1)+' mi':esc(s.area),feeTxt].filter(Boolean).join('<i class="sb-dot"></i>');
   const attrs=s.real?`href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}"`:`href="#" data-sb-demo="${esc(s.name)}"`;
-  const cover=s.art?`<img src="${esc(s.art)}" alt="" loading="lazy" decoding="async">`:`<span class="sb-cico">${ico(TICO[s.type],54)}</span>`;
+  const cover=s.art?`<img src="${esc(s.art)}" alt="" loading="lazy" decoding="async">`
+    :(s.thumbs&&s.thumbs.length?`<div style="display:grid;grid-template-columns:repeat(${s.thumbs.length},1fr);gap:6px;width:100%;height:100%;padding:10px;background:#f8fafc;box-sizing:border-box">${s.thumbs.map(u=>`<div style="background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;border:1px solid #eef2f6"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:contain"></div>`).join('')}</div>`
+    :`<span class="sb-cico">${ico(TICO[s.type],54)}</span>`);
   const logo=s.logo?`<img src="${esc(s.logo)}" alt="">`:esc(initials(s.name));
   return `<a class="sb-card${rail?' in-rail':''}${closed?' is-closed':''}" ${attrs} style="--h:${h}" aria-label="${esc(s.name)}, ${esc(s.st.label||'open')}">
     <div class="sb-cover">${cover}
