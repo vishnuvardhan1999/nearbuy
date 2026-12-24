@@ -118,13 +118,13 @@ Object.keys(PAGES).forEach(k=>{if(k==='settings')return;const f=PAGES[k];PAGES[k
 /* --- 3. Add your own product --- */
 let OWN=null;
 function closeMod(){const m=document.getElementById('lpmod');if(m)m.remove();OWN=null}
-function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
+function openOwn(){closeMod();OWN={blob:null,dataUrl:null,origBlob:null,origUrl:null,cleanBlob:null,cleanUrl:null,useClean:true,auto:''};
   const m=document.createElement('div');m.id='lpmod';m.className='mod on lp-mod';
   m.innerHTML=`<div class="bg" data-lp-close></div><div class="box lp-ownbox" role="dialog" aria-label="Add your own product"><div class="dh"><div style="flex:1;min-width:0"><h3>Add your own product</h3><p class="lp-sub">Snap a photo and we'll fill in the details.</p></div><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
   <form id="lpownf" novalidate><div class="db lp-own">
    <div class="lp-shot"><div class="lp-ph"><img id="lp_prev" alt="" hidden><svg class="lp-phi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
     <div class="lp-shotc"><b>Product photo</b><p id="lp_msg">Snap the front of the pack. We'll fill in the title.</p>
-    <div class="lp-btns"><label class="btn sm">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost sm">Upload<input type="file" accept="image/*" id="lp_file" hidden></label></div></div></div>
+    <div class="lp-btns"><label class="btn sm">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost sm">Upload<input type="file" accept="image/*" id="lp_file" hidden></label><button type="button" class="btn ghost sm" id="lp_bgtog" hidden>Use original</button></div></div></div>
    <label class="fld"><span>Product name</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
    <div class="row2"><label class="fld"><span>Price</span><span class="lp-pfx"><i>£</i><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></span></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
    ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the name)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous',D.shop)}</select></label>`:''}
@@ -136,7 +136,7 @@ function openOwn(){closeMod();OWN={blob:null,dataUrl:null,auto:''};
    <label class="tg"><span><b>Show in my shop now</b><small>${termsOk()?'Customers can order it straight away.':'Accept the seller terms first. Until then it is saved as hidden.'}</small></span><span class="sw"><input type="checkbox" name="live" ${termsOk()?'checked':''}><i></i></span></label>
    </div></details>
    <div class="alert" id="lp_err" role="alert" hidden></div></div>
-   <div class="df"><button type="button" class="btn ghost" data-lp-close>Cancel</button><button class="btn coral" type="submit">Add product</button></div></form></div>`;
+   <div class="df"><button type="button" class="btn ghost" data-lp-close>Cancel</button><button class="btn ghost" type="submit" data-again="1" id="lp_again">Save &amp; add another</button><button class="btn coral" type="submit">Add product</button></div></form></div>`;
   document.body.appendChild(m);
   if(matchMedia('(pointer:coarse)').matches)document.getElementById('lp_cam').click()}
 function setAge(kind){const a=document.getElementById('lp_age'),k=document.getElementById('lp_kind'),w=document.getElementById('lp_kindw');if(!a)return;
@@ -149,15 +149,74 @@ function fill(r){if(!r)return;const n=document.getElementById('lp_name');if(!n)r
   if(r.barcode&&!document.getElementById('lp_bc').value)document.getElementById('lp_bc').value=r.barcode;
   setAge(r.age_kind||guess(n.value,catText()))}
 async function lookup(body){if(MOCK)return null;try{const {data,error}=await sb.functions.invoke('product-from-photo',{body});if(error||!data||data.error)return null;return data}catch(_){return null}}
-async function onPhoto(file){const msg=document.getElementById('lp_msg');if(!file||!OWN)return;if(file.size>15e6)return msg.textContent='That photo is too large. Try another.';
+let _bgMod=null;
+async function cleanStudioPhoto(blob){
+  if(!_bgMod)_bgMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+  const cut=await _bgMod.removeBackground(blob,{output:{format:'image/png'}});
+  return new Promise((ok,no)=>{
+    const img=new Image(),u=URL.createObjectURL(cut);
+    img.onload=()=>{
+      URL.revokeObjectURL(u);
+      const tc=document.createElement('canvas');tc.width=img.width;tc.height=img.height;
+      const tx=tc.getContext('2d');tx.drawImage(img,0,0);
+      const d=tx.getImageData(0,0,tc.width,tc.height).data;
+      let x0=tc.width,y0=tc.height,x1=0,y1=0;
+      for(let y=0;y<tc.height;y++)for(let x=0;x<tc.width;x++){if(d[(y*tc.width+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+      if(x1<=x0||y1<=y0){x0=0;y0=0;x1=tc.width-1;y1=tc.height-1}
+      const bw=x1-x0+1,bh=y1-y0+1,S=1000,pad=Math.round(S*0.1),avail=S-pad*2;
+      const sc=Math.min(avail/bw,avail/bh),dw=Math.round(bw*sc),dh=Math.round(bh*sc);
+      const out=document.createElement('canvas');out.width=S;out.height=S;
+      const ox=out.getContext('2d');ox.fillStyle='#ffffff';ox.fillRect(0,0,S,S);
+      ox.drawImage(tc,x0,y0,bw,bh,Math.round((S-dw)/2),Math.round((S-dh)/2),dw,dh);
+      const dataUrl=out.toDataURL('image/jpeg',.9);
+      out.toBlob(b=>b?ok({blob:b,dataUrl}):no(new Error('Could not process photo')),'image/jpeg',.9);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Could not process photo'))};
+    img.src=u;
+  });
+}
+let _ocrP=null;
+function loadOcr(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!_ocrP)_ocrP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=()=>window.Tesseract?ok(window.Tesseract):no(new Error('OCR unavailable'));s.onerror=()=>no(new Error('OCR unavailable'));document.head.appendChild(s)});
+  return _ocrP;
+}
+async function ocrTitle(dataUrl){
+  const T=await loadOcr();
+  const res=await T.recognize(dataUrl,'eng');
+  const lines=String(res?.data?.text||'').split(/\r?\n/).map(l=>l.replace(/[^a-zA-Z0-9&%'.\- ]+/g,' ').replace(/\s+/g,' ').trim()).filter(l=>l.length>=3&&/[a-zA-Z]{2,}/.test(l));
+  const picked=[];let len=0;
+  for(const l of lines){if(picked.length>=3||len+l.length>65)break;picked.push(l);len+=l.length+1}
+  return picked.join(' ').trim().slice(0,80);
+}
+async function onPhoto(file){const msg=document.getElementById('lp_msg'),tog=document.getElementById('lp_bgtog');if(!file||!OWN)return;if(file.size>15e6)return msg.textContent='That photo is too large. Try another.';
+  const curOwn=OWN;if(tog)tog.hidden=true;
   msg.textContent='Reading the photo…';
-  try{const big=await shrink(file,1280);OWN.blob=big.blob;OWN.dataUrl=big.dataUrl;const p=document.getElementById('lp_prev');p.src=big.dataUrl;p.hidden=false;
+  try{const big=await shrink(file,1280);if(OWN!==curOwn)return;
+    OWN.origBlob=big.blob;OWN.origUrl=big.dataUrl;OWN.cleanBlob=null;OWN.cleanUrl=null;OWN.useClean=true;
+    OWN.blob=big.blob;OWN.dataUrl=big.dataUrl;
+    const p=document.getElementById('lp_prev');p.src=big.dataUrl;p.hidden=false;
     const bc=await scanBarcode(big.canvas);if(bc&&!document.getElementById('lp_bc').value)document.getElementById('lp_bc').value=bc;
-    const small=await shrink(file,768);const r=await lookup({image:small.dataUrl,barcode:document.getElementById('lp_bc').value||''});
-    if(r&&r.title){fill(r);msg.textContent='Title filled in. Now add your price.';document.querySelector('#lpownf [name=price]')?.focus()}
-    else{msg.textContent='We couldn’t read the title. Type it below, or enter the barcode numbers.';document.getElementById('lp_name').focus()}}
+    const small=await shrink(file,768);
+    const bgJob=cleanStudioPhoto(small.blob).then(res=>{
+      if(OWN!==curOwn)return;
+      OWN.cleanBlob=res.blob;OWN.cleanUrl=res.dataUrl;
+      if(OWN.useClean){OWN.blob=res.blob;OWN.dataUrl=res.dataUrl;const pr=document.getElementById('lp_prev');if(pr)pr.src=res.dataUrl}
+      if(tog){tog.hidden=false;tog.textContent=OWN.useClean?'Use original':'Clean background'}
+    }).catch(()=>{});
+    let r=await lookup({image:small.dataUrl,barcode:document.getElementById('lp_bc').value||''});
+    if(OWN!==curOwn)return;
+    if(!r||!r.title){
+      msg.textContent='Reading text on the pack…';
+      try{const t=await ocrTitle(small.dataUrl);if(OWN===curOwn&&t)r={title:t,category:'',source:'ocr'}}catch(_){}
+    }
+    if(OWN!==curOwn)return;
+    if(r&&r.title){fill(r);msg.textContent='Title filled in · cleaning background…';document.querySelector('#lpownf [name=price]')?.focus()}
+    else{msg.textContent='We couldn’t read the title. Type it below, or enter the barcode numbers.';document.getElementById('lp_name').focus()}
+    await bgJob;
+    if(OWN===curOwn&&OWN.cleanBlob&&r&&r.title)msg.textContent='Title filled in & background cleaned. Add your price.'}
   catch(e){msg.textContent=e.message||'Could not read that photo'}}
-async function saveOwn(f){const F=new FormData(f),err=document.getElementById('lp_err'),b=f.querySelector('button[type=submit]');const fail=m=>{err.textContent=m;err.hidden=false};
+async function saveOwn(f,again){const F=new FormData(f),err=document.getElementById('lp_err'),b=f.querySelector('button[type=submit]:not([data-again])');const ba=document.getElementById('lp_again');const fail=m=>{err.textContent=m;err.hidden=false};
   err.hidden=true;const name=String(F.get('name')||'').trim().replace(/\s+/g,' '),price=Math.round(+F.get('price')*100)/100,stockRaw=String(F.get('stock')||'').trim(),stock=stockRaw===''?10:Math.max(0,Math.round(+stockRaw||0));
   let bc=String(F.get('barcode')||'').replace(/\D/g,'');if(bc&&(bc.length<6||bc.length>14))return fail('Barcodes are 8 to 14 numbers. Check it, or leave it blank.');
   if(name.length<2)return fail('Add a title for this product.');if(!(price>0))return fail('Enter a price above £0.');
@@ -168,7 +227,7 @@ async function saveOwn(f){const F=new FormData(f),err=document.getElementById('l
   const mcat=pCat||document.getElementById('lp_mcat')?.value||'';
   if(live&&(kind==='alcohol'||isAlc(mcat))&&!licOk()){live=false;notes.push('Saved as hidden. Enable alcohol and accept the licence declaration in Settings.')}
   if(live&&(mcat==='tobacco-vapes'||kind==='tobacco'||kind==='vape')&&!(D.shop.tobacco_vapes_enabled&&(D.shop.licence_declaration_accepted||D.shop.licence_declaration_accepted_at||D.shop.alcohol_licence_confirmed_at))){live=false;notes.push('Saved as hidden. Enable tobacco & vapes and accept the licence declaration in Settings.')}
-  b.disabled=true;b.textContent='Adding…';
+  b.disabled=true;b.textContent='Adding…';if(ba)ba.disabled=true;
   try{let image=null;if(OWN&&OWN.blob)image=await API.upload(new File([OWN.blob],'product.jpg',{type:'image/jpeg'}),'product');
     if(!image&&window._snpPhoto)image=window._snpPhoto;
     const msub=pSub||String(F.get('subcategory')||''),shelf=String(F.get('shelf_id')||'')||null;
@@ -178,8 +237,19 @@ async function saveOwn(f){const F=new FormData(f),err=document.getElementById('l
     const row={shop_id:D.shop.id,sku:'OWN-'+shortId(),name,image,category:catLabel,trade_price:null,retail_price:price,stock,active:live,source:'own',age_restricted:age||(window.MasterCats&&MasterCats.isAgeRestrictedCat(mcatSave)),age_kind:kind,barcode:bc||null,master_category_slug:mcatSave||null,subcategory_slug:msub||null,category_source:mcatSave?(touched?'manual':'auto'):null};
     if(shelf)row.shelf_id=shelf;
     let l;try{l=await API.addListing({...row})}catch(e){if(!missingCol(e)&&!/master_|shelf_|subcategory|category_source/i.test(e.message||''))throw e;const r2={...row};delete r2.age_restricted;delete r2.age_kind;delete r2.barcode;delete r2.master_category_slug;delete r2.subcategory_slug;delete r2.shelf_id;delete r2.category_source;l=await API.addListing(r2)}
-    D.L.unshift({...row,...l});closeMod();toast(notes[0]||(live?'Added and live in your shop':'Added as hidden'));rr()}
-  catch(e){b.disabled=false;b.textContent='Add product';fail(e.message||'Could not add the product')}}
+    D.L.unshift({...row,...l});
+    if(again){
+      b.disabled=false;b.textContent='Add product';if(ba)ba.disabled=false;
+      f.reset();OWN={blob:null,dataUrl:null,origBlob:null,origUrl:null,cleanBlob:null,cleanUrl:null,useClean:true,auto:''};
+      const pr=document.getElementById('lp_prev');if(pr){pr.hidden=true;pr.removeAttribute('src')}
+      const tg=document.getElementById('lp_bgtog');if(tg)tg.hidden=true;
+      const mg=document.getElementById('lp_msg');if(mg)mg.textContent='Added ✓ Take the next photo, or type the details.';
+      err.hidden=true;toast((notes[0]||(live?'Added and live in your shop':'Added as hidden'))+'. Ready for the next one');rr();
+      document.getElementById('lp_cam')?.closest('label')?.focus?.();
+      return;
+    }
+    closeMod();toast(notes[0]||(live?'Added and live in your shop':'Added as hidden'));rr()}
+  catch(e){b.disabled=false;b.textContent='Add product';if(ba)ba.disabled=false;fail(e.message||'Could not add the product')}}
 
 /* --- 6. add or change a photo on any listing --- */
 async function onListingPhoto(inp){const l=listing(inp.dataset.lpPhoto),file=inp.files&&inp.files[0];if(!l||!file)return;
@@ -215,7 +285,8 @@ function paintC25(){if(!document.body.classList.contains('dash'))return;
 let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;paintC25()})}).observe(document.getElementById('app'),{childList:true,subtree:true});
 
 /* --- events (window capture runs before seller.js and rel.js handlers) --- */
-addEventListener('click',async e=>{const t=e.target.closest('[data-a],[data-lp-age],[data-lp-close],[data-lp-idok],[data-lp-idno],[data-st="completed"]');if(!t)return;
+addEventListener('click',async e=>{const t=e.target.closest('[data-a],[data-lp-age],[data-lp-close],[data-lp-idok],[data-lp-idno],[data-st="completed"],#lp_bgtog');if(!t)return;
+  if(t.id==='lp_bgtog'){e.preventDefault();if(!OWN||!OWN.cleanBlob)return;OWN.useClean=!OWN.useClean;OWN.blob=OWN.useClean?OWN.cleanBlob:OWN.origBlob;OWN.dataUrl=OWN.useClean?OWN.cleanUrl:OWN.origUrl;const pr=document.getElementById('lp_prev');if(pr)pr.src=OWN.dataUrl;t.textContent=OWN.useClean?'Use original':'Clean background';return}
   if(t.matches('[data-lp-close]')){e.preventDefault();closeMod();return}
   if(t.dataset.lpIdok){e.preventDefault();e.stopImmediatePropagation();return idOk(t.dataset.lpIdok)}
   if(t.dataset.lpIdno){e.preventDefault();e.stopImmediatePropagation();return idNo(t.dataset.lpIdno)}
@@ -252,7 +323,7 @@ addEventListener('change',e=>{const t=e.target;
   if(t.id==='lp_cat'){t.dataset.touched='1';const n=document.getElementById('lp_name');const k=guess(n&&n.value,catText());if(k)setAge(k);return}
   if(t.id==='lp_bc'){const v=t.value.replace(/\D/g,'');t.value=v;const n=document.getElementById('lp_name');if(v.length>=8&&n&&!n.value){document.getElementById('lp_msg').textContent='Looking up the barcode…';lookup({barcode:v}).then(r=>{if(r&&r.title){fill(r);document.getElementById('lp_msg').textContent='Title filled in from the barcode. Check it, then add your price.'}else document.getElementById('lp_msg').textContent='Barcode not found. Type the title below.'})}}},true);
 addEventListener('input',e=>{if(e.target.id!=='lp_name')return;catPick(e.target.value);if(!document.getElementById('lp_age').checked){const k=guess(e.target.value,catText());if(k)setAge(k)}},true);
-addEventListener('submit',e=>{if(e.target.id==='lpownf'){e.preventDefault();e.stopImmediatePropagation();saveOwn(e.target)}},true);
+addEventListener('submit',e=>{if(e.target.id==='lpownf'){e.preventDefault();e.stopImmediatePropagation();saveOwn(e.target,e.submitter?.dataset?.again==='1')}},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('lpmod'))closeMod()});
 }
 

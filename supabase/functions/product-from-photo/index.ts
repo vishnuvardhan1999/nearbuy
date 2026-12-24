@@ -48,7 +48,38 @@ async function fromBarcode(code: string) {
   return { title, category: pickCat(tags), image: p.image_front_url || null, source: "barcode" };
 }
 
+async function fromPhotoGemini(dataUrl: string) {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return null;
+  const m = dataUrl.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+  if (!m) return null;
+  const model = Deno.env.get("GEMINI_VISION_MODEL") || "gemini-2.0-flash";
+  const prompt = 'You name retail products for a UK corner shop listing. Reply with JSON only: {"title": string, "category": string, "barcode": string|null}. Title is brand + product + size as printed on the pack, for example "Coca-Cola Original Taste 500ml". Use UK English. If you cannot tell, title is an empty string. Category must be one of: ' + CATS.join(", ") + ".";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: m[1], data: m[2] } }] }],
+      generationConfig: { temperature: 0, responseMimeType: "application/json" },
+    }),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  try {
+    const raw = j.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const out = JSON.parse(raw);
+    const title = String(out.title || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!title) return null;
+    const barcode = /^[0-9]{8,14}$/.test(String(out.barcode || "")) ? String(out.barcode) : null;
+    return { title, category: pickCat(String(out.category || "")), barcode, source: "photo" };
+  } catch (_) {
+    return null;
+  }
+}
+
 async function fromPhoto(dataUrl: string) {
+  const g = await fromPhotoGemini(dataUrl).catch(() => null);
+  if (g) return g;
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) return null;
   const model = Deno.env.get("OPENAI_VISION_MODEL") || "gpt-4o-mini";
@@ -62,7 +93,7 @@ async function fromPhoto(dataUrl: string) {
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "You name retail products for a UK corner shop listing. Reply with JSON only: {\"title\": string, \"category\": string, \"barcode\": string|null}. Title is brand + product + size as printed on the pack, for example \"Coca-Cola Original Taste 500ml\". Use UK English. If you can't tell, title is an empty string. Category must be one of: " + CATS.join(", ") + "." },
-        { role: "user", content: [{ type: "text", text: "Name this product." }, { type: "image_url", image_url: { url: dataUrl, detail: "low" } }] },
+        { role: "user", content: [{ type: "text", text: "Name this product." }, { type: "image_url", image_url: { url: dataUrl, detail: "auto" } }] },
       ],
     }),
   });
@@ -107,12 +138,13 @@ Deno.serve(async (req) => {
         }
       }
     }
+    const hasAi = !!(Deno.env.get("GEMINI_API_KEY") || Deno.env.get("OPENAI_API_KEY"));
     if (!out) {
       return json({ title: "", category: "Other", age_kind: null, barcode: barcode || null, source: "none",
-        ai: !!Deno.env.get("OPENAI_API_KEY") });
+        ai: hasAi });
     }
     return json({ title: out.title, category: out.category, age_kind: kindOf(out.title + " " + out.category),
-      barcode: barcode || null, source: out.source, ai: !!Deno.env.get("OPENAI_API_KEY") });
+      barcode: barcode || null, source: out.source, ai: hasAi });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "Could not read the photo" }, 400);
   }
