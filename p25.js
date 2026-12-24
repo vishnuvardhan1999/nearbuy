@@ -243,7 +243,7 @@ function geoDetect(){if(!$('#locm'))askPostcode();const st=()=>$('#loc_st'),btn=
   navigator.geolocation.getCurrentPosition(async p=>{const {latitude:lat,longitude:lng,accuracy:acc}=p.coords;const pc=await revGeo(lat,lng);done();
     if(!pc){pending=null;say('We found you, but couldn’t match a UK postcode there. Please type your postcode above.','bad');return}
     pending={lat,lng,pc};const i=$('#loc_pc');if(i){i.value=pc}
-    say(`We think you’re at <b>${esc(pc)}</b>${acc?` <span>(accurate to about ${acc<1000?Math.round(acc)+' m':(acc/1609).toFixed(1)+' miles'})</span>`:''}. Check it’s right, edit it if not, then tap <b>Set</b>.${acc>1000?'<br><em>Your device only gave a rough location, so please double-check.</em>':''}`,'ok');
+    say(`We think you’re at <b>${esc(pc)}</b>${acc?` <span>(accurate to about ${acc<1000?Math.round(acc)+' m':(acc/1609).toFixed(1)+' miles'})</span>`:''}. Check it’s right, edit it if not, then tap <b>Search</b>.${acc>1000?'<br><em>Your device only gave a rough location, so please double-check.</em>':''}`,'ok');
     document.querySelector('[data-locf] .btn')?.focus()},
    e=>{done();pending=null;
     say(e.code===1?'Location access is blocked for ShopNip. To use it, allow location for this site in your browser settings. Or just type your postcode above.'
@@ -252,7 +252,7 @@ function geoDetect(){if(!$('#locm'))askPostcode();const st=()=>$('#loc_st'),btn=
    {enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 addEventListener('click',e=>{const g=e.target.closest('[data-lgeo],#geo');if(!g)return;e.preventDefault();e.stopImmediatePropagation();geoDetect()},true);
 addEventListener('submit',e=>{const f=e.target.closest('[data-locf]');if(!f||!pending)return;const v=$('#loc_pc').value;
-  if(normPc(v)===normPc(pending.pc)){e.preventDefault();e.stopImmediatePropagation();const p=pending;pending=null;setMe({lat:p.lat,lng:p.lng},p.pc)}},true);
+  if(normPc(v)===normPc(pending.pc)){e.preventDefault();e.stopImmediatePropagation();const p=pending;pending=null;setMe({lat:p.lat,lng:p.lng},p.pc);if(typeof route==='function')route('home')}},true);
 
 // ---------- checkout: postcode right in the form ----------
 let coPrep=0;const _co=V.checkout;V.checkout=function(...a){let h=_co.apply(this,a);
@@ -317,7 +317,7 @@ body.toast-top #toast{top:calc(14px + env(safe-area-inset-top));bottom:auto!impo
  .pfil{visibility:hidden;transition:transform .28s ease,visibility 0s linear .28s}body.pf-open .pfil{transform:none;visibility:visible;transition:transform .28s ease}body.pf-open .pfbg{display:block;position:fixed;inset:0;background:rgba(10,20,20,.45);z-index:94}
  .pfl{max-height:none}.pfo{min-height:44px}}
 /* location confirm */
-#locm .lst{margin-top:12px;font-size:13.5px;line-height:1.45;color:#334155}#locm .lst.ok{background:#effaf7;border:1px solid #cdeae4;border-radius:12px;padding:10px 12px}#locm .lst.ok span{color:#64748b}
+#locm .lst{display:block;margin-top:12px;font-size:13.5px;line-height:1.45;color:#334155}#locm .lst.ok{background:#effaf7;border:1px solid #cdeae4;border-radius:12px;padding:10px 12px}#locm .lst.ok span{color:#64748b}
 #locm .lst.bad{background:#fff4f2;border:1px solid #ffd6cc;border-radius:12px;padding:10px 12px;color:#9a3412}#locm .lst em{font-style:normal;color:#b45309}
 #locm .spin{display:inline-block;width:14px;height:14px;border:2px solid #cbd5e1;border-top-color:#0f766e;border-radius:50%;margin-right:8px;vertical-align:-2px;animation:p25s .8s linear infinite}@keyframes p25s{to{transform:rotate(360deg)}}
 /* checkout postcode */
