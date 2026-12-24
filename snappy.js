@@ -373,7 +373,18 @@ if(typeof V!=='undefined'&&V.shop){
     const A=window.P2&&P2.A;
     if(A&&A.viewL)A.viewL.forEach(l=>MC.applyToListing(l));
     const sid=(A&&A.view&&A.view.id)||id;
-    const html=_shop.apply(this,arguments);
+    let html=_shop.apply(this,arguments);
+    try{
+      const sh=A&&A.view;
+      if(typeof S!=='undefined'&&S.me&&typeof miles==='function'&&sh&&sh.lat!=null&&sh.lng!=null){
+        const mi=miles(S.me,sh),rad=+S.radius||5;
+        if(mi>rad){
+          const d=mi>=10?Math.round(mi):mi.toFixed(1);
+          const ban=`<div class="far-ban" style="max-width:1120px;margin:0 auto 14px;padding:12px 16px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:14px"><div><b>Outside your area</b> &middot; This shop is <b>${d} miles</b> away (your area is ${rad} miles). Delivery and collection aren&rsquo;t available here.</div><a href="#/shops" style="background:#78350f;color:#fff;padding:7px 14px;border-radius:8px;text-decoration:none;font-weight:600;white-space:nowrap">See shops near you</a></div>`;
+          html=ban+html;
+        }
+      }
+    }catch(_){}
     const had=window.SHOP_SHELVES&&window.SHOP_SHELVES[sid];
     if(!had)shelvesFor(sid).then(rows=>{if(rows&&rows.length&&A&&A.view&&typeof route==='function')route('shop',A.view.id)});
     return html;

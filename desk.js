@@ -142,7 +142,7 @@ function custSetup(){
 /* ---------- seller: Support tab ---------- */
 const SD={o:'',m:'',f:null,busy:false};
 function sellerSetup(){const N=NS();if(!N||N.PAGES.support)return;
-  if(!N.DASH.includes('support'))N.DASH.push('support');N.TITLE.support='Support';if(!N.NAV.find(n=>n[0]==='support'))N.NAV.push(['support','alert']);
+  if(!N.DASH.includes('support'))N.DASH.push('support');N.TITLE.support='Support';if(N.NAV&&!N.NAV.find(n=>n[0]==='support'))N.NAV.push(['support','alert']);
   N.PAGES.support=()=>{if(!ready()){load().then(()=>{if(location.hash==='#support')N.rerender()});return '<div class="card"><div class="cb mut">Loading…</div></div>'}
     const os=(N.D.O||[]).slice(0,60);
     return `<div class="card dk"><div class="chd"><h3>Ask ShopNip for help</h3></div><div class="cb">

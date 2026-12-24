@@ -57,7 +57,7 @@ Object.assign(I,{upl:'<path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v4h16v-4"/>
   tab:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 17h2"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',dlf:'<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',mailx:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   wa:'<path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c.5 2.5 2.5 4.5 5 5l1.2-1.2-2-1-1 .7a5 5 0 0 1-2.2-2.2l.7-1-1-2z"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>'});
 const ADD=[['invoice','upl','Invoice auto-fill'],['reorder','cart','Re-order'],['insights','bars','Insights'],['plan','crown','Your plan'],['boost','qr','Promote my shop'],['counter','tab','Counter mode']];
-ADD.forEach(([k,ic,t])=>{if(!DASH.includes(k))DASH.push(k);TITLE[k]=t;if(!NAV.find(n=>n[0]===k))NAV.push([k,ic])});
+ADD.forEach(([k,ic,t])=>{if(!DASH.includes(k))DASH.push(k);TITLE[k]=t;if(NAV&&!NAV.find(n=>n[0]===k))NAV.push([k,ic])});
 
 // ---------- small helpers ----------
 const U={inv:{step:'in',markup:+(localStorage.nb_markup||60),supplier:'',text:'',lines:[],live:true,busy:false,fmt:''},re:{q:'',qty:{},rq:''},tier:null,tierErr:'',partners:null,bc:null,

@@ -76,7 +76,7 @@ const DEMOS=DEMO?demoShops():[];
 function realShops(){
   return (S.shops||[]).filter(s=>!s.demo).map(s=>{
     const d=s.delivery_options||{},st=window.shopStatus?shopStatus(s):{open:true,unknown:true};
-    const dist=S.me&&s.lat!=null&&window.miles?Math.round(miles(S.me,s)*10)/10:null;
+    const dist=S.me&&s.lat!=null&&s.lng!=null&&typeof miles==='function'?Math.round(miles(S.me,s)*10)/10:null;
     const prep=+d.prep_minutes||15,fee=d.delivery_fee??d.fee??s.delivery_fee;
     const type=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):(/suman|stationer|post office/.test([s.name,s.category,s.shop_type].join(' ').toLowerCase())?'stat':'conv');
     return {id:s.id,real:true,name:s.name,type,tags:TNAME[type],area:(String(s.address||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0])||s.postcode||'Local',
