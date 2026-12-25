@@ -77,6 +77,13 @@ main#view:has(> .fd){max-width:none!important;width:100%!important;padding:0!imp
 .fd-sh h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
 .fd-sh p{margin:3px 0 0;color:var(--mut);font-size:14px}
 .fd-clear{border:0;background:none;color:var(--teal);font-weight:700;font-size:14px}
+.fd-arrows{display:flex;gap:8px;flex:none}
+.fd-arrows button{width:36px;height:36px;border-radius:50%;border:0;background:#eef1f4;color:var(--ink);display:grid;place-items:center;transition:background .15s}
+.fd-arrows button:hover{background:#dfe5ea}
+.fd-cus,.fd-rail,.fd-banners,.fd-deals,.fd-promise{cursor:grab;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.fd-dragging{cursor:grabbing;scroll-snap-type:none!important;user-select:none}
+.fd-dragging *{pointer-events:none}
+.fd img{-webkit-user-drag:none;user-select:none}
 .fd-cus{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;scroll-snap-type:x proximity}
 .fd-cus::-webkit-scrollbar,.fd-rail::-webkit-scrollbar,.fd-filters::-webkit-scrollbar{display:none}
 .fd-cuo{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px;width:104px;border:0;background:none;padding:4px 2px;color:var(--ink)}
@@ -406,6 +413,7 @@ body:has(.fd-cbar) .tabs{display:none}
 @media(max-width:1000px){.fd-rail{grid-auto-columns:minmax(240px,40%)}.fd-banners{grid-template-columns:repeat(3,minmax(260px,1fr));overflow-x:auto;scrollbar-width:none}}
 @media(max-width:700px){
   .fd-wrap{padding:0 16px}
+  .fd-arrows{display:none}
   .fd-top{padding:10px 16px}
   .fd-mode button{padding:7px 10px;font-size:12.5px}
   .fd-mode button svg{display:none}

@@ -245,8 +245,10 @@ function card(r,rail){
       <p class="fd-ar">${esc(r.area)}${r.dist!=null?' · '+r.dist.toFixed(1)+' mi':''}</p>
       <p class="fd-fee">${esc(feeTxt(r))}${r.forTwo?' · '+money(r.forTwo).replace('.00','')+' for two':''}${F.mode!=='collect'&&r.min?' · Min £'+r.min:''}</p>
     </div></a>`}
-function rail(title,sub,list){if(!list.length)return '';
-  return `<section class="fd-sec"><div class="fd-sh"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div></div><div class="fd-rail">${list.map(r=>card(r,true)).join('')}</div></section>`}
+const arrows=id=>`<div class="fd-arrows"><button type="button" data-fd-scroll="${id}" data-dir="-1" aria-label="Scroll left">${ico('M15 6l-6 6 6 6',18)}</button><button type="button" data-fd-scroll="${id}" data-dir="1" aria-label="Scroll right">${ico(IC.chev,18)}</button></div>`;
+let railN=0;
+function rail(title,sub,list){if(!list.length)return '';const id='fd-rail-'+(++railN);
+  return `<section class="fd-sec"><div class="fd-sh"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${arrows(id)}</div><div class="fd-rail" id="${id}">${list.map(r=>card(r,true)).join('')}</div></section>`}
 function promise(){return `<div class="fd-promise" role="note">
   <span>${ico(IC.tag,18)}<b>Menu prices = shop prices</b></span><span>${ico(IC.shield,18)}<b>No platform, service or packaging fees</b></span>
   <span>${ico(IC.clock,18)}<b>Honest time ranges, not guesses</b></span><span>${ico(IC.check,18)}<b>Reviews from real orders only</b></span>
@@ -264,7 +266,7 @@ function topBar(){
       <div class="fd-sug" id="fd-sug" role="listbox" hidden></div></form></div>`}
 
 /* ---------- home ---------- */
-function home(){
+function home(){railN=0;
   const all=base(),L=filtered(),explore=!F.type&&!F.cu&&!F.chips.size&&F.sort==='rel';
   const counts={rest:all.filter(r=>r.type==='rest').length,take:all.filter(r=>r.type==='take').length};
   const offers=all.filter(r=>r.st.open&&r.offer);
@@ -273,8 +275,8 @@ function home(){
     body+=`<div class="fd-banners">${[['Up to 30% off','On your first order from selected restaurants','#ff5a36','#ff9a3d','offer'],['Free delivery','From restaurants with a free-delivery deal','#0f766e','#22c55e','free'],['Collect, skip the fee','Order ahead and pick up hot. No fees at all','#4338ca','#7c3aed','collect']].map(([t,s,a,b,k])=>`<button type="button" class="fd-ban" data-fd-ban="${k}" style="--a:${a};--b:${b}"><b>${t}</b><span>${s}</span><em>Order now ${ico(IC.chev,14)}</em></button>`).join('')}</div>`;
   }
   const cus=Object.entries(CU).filter(([k])=>all.some(r=>r.cus.includes(k)));
-  if(cus.length)body+=`<section class="fd-sec"><div class="fd-sh"><div><h2>${S.me?'What’s on your mind?':'What would you like to eat?'}</h2></div></div>
-    <div class="fd-cus">${cus.map(([k,[n,d,h]])=>`<button type="button" class="fd-cuo${F.cu===k?' on':''}" data-fd-cu="${k}" aria-pressed="${F.cu===k}"><span><img src="${photo(k)}" alt="" loading="lazy" decoding="async"></span><b>${esc(n)}</b></button>`).join('')}</div></section>`;
+  if(cus.length)body+=`<section class="fd-sec"><div class="fd-sh"><div><h2>${S.me?'What’s on your mind?':'What would you like to eat?'}</h2></div>${arrows('fd-cus')}</div>
+    <div class="fd-cus" id="fd-cus">${cus.map(([k,[n,d,h]])=>`<button type="button" class="fd-cuo${F.cu===k?' on':''}" data-fd-cu="${k}" aria-pressed="${F.cu===k}"><span><img src="${photo(k)}" alt="" loading="lazy" decoding="async"></span><b>${esc(n)}</b></button>`).join('')}</div></section>`;
   body+=`<div class="fd-types" role="tablist" aria-label="Restaurants or takeaways">
     <button type="button" data-fd-type="" class="${!F.type?'on':''}">${ico(IC.grid,18)}All <em>${all.length}</em></button>
     <button type="button" data-fd-type="rest" class="${F.type==='rest'?'on':''}">${ico(IC.rest,18)}Restaurants <em>${counts.rest}</em></button>
@@ -540,6 +542,8 @@ addEventListener('click',e=>{
     return}
   if(!t.closest('.fd,#fd-opt'))return;
   if(t.closest('#fd-opt'))return;
+  if(DRAG.moved){e.preventDefault();e.stopPropagation();DRAG.moved=false;return}
+  const sc=t.closest('[data-fd-scroll]');if(sc){e.preventDefault();const el=document.getElementById(sc.dataset.fdScroll);if(el)el.scrollBy({left:+sc.dataset.dir*Math.max(260,el.clientWidth*.8),behavior:'smooth'});return}
   const sug=t.closest('#fd-sug');
   const fav=t.closest('[data-fd-fav]');if(fav){e.preventDefault();e.stopPropagation();const id=String(fav.dataset.fdFav);FAV.has(id)?FAV.delete(id):FAV.add(id);jset('nb_favs',[...FAV]);say(FAV.has(id)?'Saved to favourites':'Removed from favourites');repaint();return}
   const add=t.closest('[data-fd-add]');if(add){e.preventDefault();e.stopPropagation();const r=byId(add.dataset.rid);const d=r&&findDish(r,add.dataset.fdAdd);if(!d)return;
@@ -574,6 +578,14 @@ addEventListener('click',e=>{
   const hp=t.closest('[data-fd-help]');if(hp){say({late:'Sorry about that. We’ve asked the restaurant for an update.',wrong:'Sorry. Tell us what’s missing and the restaurant will refund it.',contact:'The restaurant’s phone number is on its shop page.'}[hp.dataset.fdHelp]);return}
 },true);
 document.addEventListener('focusin',e=>{if(e.target.id==='fd-q')openSug()});
+/* horizontal rails: mouse drag and mouse wheel (touch screens already swipe natively) */
+const RAILS='.fd-cus,.fd-rail,.fd-banners,.fd-deals,.fd-promise';
+const DRAG={el:null,x:0,left:0,moved:false};
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;const el=e.target.closest(RAILS);if(!el||el.scrollWidth<=el.clientWidth)return;DRAG.el=el;DRAG.x=e.clientX;DRAG.left=el.scrollLeft;DRAG.moved=false});
+document.addEventListener('pointermove',e=>{const el=DRAG.el;if(!el)return;const dx=e.clientX-DRAG.x;if(Math.abs(dx)>6){DRAG.moved=true;el.classList.add('fd-dragging')}if(DRAG.moved)el.scrollLeft=DRAG.left-dx});
+addEventListener('pointerup',()=>{if(DRAG.el)DRAG.el.classList.remove('fd-dragging');DRAG.el=null;setTimeout(()=>{DRAG.moved=false},0)});
+document.addEventListener('wheel',e=>{const el=e.target.closest&&e.target.closest(RAILS);if(!el||el.scrollWidth<=el.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  const max=el.scrollWidth-el.clientWidth;if((e.deltaY<0&&el.scrollLeft<=0)||(e.deltaY>0&&el.scrollLeft>=max-1))return;e.preventDefault();el.scrollLeft+=e.deltaY},{passive:false});
 document.addEventListener('mousedown',e=>{if(!e.target.closest('.fd-search'))closeSug()});
 document.addEventListener('input',e=>{
   if(e.target.id==='fd-q'){F.q=e.target.value;clearTimeout(F._t);F._t=setTimeout(openSug,120);const x=document.querySelector('.fd-qx');if(!F.q&&F.qs){F.qs='';repaint()}else if(F.q&&!x)e.target.insertAdjacentHTML('afterend',`<button type="button" class="fd-qx" data-fd-qx aria-label="Clear search">${ico(IC.x,18)}</button>`);return}
