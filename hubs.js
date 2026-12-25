@@ -1,4 +1,4 @@
-/* hubs.js — Swiggy/Zomato-style category hubs for non-food local shops & services
+﻿/* hubs.js — Swiggy/Zomato-style category hubs for non-food local shops & services
    Routes: /hub, /hub/<cat>, /hub/<cat>/s/<id>, /hub/<cat>/cart, /hub/<cat>/track/<oid>
    Reuses food.css (.fd-*) for consistent design, swipeable rails, ratings & live tracking. */
 (()=>{
@@ -345,398 +345,252 @@ const HUBS={
 };
 
 const HUB_ORDER=['conv','post','laundry','pharm','groc','off','bake','flower'];
+const BAN_COL={'hb-teal':['#0f766e','#22c55e'],'hb-amber':['#ea580c','#f59e0b'],'hb-red':['#b91c1c','#f97316'],'hb-blue':['#1d4ed8','#38bdf8'],'hb-pink':['#be185d','#f472b6'],'hb-ink':['#1e293b','#475569']};
 
 /* State */
-const ST={cat:'conv',mode:0,q:'',tile:'',chips:new Set(),sort:'rec',shopTab:'items',shopQ:'',
-  cart:{shopId:'',cat:'',items:{},note:''},
-  orders:{},timer:null};
-
-try{const saved=JSON.parse(localStorage.nb_hub_orders||'{}');if(saved&&typeof saved==='object')ST.orders=saved}catch(_){}
+const ST={cat:'conv',mode:0,q:'',tile:'',chips:new Set(),sort:'rec',tab:'items',sq:'',
+  cart:{shopId:'',cat:'',items:{},note:''},orders:{},timer:null};
+try{const o=JSON.parse(localStorage.nb_hub_orders||'{}');if(o&&typeof o==='object')ST.orders=o}catch(_){}
 const saveOrders=()=>{try{localStorage.nb_hub_orders=JSON.stringify(ST.orders)}catch(_){}};
 
-/* Merge real ShopNip shops matching this hub type + localhost demo shops */
+/* Real shops of this type, plus demo shops on localhost */
 function hubShops(cat){
-  const h=HUBS[cat]||HUBS.conv;
-  const real=[];
-  if(window.S&&Array.isArray(S.shops)){
-    S.shops.forEach(s=>{
-      const t=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):'';
-      const txt=[s.name,s.category,s.shop_type].join(' ').toLowerCase();
-      const match=(cat==='post'&&/post office|parcel|stationer/.test(txt))||(cat==='laundry'&&/laundr|dry clean/.test(txt))||(t===cat);
-      if(!match)return;
-      const avg=window.Social&&Social.avg?Social.avg(s.id):null;
-      real.push({
-        id:String(s.id),real:true,name:s.name,area:s.area||s.city||'Local',
-        tags:[s.category||h.name],rating:avg&&avg.n?+avg.v:4.7,reviews:avg&&avg.n?avg.n:0,
-        eta:[20,35],fee:+(s.delivery_fee||0),freeOver:+(s.free_delivery_over||20),
-        dist:s.dist?+s.dist:0.8,open:s.is_open!==false,offer:'',hrs:'Open today',
-        cover:s.cover_url||s.logo_url||'',tiles:h.tiles.slice(0,4).map(x=>x[0])
-      });
-    });
-  }
-  return DEMO?[...real,...h.shops]:real;
+  const h=HUBS[cat]||HUBS.conv,real=[];
+  if(window.S&&Array.isArray(S.shops))S.shops.forEach(s=>{
+    const t=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):'';
+    const txt=[s.name,s.category,s.shop_type].join(' ').toLowerCase();
+    const ok=cat==='post'?/post office|parcel/.test(txt):cat==='laundry'?/laundr|dry clean/.test(txt):t===cat;
+    if(!ok)return;
+    const avg=window.Social&&Social.avg?Social.avg(s.id):null;
+    real.push({id:String(s.id),real:true,name:s.name,area:s.area||s.city||'Local',tags:[s.category||h.name],
+      rating:avg&&avg.n?+avg.v:0,reviews:avg&&avg.n?avg.n:0,eta:[20,35],fee:+(s.delivery_fee||0),freeOver:+(s.free_delivery_over||0),
+      dist:s.dist!=null?+s.dist:null,open:s.is_open!==false,offer:'',hrs:'',cover:s.cover_url||s.logo_url||'',tiles:h.tiles.map(x=>x[0])});
+  });
+  return DEMO?real.concat(h.shops.map(s=>({...s,demo:true}))):real;
 }
-
 function shopItems(cat,shop){
-  const h=HUBS[cat]||HUBS.conv;
   if(shop&&shop.real&&window.S&&Array.isArray(S.L)){
-    const prods=S.L.filter(p=>String(p.shop_id)===String(shop.id));
-    if(prods.length)return prods.map(p=>({
-      id:String(p.id),cat:p.category||'Popular',name:p.name,desc:p.description||'',
-      price:+(p.price||0),unit:p.unit||'',best:p.featured?1:0,img:p.image_url||'',realProd:p
-    }));
+    const p=S.L.filter(x=>String(x.shop_id)===String(shop.id));
+    if(p.length)return p.map(x=>({id:String(x.id),cat:x.category||'Popular',name:x.name,desc:x.description||'',price:+(x.price||0),unit:x.unit||'',img:x.image_url||''}));
   }
-  return h.items;
+  return (HUBS[cat]||HUBS.conv).items;
 }
+const findShop=(cat,id)=>hubShops(cat).find(s=>String(s.id)===String(id));
+const tileOf=(h,k)=>h.tiles.find(t=>t[0]===k);
 
-const rate=(v,n)=>v?`<span class="fd-rate${v<3.5?' is-lo':v<4?' is-mid':''}">${STAR}${(+v).toFixed(1)}</span>${n?`<span class="fd-rc">(${n})</span>`:''}`:'<span class="fd-rate is-new">New</span>';
-const etaTxt=s=>s.etaUnit==='hrs'?(s.eta[0]===s.eta[1]?s.eta[0]+'h turnaround':s.eta[0]+'–'+s.eta[1]+'h'):(s.eta[0]+'–'+s.eta[1]+' min');
+/* Same building blocks and class names as the restaurants page (food.js) */
+const rate=v=>v?`<span class="fd-rate${v<3.5?' is-lo':v<4?' is-mid':''}">${STAR}${(+v).toFixed(1)}</span>`:'<span class="fd-rate is-new">New</span>';
+const etaTxt=s=>s.etaUnit==='hrs'?(s.eta[0]===s.eta[1]?s.eta[0]+'h turnaround':s.eta[0]+'–'+s.eta[1]+'h turnaround'):s.eta[0]+'–'+s.eta[1]+' min';
+const feeTxt=(h,s)=>ST.mode===1?'No fees for '+h.modes[1].toLowerCase():s.fee?money(s.fee)+' '+h.modes[0].toLowerCase()+(s.freeOver?' · free over £'+s.freeOver:''):'Free '+h.modes[0].toLowerCase();
 const arrows=id=>`<div class="fd-arrows"><button type="button" data-fd-scroll="${id}" data-dir="-1" aria-label="Scroll left">${ico('M15 6l-6 6 6 6',18)}</button><button type="button" data-fd-scroll="${id}" data-dir="1" aria-label="Scroll right">${ico(IC.chev,18)}</button></div>`;
+const crumb=(href,label)=>`<nav class="fd-crumb"><a href="${href}" data-hb-go="${href}">${ico(IC.back,16)} ${esc(label)}</a></nav>`;
+const art=(h,s)=>s.cover?`<img src="${esc(s.cover)}" alt="" loading="lazy" decoding="async">`:`<span class="hb-art" style="--h:${h.hue}">${ico(h.icon,40)}</span>`;
 
-function switcher(active){
-  return `<div class="hb-sw fd-cus" id="hb-sw">
-    <button type="button" class="hb-pill" data-go="/food">${ico('M7 2v9a2 2 0 0 0 4 0V2M9 11v11M17 2c-2 0-3 3-3 6s1 4 3 4v10',15)} Restaurants</button>
-    ${HUB_ORDER.map(k=>`<button type="button" class="hb-pill${k===active?' on':''}" data-hb-cat="${k}">${ico(HUBS[k].icon,15)} ${esc(HUBS[k].name)}</button>`).join('')}
-  </div>`;
+function card(cat,s,inRail){
+  const h=HUBS[cat],href=`/hub/${cat}/s/${encodeURIComponent(s.id)}`;
+  return `<a class="fd-card${inRail?' in-rail':''}${s.open?'':' is-closed'}" href="${href}" data-hb-go="${href}" aria-label="${esc(s.name)}">
+    <div class="fd-img">${art(h,s)}${s.offer?`<div class="fd-ofr"><b>${esc(s.offer)}</b></div>`:''}${s.demo?'<span class="fd-demo">Demo</span>':''}</div>
+    <div class="fd-info"><h3>${esc(s.name)}</h3>
+      <div class="fd-row">${rate(s.rating)}<i class="fd-dot"></i><b>${esc(etaTxt(s))}</b></div>
+      <p class="fd-cu">${esc(s.tags.join(', '))}</p>
+      <p class="fd-ar">${esc(s.area)}${s.dist!=null?' · '+s.dist.toFixed(1)+' mi':''}</p>
+      <p class="fd-fee">${esc(feeTxt(h,s))}</p>
+    </div></a>`;
 }
 
-function shopCard(cat,s,compact){
-  const h=HUBS[cat];
-  const img=s.cover?`<img src="${esc(s.cover)}" alt="" loading="lazy">`
-    :`<div class="hb-art" style="--h:${h.hue}">${ico(h.icon,44)}<span>${esc(s.area)}</span></div>`;
-  return `<article class="fd-card${compact?' is-rail':''}" data-hb-shop="${esc(s.id)}" data-hb-cat="${cat}">
-    <div class="fd-cimg">${img}${s.offer?`<span class="fd-offer">${esc(s.offer)}</span>`:''}</div>
-    <div class="fd-cbody">
-      <div class="fd-crow"><h3>${esc(s.name)}</h3>${rate(s.rating,s.reviews)}</div>
-      <div class="fd-cmeta">${ico(IC.clock,13)} ${etaTxt(s)} · ${s.dist.toFixed(1)} mi · ${s.fee?money(s.fee)+' fee':'Free'}</div>
-      <div class="fd-ctags">${esc(s.tags.join(' · '))}</div>
-    </div>
-  </article>`;
+function topBar(h){
+  return `<div class="fd-top"><div class="fd-top-in">
+    <button type="button" class="fd-loc" id="setpc2">${ico(IC.pin,20)}<span><b>${esc(h.modes[ST.mode])}</b><small>${esc((window.S&&S.pc)||'Set your postcode')} ▾</small></span></button>
+    <div class="fd-mode" role="tablist" aria-label="Order type">${h.modes.map((m,i)=>`<button type="button" role="tab" data-hb-mode="${i}" aria-selected="${ST.mode===i}" class="${ST.mode===i?'on':''}">${esc(m)}</button>`).join('')}</div></div>
+    <form class="fd-search" data-hb-search role="search"><span>${ico(IC.search,20)}</span><input id="hb-q" type="search" autocomplete="off" placeholder="${esc(h.searchPh)}" value="${esc(ST.q)}" aria-label="Search">${ST.q?`<button type="button" class="fd-qx" data-hb-qx aria-label="Clear search">${ico('M18 6L6 18M6 6l12 12',18)}</button>`:''}</form></div>`;
 }
 
-function renderHome(cat){
-  const h=HUBS[cat]||HUBS.conv;
-  const all=hubShops(cat);
-  let list=all.filter(s=>{
+function home(cat){
+  const h=HUBS[cat],all=hubShops(cat),q=ST.q.trim().toLowerCase();
+  const explore=!q&&!ST.tile&&!ST.chips.size&&ST.sort==='rec';
+  let L=all.filter(s=>{
     if(ST.tile&&!(s.tiles||[]).includes(ST.tile))return false;
-    if(ST.q){
-      const q=ST.q.toLowerCase();
-      const inShop=(s.name+' '+s.area+' '+s.tags.join(' ')).toLowerCase().includes(q);
-      const inItems=h.items.some(i=>(i.name+' '+i.cat+' '+i.desc).toLowerCase().includes(q));
-      if(!inShop&&!inItems)return false;
-    }
+    if(q&&!(s.name+' '+s.area+' '+s.tags.join(' ')).toLowerCase().includes(q)&&!h.items.some(i=>(i.name+' '+i.cat).toLowerCase().includes(q)))return false;
     if(ST.chips.has('open')&&!s.open)return false;
-    if(ST.chips.has('top')&&s.rating<4.7)return false;
-    if(ST.chips.has('free')&&s.fee>0)return false;
+    if(ST.chips.has('top')&&(s.rating||0)<4.5)return false;
+    if(ST.chips.has('free')&&s.fee)return false;
     if(ST.chips.has('offer')&&!s.offer)return false;
     return true;
   });
-  if(ST.sort==='rating')list.sort((a,b)=>b.rating-a.rating);
-  else if(ST.sort==='fast')list.sort((a,b)=>a.eta[0]-b.eta[0]);
-  else if(ST.sort==='dist')list.sort((a,b)=>a.dist-b.dist);
-
-  const pc=(window.S&&S.pc)||'Set your postcode';
-  const topRated=[...all].sort((a,b)=>b.rating-a.rating).slice(0,6);
-  const railHtml=(id,title,sub,arr)=>arr.length?`<section class="fd-sec"><div class="fd-sh"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${arrows(id)}</div><div class="fd-rail" id="${id}">${arr.map(s=>shopCard(cat,s,true)).join('')}</div></section>`:'';
-
-  return `<div class="fd hb" style="--hb-h:${h.hue}">
-    <div class="fd-top"><div class="fd-wrap">
-      ${switcher(cat)}
-      <div class="fd-bar">
-        <button type="button" class="fd-loc" data-go="/shops">${ico(IC.pin,18)}<span><b>${esc(h.modes[ST.mode])}</b><em>${esc(pc)}</em></span></button>
-        <div class="fd-mode">
-          <button type="button" class="${ST.mode===0?'on':''}" data-hb-mode="0">${esc(h.modes[0])}</button>
-          <button type="button" class="${ST.mode===1?'on':''}" data-hb-mode="1">${esc(h.modes[1])}</button>
-        </div>
-      </div>
-      <div class="fd-search">${ico(IC.search,18)}<input id="hb-q" type="search" value="${esc(ST.q)}" placeholder="${esc(h.searchPh)}" autocomplete="off">${ST.q?'<button type="button" class="fd-x" data-hb-clr="1" aria-label="Clear">×</button>':''}</div>
-    </div></div>
-
-    <div class="fd-wrap">
-      <div class="fd-promise">${h.promises.map(([d,t])=>`<span>${ico(d,14)} ${esc(t)}</span>`).join('')}</div>
-
-      <div class="fd-banners">${h.banners.map(b=>`<div class="fd-ban ${b.cls}"><b>${esc(b.t)}</b><p>${esc(b.s)}</p><span>${esc(b.cta)} ›</span></div>`).join('')}</div>
-
-      <section class="fd-sec">
-        <div class="fd-sh"><div><h2>What do you need?</h2></div>${arrows('hb-tiles')}</div>
-        <div class="fd-cus" id="hb-tiles">
-          ${h.tiles.map(([k,n,em,hue])=>`<button type="button" class="fd-cuo hb-tile${ST.tile===k?' on':''}" data-hb-tile="${k}" style="--th:${hue}"><span class="hb-em">${em}</span><b>${esc(n)}</b></button>`).join('')}
-        </div>
-      </section>
-
-      ${!ST.q&&!ST.tile&&!ST.chips.size?railHtml('hb-rail-top','Top rated '+h.name.toLowerCase(),'Real reviews from local orders',topRated):''}
-
-      <section class="fd-sec">
-        <div class="fd-sh"><div><h2>${ST.tile?esc(h.tiles.find(x=>x[0]===ST.tile)?.[1]||h.name):esc(h.title)}</h2><p>${list.length} local ${list.length===1?'place':'places'} · Never paid-ranked</p></div>
-          ${ST.tile||ST.q||ST.chips.size?'<button type="button" class="fd-clear" data-hb-reset="1">Clear filters</button>':''}
-        </div>
-        <div class="fd-chips">
-          ${[['open','Open now'],['top','Rated 4.7+'],['free','Free delivery/pickup'],['offer','Offers']].map(([k,l])=>`<button type="button" class="fd-chip${ST.chips.has(k)?' on':''}" data-hb-chip="${k}">${l}</button>`).join('')}
-          <select class="fd-sort" id="hb-sort" aria-label="Sort">
-            <option value="rec"${ST.sort==='rec'?' selected':''}>Sort: Recommended</option>
-            <option value="rating"${ST.sort==='rating'?' selected':''}>Highest rated</option>
-            <option value="fast"${ST.sort==='fast'?' selected':''}>Fastest</option>
-            <option value="dist"${ST.sort==='dist'?' selected':''}>Nearest</option>
-          </select>
-        </div>
-        ${list.length?`<div class="fd-grid">${list.map(s=>shopCard(cat,s,false)).join('')}</div>`
-          :`<div class="fd-empty"><h3>No matching ${esc(h.name.toLowerCase())}</h3><p>Try clearing a filter or searching another item.</p><button type="button" class="fd-btn" data-hb-reset="1">Show all</button></div>`}
-      </section>
-    </div>
-    ${cartBar()}
-  </div>`;
+  if(ST.sort==='rating')L.sort((a,b)=>(b.rating||0)-(a.rating||0));
+  else if(ST.sort==='fast')L.sort((a,b)=>a.eta[0]-b.eta[0]);
+  else if(ST.sort==='dist')L.sort((a,b)=>(a.dist??99)-(b.dist??99));
+  let body='';
+  if(explore)body+=`<div class="fd-banners">${h.banners.slice(0,3).map(b=>{const [a,c]=BAN_COL[b.cls]||BAN_COL['hb-teal'];return `<button type="button" class="fd-ban" style="--a:${a};--b:${c}"><b>${esc(b.t)}</b><span>${esc(b.s)}</span><em>${esc(b.cta)} ${ico(IC.chev,14)}</em></button>`}).join('')}</div>`;
+  body+=`<section class="fd-sec"><div class="fd-sh"><div><h2>What do you need?</h2></div>${arrows('hb-tiles')}</div>
+    <div class="fd-cus" id="hb-tiles">${h.tiles.map(([k,n,em,hue])=>`<button type="button" class="fd-cuo hb-tile${ST.tile===k?' on':''}" data-hb-tile="${k}" aria-pressed="${ST.tile===k}" style="--th:${hue}"><span class="hb-em">${em}</span><b>${esc(n)}</b></button>`).join('')}</div></section>`;
+  if(explore){
+    const top=all.filter(s=>s.open&&(s.rating||0)>=4.5).sort((a,b)=>b.rating-a.rating).slice(0,10);
+    if(all.length>=8&&top.length>2)body+=`<section class="fd-sec"><div class="fd-sh"><div><h2>Top rated near you</h2><p>Rated by people who ordered</p></div>${arrows('hb-top')}</div><div class="fd-rail" id="hb-top">${top.map(s=>card(cat,s,true)).join('')}</div></section>`;
+  }
+  body+=`<div class="fd-filters">
+    <label class="fd-sort">${ico('M3 6h18M7 12h10M10 18h4',16)}<select id="hb-sort" aria-label="Sort">${[['rec','Relevance'],['rating','Rating'],['fast','Fastest'],['dist','Distance']].map(([k,l])=>`<option value="${k}"${ST.sort===k?' selected':''}>${l}</option>`).join('')}</select></label>
+    ${[['open','Open now'],['top','Rated 4.5+'],['free','Free '+h.modes[0].toLowerCase()],['offer','Offers']].map(([k,l])=>`<button type="button" class="fd-chip${ST.chips.has(k)?' on':''}" data-hb-chip="${k}" aria-pressed="${ST.chips.has(k)}">${esc(l)}</button>`).join('')}
+    ${ST.tile?`<button type="button" class="fd-chip on" data-hb-tile="${ST.tile}">${esc(tileOf(h,ST.tile)[1])} ${ico('M18 6L6 18M6 6l12 12',13)}</button>`:''}</div>`;
+  body+=`<section class="fd-sec"><div class="fd-sh"><div><h2>${L.length} ${esc(h.name.toLowerCase())} near you</h2></div>${explore?'':'<button type="button" class="fd-clear" data-hb-reset>Clear all</button>'}</div>
+    ${L.length?`<div class="fd-grid">${L.map(s=>card(cat,s,false)).join('')}</div>`
+      :all.length?`<div class="fd-empty">${ico(IC.search,40)}<b>No matches</b><p>Try removing a filter.</p><button type="button" class="fd-btn" data-hb-reset>Clear filters</button></div>`
+      :`<div class="fd-empty">${ico(h.icon,40)}<b>No ${esc(h.name.toLowerCase())} on ShopNip ${(window.S&&S.pc)?'near '+esc(S.pc):'here'} yet</b><p>We’re adding local shops every week.</p><p><a href="/seller" class="fd-link">Run one? List it on ShopNip →</a></p></div>`}</section>`;
+  return body;
 }
 
-function renderShop(cat,id){
-  const h=HUBS[cat]||HUBS.conv;
-  const shop=hubShops(cat).find(s=>String(s.id)===String(id));
-  if(!shop)return `<div class="fd"><div class="fd-wrap"><div class="fd-empty"><h3>Shop not found</h3><button type="button" class="fd-btn" data-hb-cat="${cat}">Back to ${esc(h.name)}</button></div></div></div>`;
-  const items=shopItems(cat,shop);
-  const filtered=ST.shopQ?items.filter(i=>(i.name+' '+i.cat+' '+i.desc).toLowerCase().includes(ST.shopQ.toLowerCase())):items;
-  const groups={};
-  filtered.forEach(i=>{(groups[i.cat]=groups[i.cat]||[]).push(i)});
-
-  const qtyOf=iid=>ST.cart.shopId===shop.id?(ST.cart.items[iid]||0):0;
-
-  return `<div class="fd hb" style="--hb-h:${h.hue}">
-    <div class="fd-top"><div class="fd-wrap">
-      <div class="fd-rtop">
-        <button type="button" class="fd-back" data-hb-cat="${cat}">${ico(IC.back,18)} ${esc(h.name)}</button>
-        <div class="fd-mode">
-          <button type="button" class="${ST.mode===0?'on':''}" data-hb-mode="0">${esc(h.modes[0])}</button>
-          <button type="button" class="${ST.mode===1?'on':''}" data-hb-mode="1">${esc(h.modes[1])}</button>
-        </div>
-      </div>
-    </div></div>
-
-    <div class="fd-wrap">
-      <div class="fd-rcard">
-        <div class="fd-rhead">
-          <div>
-            <h1>${esc(shop.name)}</h1>
-            <p class="fd-rsub">${esc(shop.tags.join(' · '))} · ${esc(shop.area)}</p>
-          </div>
-          <div class="fd-rrate">${rate(shop.rating,shop.reviews)}</div>
-        </div>
-        <div class="fd-rmeta">
-          <span>${ico(IC.clock,14)} ${etaTxt(shop)}</span>
-          <span>${ico(IC.pin,14)} ${shop.dist.toFixed(1)} mi</span>
-          <span>${ico(IC.shield,14)} ${shop.fee?money(shop.fee)+' fee':'Free'} · £0 platform fee</span>
-          <span>${esc(shop.hrs)}</span>
-        </div>
-        ${shop.offer?`<div class="fd-deals"><span class="fd-deal">${ico(IC.tag,14)} <b>${esc(shop.offer)}</b></span></div>`:''}
-      </div>
-
-      <div class="fd-tabs">
-        <button type="button" class="${ST.shopTab==='items'?'on':''}" data-hb-tab="items">Services & Items (${items.length})</button>
-        <button type="button" class="${ST.shopTab==='reviews'?'on':''}" data-hb-tab="reviews">Verified Reviews (${shop.reviews})</button>
-      </div>
-
-      ${ST.shopTab==='items'?`
-        <div class="fd-search" style="margin:12px 0 18px">${ico(IC.search,18)}<input id="hb-sq" type="search" value="${esc(ST.shopQ)}" placeholder="Search in ${esc(shop.name)}..."></div>
-        ${Object.entries(groups).map(([g,arr])=>`
-          <details class="fd-cat" open>
-            <summary><span>${esc(g)} (${arr.length})</span></summary>
-            <div class="fd-dishes">
-              ${arr.map(d=>{const q=qtyOf(d.id);return `<div class="fd-dish">
-                <div class="fd-dinfo">
-                  ${d.best?'<span class="fd-best">Popular</span>':''}
-                  <h4>${esc(d.name)}</h4>
-                  <div class="fd-dprice">${money(d.price)}${d.unit?` <em class="hb-unit">· ${esc(d.unit)}</em>`:''}</div>
-                  ${d.desc?`<p>${esc(d.desc)}</p>`:''}
-                </div>
-                <div class="fd-dact">
-                  ${q?`<div class="fd-step"><button type="button" data-hb-add="${esc(d.id)}" data-hb-shop="${esc(shop.id)}" data-hb-cat="${cat}" data-d="-1">−</button><b>${q}</b><button type="button" data-hb-add="${esc(d.id)}" data-hb-shop="${esc(shop.id)}" data-hb-cat="${cat}" data-d="1">+</button></div>`
-                    :`<button type="button" class="fd-add" data-hb-add="${esc(d.id)}" data-hb-shop="${esc(shop.id)}" data-hb-cat="${cat}" data-d="1">ADD</button>`}
-                </div>
-              </div>`}).join('')}
-            </div>
-          </details>`).join('')}
-      `:`
-        <div class="fd-revs">
-          <div class="fd-rsum"><b>${shop.rating.toFixed(1)}</b><span>${STAR} Verified local orders only · No paid reviews</span></div>
-          ${[
-            ['Priya M.','5.0','2 days ago','Super quick and exact shop prices — zero hidden fees.'],
-            ['David K.','5.0','Last week','Live tracking was accurate to the minute. Will use again.'],
-            ['Hannah R.','4.5','2 weeks ago','Really helpful local staff and smooth handover.']
-          ].map(([u,r,d,t])=>`<div class="fd-rev"><div class="fd-rev-h"><b>${u}</b><span class="fd-ver">${ico(IC.check,12)} Verified order</span><span class="fd-rate">${STAR}${r}</span><em>${d}</em></div><p>${t}</p></div>`).join('')}
-        </div>
-      `}
-    </div>
-    ${cartBar()}
-  </div>`;
+function itemRow(cat,shop,d){
+  const h=HUBS[cat],q=ST.cart.shopId===shop.id?(ST.cart.items[d.id]||0):0,t=tileOf(h,d.tile);
+  const a=`data-hb-add="${esc(d.id)}" data-hb-shop="${esc(shop.id)}" data-hb-cat="${cat}"`;
+  const btn=!shop.open?'<span class="fd-add off">Closed</span>'
+    :q?`<span class="fd-step"><button type="button" ${a} data-d="-1" aria-label="Remove one">−</button><b>${q}</b><button type="button" ${a} data-d="1" aria-label="Add one">+</button></span>`
+    :`<button type="button" class="fd-add" ${a} data-d="1" aria-label="Add ${esc(d.name)}">ADD<i>+</i></button>`;
+  return `<div class="fd-dish"><div class="fd-dl">
+      ${d.best?`<div class="fd-dtags"><span class="fd-best">${STAR} Popular</span></div>`:''}
+      <h3>${esc(d.name)}</h3><b class="fd-pr">${money(d.price)}</b>
+      ${d.desc||d.unit?`<p class="fd-dd">${esc([d.desc,d.unit].filter(Boolean).join(' · '))}</p>`:''}
+    </div><div class="fd-dr"><div class="fd-dimg">${d.img?`<img src="${esc(d.img)}" alt="" loading="lazy">`:`<span class="hb-dimg" style="--th:${t?t[3]:h.hue}">${t?t[2]:''}</span>`}</div>${btn}</div></div>`;
 }
 
-function cartTotals(){
-  const {cat,shopId,items}=ST.cart;
-  if(!shopId||!cat)return null;
-  const shop=hubShops(cat).find(s=>String(s.id)===String(shopId));
-  if(!shop)return null;
-  const all=shopItems(cat,shop);
-  const lines=Object.entries(items).filter(([,q])=>q>0).map(([id,q])=>{
-    const it=all.find(x=>String(x.id)===String(id));
-    return it?{...it,q,sub:it.price*q}:null;
-  }).filter(Boolean);
+function shopPage(cat,id){
+  const h=HUBS[cat],s=findShop(cat,id);
+  if(!s)return `<div class="fd-wrap">${crumb('/hub/'+cat,h.name)}<div class="fd-empty">${ico(h.icon,40)}<b>We couldn’t find that shop</b><button type="button" class="fd-btn" data-hb-go="/hub/${cat}">See all ${esc(h.name.toLowerCase())}</button></div></div>`;
+  const items=shopItems(cat,s),q=ST.sq.trim().toLowerCase();
+  const groups=[];
+  const pick=items.filter(d=>!q||(d.name+' '+d.cat+' '+d.desc).toLowerCase().includes(q));
+  const best=pick.filter(d=>d.best);if(best.length&&!q)groups.push(['Popular',best]);
+  pick.forEach(d=>{let g=groups.find(x=>x[0]===d.cat);if(!g)groups.push(g=[d.cat,[]]);g[1].push(d)});
+  const info=`<header class="fd-rh"><div class="fd-rhl"><span class="fd-rlogo">${art(h,s)}</span><div><h1>${esc(s.name)}${s.demo?' <span class="fd-demo in">Demo</span>':''}</h1><p class="fd-cu">${esc(s.tags.join(', '))}</p><p class="fd-ar">${esc(s.area)}${s.dist!=null?' · '+s.dist.toFixed(1)+' mi':''}${s.hrs?` · <span class="fd-open">${esc(s.hrs)}</span>`:''}</p></div></div>
+    <button type="button" class="fd-rbox" data-hb-tab="reviews"><b>${s.rating?STAR+' '+s.rating.toFixed(1):'New'}</b><small>${s.reviews?s.reviews+' ratings':'No ratings yet'}</small></button></header>
+    <div class="fd-rcard"><div class="fd-rcrow">${ico(IC.clock,18)}<b>${esc(etaTxt(s))}</b></div>
+      <div class="fd-rcrow">${ico(IC.truck,18)}<span>${esc(feeTxt(h,s))}</span></div>
+      <div class="fd-rcrow ok">${ico(IC.shield,18)}<span>No service, platform or packaging fees. The price you see is the price you pay.</span></div>
+      <div class="fd-mode sm" role="tablist">${h.modes.map((m,i)=>`<button type="button" data-hb-mode="${i}" class="${ST.mode===i?'on':''}">${esc(m)}</button>`).join('')}</div></div>
+    ${s.offer?`<div class="fd-deals"><div class="fd-deal">${ico(IC.tag,22)}<div><b>${esc(s.offer)}</b><small>Applied automatically at checkout</small></div></div></div>`:''}`;
+  const tabs=`<div class="fd-rtabs" role="tablist"><button type="button" role="tab" data-hb-tab="items" class="${ST.tab==='items'?'on':''}">${cat==='post'||cat==='laundry'?'Services':'Items'}</button><button type="button" role="tab" data-hb-tab="reviews" class="${ST.tab==='reviews'?'on':''}">Reviews <em>${s.reviews||0}</em></button></div>`;
+  const main=ST.tab==='reviews'?reviews(s)
+    :`<div class="fd-mtools"><label class="fd-msearch">${ico(IC.search,18)}<input id="hb-sq" type="search" placeholder="Search in ${esc(s.name)}" value="${esc(ST.sq)}" autocomplete="off"></label></div>
+      ${groups.length?groups.map(([g,arr])=>`<details class="fd-mcat" open><summary><h2>${esc(g)} <em>(${arr.length})</em></h2>${ico('M6 9l6 6 6-6',20)}</summary>${arr.map(d=>itemRow(cat,s,d)).join('')}</details>`).join('')
+        :'<div class="fd-empty sm"><b>Nothing matches</b><p>Try another word.</p></div>'}`;
+  return `<div class="fd-wrap fd-rp">${crumb('/hub/'+cat,h.name)}${info}${tabs}<div class="fd-rmain">${main}</div></div>${cartBar()}`;
+}
+
+function reviews(s){
+  const R=s.demo?[['Priya M.',5,'2 days ago','Quick, friendly and exactly the shelf price. No surprise fees.'],['David K.',5,'Last week','The time estimate was spot on. Will use again.'],['Hannah R.',4,'2 weeks ago','Helpful staff and an easy handover.']]:[];
+  return `<p class="fd-note">${ico(IC.shield,16)} Only customers who ordered from ${esc(s.name)} can rate it, so every review is from a real order.</p>
+    ${R.length?R.map(([w,st,d,t])=>`<article class="fd-rv"><header><span class="fd-av">${esc(w.split(' ').map(x=>x[0]).join(''))}</span><div><b>${esc(w)}</b><small>${ico(IC.check,12)} Verified order · ${d}</small></div><span class="fd-rate${st<4?' is-mid':''}">${st}${STAR}</span></header><p>${esc(t)}</p></article>`).join('')
+      :'<div class="fd-empty sm"><b>No reviews yet</b><p>Be the first: order, then rate it afterwards.</p></div>'}`;
+}
+
+function totals(){
+  const {cat,shopId,items}=ST.cart;if(!shopId||!HUBS[cat])return null;
+  const s=findShop(cat,shopId);if(!s)return null;
+  const all=shopItems(cat,s);
+  const lines=Object.entries(items).map(([id,q])=>{const d=all.find(x=>String(x.id)===id);return d&&q>0?{...d,q}:null}).filter(Boolean);
   if(!lines.length)return null;
-  const sub=lines.reduce((a,b)=>a+b.sub,0);
-  const count=lines.reduce((a,b)=>a+b.q,0);
-  const free=ST.mode===1||(shop.freeOver&&sub>=shop.freeOver);
-  const fee=free?0:shop.fee;
-  return {cat,shop,lines,sub,count,fee,total:sub+fee};
+  const sub=lines.reduce((a,l)=>a+l.price*l.q,0),n=lines.reduce((a,l)=>a+l.q,0);
+  const fee=ST.mode===1||!s.fee||(s.freeOver&&sub>=s.freeOver)?0:s.fee;
+  return {cat,s,lines,sub,n,fee,total:sub+fee};
 }
-
 function cartBar(){
-  const c=cartTotals();
-  if(!c)return '';
-  return `<div class="fd-cbar"><div class="fd-wrap fd-cbar-in">
-    <div><b>${c.count} ${c.count===1?'item':'items'} · ${money(c.total)}</b><span>${esc(c.shop.name)} · £0 platform fee</span></div>
-    <button type="button" class="fd-btn" data-go="/hub/${c.cat}/cart">View basket ›</button>
-  </div></div>`;
+  const c=totals();if(!c)return '';
+  return `<div class="fd-cbar"><button type="button" data-hb-go="/hub/${c.cat}/cart"><span><b>${c.n} item${c.n>1?'s':''} added | ${money(c.sub)}</b><small>From ${esc(c.s.name)}</small></span><em>View basket ${ico(IC.bag,18)}</em></button></div>`;
 }
 
-function renderCart(cat){
-  const c=cartTotals();
-  const h=HUBS[cat]||HUBS.conv;
-  if(!c)return `<div class="fd"><div class="fd-wrap"><div class="fd-empty"><h3>Your basket is empty</h3><p>Add items or services from a local ${esc(h.name.toLowerCase())} shop.</p><button type="button" class="fd-btn" data-hb-cat="${cat}">Browse ${esc(h.name)}</button></div></div></div>`;
-  return `<div class="fd hb" style="--hb-h:${h.hue}">
-    <div class="fd-top"><div class="fd-wrap"><button type="button" class="fd-back" data-hb-shop="${esc(c.shop.id)}" data-hb-cat="${c.cat}">${ico(IC.back,18)} ${esc(c.shop.name)}</button></div></div>
-    <div class="fd-wrap fd-cart">
-      <h1>${esc(h.modes[ST.mode])} basket</h1>
-      <div class="fd-box">
-        ${c.lines.map(l=>`<div class="fd-cline">
-          <div><b>${esc(l.name)}</b><em>${money(l.price)} each</em></div>
-          <div class="fd-step"><button type="button" data-hb-add="${esc(l.id)}" data-hb-shop="${esc(c.shop.id)}" data-hb-cat="${c.cat}" data-d="-1">−</button><b>${l.q}</b><button type="button" data-hb-add="${esc(l.id)}" data-hb-shop="${esc(c.shop.id)}" data-hb-cat="${c.cat}" data-d="1">+</button></div>
-          <span class="fd-clsub">${money(l.sub)}</span>
-        </div>`).join('')}
-      </div>
-      <div class="fd-box">
-        <label class="fd-lbl" for="hb-note">Notes for ${esc(c.shop.name)}</label>
-        <input id="hb-note" class="fd-inp" value="${esc(ST.cart.note)}" placeholder="e.g. Ring bell, delicate wash, parcel label code...">
-      </div>
-      <div class="fd-box fd-bill">
-        <h3>Itemised bill (zero hidden fees)</h3>
-        <div><span>Items / Services</span><b>${money(c.sub)}</b></div>
-        <div><span>${esc(h.modes[ST.mode])} fee</span><b>${c.fee?money(c.fee):'<em style="color:#0a7d44;font-style:normal">FREE</em>'}</b></div>
-        <div><span>Platform fee</span><b style="color:#0a7d44">£0.00</b></div>
-        <div><span>Packaging / service fee</span><b style="color:#0a7d44">£0.00</b></div>
-        <div class="fd-btot"><span>Total to pay</span><b>${money(c.total)}</b></div>
-      </div>
-      <button type="button" class="fd-btn fd-btn-lg" data-hb-place="1">Place demo order · ${money(c.total)}</button>
-    </div>
-  </div>`;
+function cartView(cat){
+  const h=HUBS[cat],c=totals();
+  if(!c)return `<div class="fd-wrap narrow">${crumb('/hub/'+cat,h.name)}<div class="fd-empty">${ico(IC.bag,40)}<b>Your basket is empty</b><button type="button" class="fd-btn" data-hb-go="/hub/${cat}">Browse ${esc(h.name.toLowerCase())}</button></div></div>`;
+  const ch=HUBS[c.cat];
+  return `<div class="fd-wrap narrow fd-cart">${crumb(`/hub/${c.cat}/s/${encodeURIComponent(c.s.id)}`,c.s.name)}
+   <h1>Basket${c.s.demo?' <span class="fd-demo in">Demo</span>':''}</h1>
+   <div class="fd-panel"><div class="fd-crest"><span class="fd-rlogo sm">${art(ch,c.s)}</span><div><b>${esc(c.s.name)}</b><small>${esc(c.s.area)} · ${esc(etaTxt(c.s))}</small></div></div>
+    ${c.lines.map(l=>{const a=`data-hb-add="${esc(l.id)}" data-hb-shop="${esc(c.s.id)}" data-hb-cat="${c.cat}"`;return `<div class="fd-cl"><span></span><div><b>${esc(l.name)}</b>${l.unit?`<small>${esc(l.unit)}</small>`:''}</div><span class="fd-step sm"><button type="button" ${a} data-d="-1" aria-label="Remove one">−</button><b>${l.q}</b><button type="button" ${a} data-d="1" aria-label="Add one">+</button></span><b class="fd-camt">${money(l.price*l.q)}</b></div>`}).join('')}
+    <label class="fd-cnote"><span>Note for the shop</span><textarea id="hb-note" maxlength="200" placeholder="Anything the shop should know">${esc(ST.cart.note)}</textarea></label></div>
+   <div class="fd-panel"><div class="fd-mode wide" role="tablist">${ch.modes.map((m,i)=>`<button type="button" data-hb-mode="${i}" class="${ST.mode===i?'on':''}">${esc(m)}</button>`).join('')}</div></div>
+   <div class="fd-panel"><h2 class="fd-ph">Bill details</h2>
+    <div class="fd-bl"><span>Item total</span><span>${money(c.sub)}</span></div>
+    <div class="fd-bl"><span>${esc(ch.modes[ST.mode])}</span><span>${c.fee?money(c.fee):'Free'}</span></div>
+    <div class="fd-bl mut"><span>Platform fee</span><span>£0.00</span></div><div class="fd-bl mut"><span>Service charge</span><span>£0.00</span></div>
+    <div class="fd-bl tot"><b>To pay</b><b>${money(c.total)}</b></div></div>
+   <div class="fd-cbar"><button type="button" data-hb-place><span><b>${money(c.total)}</b><small>Pay at the shop or on handover</small></span><em>Place order ${ico(IC.chev,18)}</em></button></div></div>`;
 }
 
-function renderTrack(cat,oid){
-  const o=ST.orders[oid];
-  const h=HUBS[cat]||HUBS.conv;
-  if(!o)return `<div class="fd"><div class="fd-wrap"><div class="fd-empty"><h3>Order not found</h3><button type="button" class="fd-btn" data-hb-cat="${cat}">Back to ${esc(h.name)}</button></div></div></div>`;
-  const elapsed=Math.floor((Date.now()-o.ts)/1000);
-  const idx=Math.min(h.stages.length-1,Math.floor(elapsed/7));
-  const st=h.stages[idx];
-  const pct=Math.round((idx/(h.stages.length-1))*100);
-  const pin=String(1000+(o.ts%9000));
-  return `<div class="fd hb" style="--hb-h:${h.hue}">
-    <div class="fd-top"><div class="fd-wrap"><button type="button" class="fd-back" data-hb-cat="${cat}">${ico(IC.back,18)} ${esc(h.name)}</button></div></div>
-    <div class="fd-wrap fd-track">
-      <div class="fd-box">
-        <div class="fd-tr-head">
-          <div><span class="fd-badge">LIVE · ${esc(h.modes[o.mode])}</span><h1>${esc(st.l)}</h1><p>${esc(st.s)}</p></div>
-          <div class="fd-pin"><span>Handover PIN</span><b>${pin}</b></div>
-        </div>
-        <div class="hb-prog"><div style="width:${pct}%"></div></div>
-        <div class="fd-steps">
-          ${h.stages.map((s,i)=>`<div class="fd-st${i<idx?' done':i===idx?' cur':''}"><i>${i<idx?'✓':i+1}</i><div><b>${esc(s.l)}</b><span>${esc(s.s)}</span></div></div>`).join('')}
-        </div>
-      </div>
-      <div class="fd-box">
-        <h3>${esc(o.shopName)} · ${money(o.total)}</h3>
-        ${o.lines.map(l=>`<div class="fd-cline"><span>${l.q} × ${esc(l.name)}</span><b>${money(l.sub)}</b></div>`).join('')}
-      </div>
-    </div>
-  </div>`;
-}
-
-function go(path){
-  if(window.route){const seg=path.replace(/^\/hub\/?/,'');route('hub',seg)}
-  else{location.href=path}
+function trackView(cat,oid){
+  const h=HUBS[cat],o=ST.orders[oid];
+  if(!o)return `<div class="fd-wrap narrow">${crumb('/hub/'+cat,h.name)}<div class="fd-empty">${ico(IC.bag,40)}<b>Order not found</b></div></div>`;
+  const i=Math.min(h.stages.length-1,Math.floor((Date.now()-o.ts)/8000)),st=h.stages[i],done=i===h.stages.length-1;
+  return `<div class="fd-wrap narrow fd-trk">${crumb('/hub/'+cat,h.name)}
+   <div class="fd-live"><div class="fd-lh ${done?'delivered':'accepted'}"><div><small>${esc(o.shopName)} · Order ${esc(o.id)}</small><h1>${esc(st.l)}</h1><p>${esc(st.s)}</p></div>
+     <div class="fd-etab">${done?'':'<small><span class="fd-pulse"></span>Live</small>'}</div></div>
+    ${done?'':`<div class="fd-pin"><small>Show this at handover</small><b>PIN ${String(1000+o.ts%9000)}</b></div>`}
+    <ol class="fd-steps">${h.stages.map((x,k)=>`<li class="${k<i||done?'d':k===i?'c':''}"><i></i><div><b>${esc(x.l)}</b></div></li>`).join('')}</ol>
+    ${done?'':'<p class="fd-note">Demo order: steps move every few seconds so you can see the flow.</p>'}</div>
+   <div class="fd-panel"><h2 class="fd-ph">Order details</h2>${o.lines.map(l=>`<div class="fd-bl"><span>${l.q} × ${esc(l.name)}</span><span>${money(l.price*l.q)}</span></div>`).join('')}
+    <div class="fd-bl tot"><b>Total</b><b>${money(o.total)}</b></div></div></div>`;
 }
 
 function build(p){
   if(ST.timer){clearInterval(ST.timer);ST.timer=null}
-  const parts=String(p||'').split('/').filter(Boolean);
-  const cat=HUBS[parts[0]]?parts[0]:'conv';
-  ST.cat=cat;
-  if(parts[1]==='s'&&parts[2])return renderShop(cat,parts[2]);
-  if(parts[1]==='cart')return renderCart(cat);
-  if(parts[1]==='track'&&parts[2]){
-    ST.timer=setInterval(()=>{const el=document.getElementById('view');if(el&&el.querySelector('.fd-track'))el.innerHTML=renderTrack(cat,parts[2]);else{clearInterval(ST.timer);ST.timer=null}},2000);
-    return renderTrack(cat,parts[2]);
-  }
-  return renderHome(cat);
+  const parts=String(p||'').split('/').filter(Boolean),cat=HUBS[parts[0]]?parts[0]:'conv',h=HUBS[cat];
+  if(ST.cat!==cat){ST.cat=cat;ST.q='';ST.tile='';ST.chips.clear();ST.sort='rec'}
+  let inner,top='';
+  if(parts[1]==='s'&&parts[2])inner=shopPage(cat,decodeURIComponent(parts[2]));
+  else if(parts[1]==='cart')inner=cartView(cat);
+  else if(parts[1]==='track'&&parts[2]){
+    inner=trackView(cat,parts[2]);
+    ST.timer=setInterval(()=>{const v=document.querySelector('.fd.hb .fd-trk');if(!v){clearInterval(ST.timer);ST.timer=null;return}v.outerHTML=trackView(cat,parts[2])},2000);
+  }else{top=topBar(h);inner=`<div class="fd-wrap">${home(cat)}</div>`}
+  return `<div class="fd hb" data-hb-view="${esc(parts[1]||'home')}">${top}${inner}</div>`;
 }
-function mount(p){
-  const el=document.getElementById('view');
-  if(el)el.innerHTML=build(p);
-}
+const here=()=>location.pathname.replace(/^\/hub\/?/,'');
+function repaint(){const v=document.getElementById('view');if(v)v.innerHTML=build(here())}
+function go(path){if(typeof route==='function')route('hub',path.replace(/^\/hub\/?/,''));else location.href=path}
 
-/* Register view (app.js expects V.hub to return HTML string) */
 window.V=window.V||{};
 V.hub=build;
+window.NBHubs={count:k=>HUBS[k]?hubShops(k).length:0,has:k=>!!HUBS[k]};
 
-/* Click & input handlers */
-document.addEventListener('click',e=>{
-  const t=e.target;if(!t||!t.closest)return;
-
-  /* Intercept /shops type tabs for non-food hubs */
-  const sbt=t.closest('.sb [data-sb-type]');
-  if(sbt){
-    const k=sbt.dataset.sbType;
-    const map={conv:'conv',post:'post',stat:'post',laundry:'laundry',pharm:'pharm',groc:'groc',world:'groc',off:'off',bake:'bake',cafe:'bake',flower:'flower'};
-    if(map[k]){e.preventDefault();e.stopImmediatePropagation();go('/hub/'+map[k]);return}
-  }
-
-  if(!t.closest('.hb'))return;
-  const catBtn=t.closest('[data-hb-cat]');
-  const shopBtn=t.closest('[data-hb-shop]');
-  const addBtn=t.closest('[data-hb-add]');
-
-  if(addBtn){
-    e.preventDefault();e.stopPropagation();
-    const id=addBtn.dataset.hbAdd,sid=addBtn.dataset.hbShop,c=addBtn.dataset.hbCat,d=+addBtn.dataset.d;
-    if(ST.cart.shopId&&ST.cart.shopId!==sid){ST.cart={shopId:sid,cat:c,items:{},note:''}}
-    ST.cart.shopId=sid;ST.cart.cat=c;
-    const nq=Math.max(0,(ST.cart.items[id]||0)+d);
-    if(nq)ST.cart.items[id]=nq;else delete ST.cart.items[id];
-    if(d>0)say('Added to basket');
-    mount(location.pathname.replace(/^\/hub\/?/,''));
-    return;
-  }
-  if(t.closest('[data-hb-place]')){
-    const c=cartTotals();if(!c)return;
-    const oid='HB'+Date.now().toString(36).toUpperCase();
-    ST.orders[oid]={id:oid,cat:c.cat,shopName:c.shop.name,total:c.total,mode:ST.mode,lines:c.lines,ts:Date.now()};
-    saveOrders();
-    ST.cart={shopId:'',cat:'',items:{},note:''};
-    say('Order placed! Tracking live');
-    go('/hub/'+c.cat+'/track/'+oid);
-    return;
-  }
-  if(shopBtn){e.preventDefault();ST.shopTab='items';ST.shopQ='';go('/hub/'+shopBtn.dataset.hbCat+'/s/'+shopBtn.dataset.hbShop);return}
-  if(catBtn){e.preventDefault();ST.tile='';ST.q='';ST.chips.clear();go('/hub/'+catBtn.dataset.hbCat);return}
-  const mb=t.closest('[data-hb-mode]');if(mb){ST.mode=+mb.dataset.hbMode;mount(location.pathname.replace(/^\/hub\/?/,''));return}
-  const tb=t.closest('[data-hb-tile]');if(tb){const k=tb.dataset.hbTile;ST.tile=ST.tile===k?'':k;mount(ST.cat);return}
-  const cb=t.closest('[data-hb-chip]');if(cb){const k=cb.dataset.hbChip;ST.chips.has(k)?ST.chips.delete(k):ST.chips.add(k);mount(ST.cat);return}
-  const tab=t.closest('[data-hb-tab]');if(tab){ST.shopTab=tab.dataset.hbTab;mount(location.pathname.replace(/^\/hub\/?/,''));return}
-  if(t.closest('[data-hb-clr]')){ST.q='';mount(ST.cat);return}
-  if(t.closest('[data-hb-reset]')){ST.tile='';ST.q='';ST.chips.clear();ST.sort='rec';mount(ST.cat);return}
+/* /shops category bar opens the matching hub (Restaurants/Takeaway are handled by food.js) */
+const SB_MAP={conv:'conv',post:'post',laundry:'laundry',pharm:'pharm',groc:'groc',world:'groc',off:'off',bake:'bake',cafe:'bake',flower:'flower'};
+addEventListener('click',e=>{
+  const ty=e.target.closest&&e.target.closest('[data-sb-type]');
+  if(ty&&SB_MAP[ty.dataset.sbType]){e.preventDefault();e.stopImmediatePropagation();ST.cat='';go('/hub/'+SB_MAP[ty.dataset.sbType])}
 },true);
 
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t.closest||!t.closest('.fd.hb'))return;
+  const add=t.closest('[data-hb-add]');
+  if(add){
+    e.preventDefault();e.stopPropagation();
+    const id=add.dataset.hbAdd,sid=add.dataset.hbShop,c=add.dataset.hbCat,d=+add.dataset.d;
+    if(ST.cart.shopId!==sid)ST.cart={shopId:sid,cat:c,items:{},note:''};
+    const n=Math.max(0,(ST.cart.items[id]||0)+d);if(n)ST.cart.items[id]=n;else delete ST.cart.items[id];
+    repaint();return;
+  }
+  if(t.closest('[data-hb-place]')){
+    const c=totals();if(!c)return;
+    const oid='HB'+Date.now().toString(36).toUpperCase().slice(-6);
+    ST.orders[oid]={id:oid,shopName:c.s.name,total:c.total,lines:c.lines.map(l=>({name:l.name,price:l.price,q:l.q})),ts:Date.now()};
+    saveOrders();ST.cart={shopId:'',cat:'',items:{},note:''};say('Order placed');go(`/hub/${c.cat}/track/${oid}`);return;
+  }
+  const g=t.closest('[data-hb-go]');if(g){e.preventDefault();ST.tab='items';ST.sq='';go(g.dataset.hbGo);return}
+  const m=t.closest('[data-hb-mode]');if(m){ST.mode=+m.dataset.hbMode;repaint();return}
+  const tl=t.closest('[data-hb-tile]');if(tl){const k=tl.dataset.hbTile;ST.tile=ST.tile===k?'':k;repaint();return}
+  const ch=t.closest('[data-hb-chip]');if(ch){const k=ch.dataset.hbChip;ST.chips.has(k)?ST.chips.delete(k):ST.chips.add(k);repaint();return}
+  const tb=t.closest('[data-hb-tab]');if(tb){ST.tab=tb.dataset.hbTab;repaint();return}
+  if(t.closest('[data-hb-qx]')){ST.q='';repaint();return}
+  if(t.closest('[data-hb-reset]')){ST.q='';ST.tile='';ST.chips.clear();ST.sort='rec';repaint();return}
+});
+
+let qT;
+const refocus=id=>{const el=document.getElementById(id);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}};
 document.addEventListener('input',e=>{
-  if(e.target.id==='hb-q'){ST.q=e.target.value;mount(ST.cat);const el=document.getElementById('hb-q');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
-  if(e.target.id==='hb-sq'){ST.shopQ=e.target.value;mount(location.pathname.replace(/^\/hub\/?/,''));const el=document.getElementById('hb-sq');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
-  if(e.target.id==='hb-note'){ST.cart.note=e.target.value}
+  const id=e.target.id;
+  if(id==='hb-q'){ST.q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{repaint();refocus('hb-q')},180)}
+  else if(id==='hb-sq'){ST.sq=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{repaint();refocus('hb-sq')},180)}
+  else if(id==='hb-note')ST.cart.note=e.target.value;
 });
-document.addEventListener('change',e=>{
-  if(e.target.id==='hb-sort'){ST.sort=e.target.value;mount(ST.cat)}
-});
+document.addEventListener('submit',e=>{if(e.target.matches&&e.target.matches('[data-hb-search]'))e.preventDefault()});
+document.addEventListener('change',e=>{if(e.target.id==='hb-sort'){ST.sort=e.target.value;repaint()}});
 })();
+

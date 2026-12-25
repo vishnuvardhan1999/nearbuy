@@ -444,21 +444,9 @@ body:has(.fd-cbar) .tabs{display:none}
 }
 
 /* Category Hubs (hubs.js) */
-.hb-sw{gap:8px;padding:10px 0 4px;margin-bottom:4px}
-.hb-pill{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap;transition:all .15s}
-.hb-pill:hover{border-color:#cbd5e1;background:#f8fafc}
-.hb-pill.on{background:hsl(var(--hb-h,168),62%,28%);border-color:hsl(var(--hb-h,168),62%,28%);color:#fff}
-.hb-tile .hb-em{display:grid!important;place-items:center;font-size:38px;background:hsl(var(--th,168),60%,95%)!important;border:2px solid hsl(var(--th,168),45%,88%)}
-.hb-tile.on .hb-em{border-color:hsl(var(--th,168),65%,40%);box-shadow:0 4px 14px hsla(var(--th,168),60%,40%,.22)}
-.hb-art{width:100%;height:100%;display:grid;place-items:center;gap:6px;align-content:center;background:linear-gradient(135deg,hsl(var(--h,168),55%,93%),hsl(var(--h,168),45%,84%));color:hsl(var(--h,168),60%,28%)}
-.hb-art span{font-size:12px;font-weight:700;opacity:.85;text-transform:uppercase;letter-spacing:.05em}
-.hb-teal{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff}
-.hb-amber{background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff}
-.hb-red{background:linear-gradient(135deg,#b91c1c,#ef4444);color:#fff}
-.hb-blue{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff}
-.hb-pink{background:linear-gradient(135deg,#be185d,#ec4899);color:#fff}
-.hb-ink{background:linear-gradient(135deg,#1e293b,#334155);color:#fff}
-.hb-unit{font-style:normal;font-weight:500;font-size:12.5px;color:#64748b}
-.hb-prog{height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin:14px 0 18px}
-.hb-prog>div{height:100%;background:hsl(var(--hb-h,168),62%,36%);transition:width .4s ease}
+.hb-tile .hb-em{display:grid;place-items:center;font-size:44px;line-height:1;background:hsl(var(--th,168),70%,95%)}
+.hb-tile.on .hb-em{box-shadow:inset 0 0 0 3px hsl(var(--th,168),60%,42%)}
+.hb-art{width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(135deg,hsl(var(--h,168),60%,95%),hsl(var(--h,168),50%,87%));color:hsl(var(--h,168),55%,32%)}
+.fd-rlogo .hb-art svg{width:26px!important;height:26px!important}
+.hb-dimg{width:100%;height:100%;display:grid;place-items:center;font-size:52px;line-height:1;background:hsl(var(--th,168),70%,95%)}
 

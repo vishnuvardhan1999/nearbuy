@@ -19,11 +19,14 @@ const TYPES=[
   ['pharm','Pharmacy','M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z'],
   ['butch','Butcher','M15 4a5 5 0 0 1 3 9l-6 6a3 3 0 0 1-4-4l6-6a5 5 0 0 1 1-5zM6 18l-2 2'],
   ['flower','Flowers & Gifts','M12 7.5a4.5 4.5 0 1 1 4.5 4.5M12 7.5A4.5 4.5 0 1 0 7.5 12M12 12v10M9 17c1.5 0 3 1 3 2.5M15 17c-1.5 0-3 1-3 2.5'],
-  ['stat','Stationery','M4 20l4-1 11-11-3-3L5 16zM14 6l3 3']
+  ['stat','Stationery','M4 20l4-1 11-11-3-3L5 16zM14 6l3 3'],
+  ['post','Post Office','M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12'],
+  ['laundry','Laundry','M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z']
 ];
+const hubN=k=>window.NBHubs&&['post','laundry'].includes(k)?NBHubs.count(k):0;
 const TNAME=Object.fromEntries(TYPES.map(t=>[t[0],t[1]]));
 const TART={conv:'groceries-snacks',off:'alcohol',groc:'groceries-snacks',world:'groceries-snacks',cafe:'drinks-chilled',bake:'groceries-snacks',pharm:'health-beauty',flower:'cards-gifts-party',stat:'stationery-office',butch:'other',rest:'',take:''};
-const HUE={conv:168,off:345,rest:18,take:32,groc:96,world:140,cafe:28,bake:38,pharm:200,butch:4,flower:325,stat:222};
+const HUE={conv:168,off:345,rest:18,take:32,groc:96,world:140,cafe:28,bake:38,pharm:200,butch:4,flower:325,stat:222,post:4,laundry:206};
 const ico=(d,w=22)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const TICO=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
 
@@ -183,7 +186,7 @@ function view(){
     </div>
     <div class="sb-types" role="tablist" aria-label="Shop type">
       <button type="button" data-sb-type="" class="sb-type${!F.type?' on':''}"><span class="sb-tico">${ico('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z')}</span><b>All</b></button>
-      ${TYPES.filter(t=>counts[t[0]]).map(([k,l,d])=>`<button type="button" data-sb-type="${k}" class="sb-type${F.type===k?' on':''}" style="--h:${HUE[k]}"><span class="sb-tico">${ico(d)}</span><b>${l}</b><em>${counts[k]}</em></button>`).join('')}
+      ${TYPES.filter(t=>counts[t[0]]||hubN(t[0])).map(([k,l,d])=>`<button type="button" data-sb-type="${k}" class="sb-type${F.type===k?' on':''}" style="--h:${HUE[k]}"><span class="sb-tico">${ico(d)}</span><b>${l}</b><em>${counts[k]||hubN(k)}</em></button>`).join('')}
     </div>
     <div class="sb-filters">
       ${S.me?`<label class="sb-sort">${ico('M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 10a3 3 0 1 0 0 .01',16)}<select id="sb-rad" aria-label="Distance">${RADS.map(r=>`<option value="${r}"${rad===r?' selected':''}>Within ${r} mi</option>`).join('')}</select></label>`:''}
