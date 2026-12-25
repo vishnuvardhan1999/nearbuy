@@ -33,9 +33,8 @@ function setMe(me,pc){S.me=me;S.pc=pc;localStorage.nb_me=JSON.stringify(me);loca
 /* Homepage sub-category tiles: subcats.json lists every in-stock wholesale item per sub-category (per single item, retail price).
    Items not yet listed by the wholesaler's own shop are shown as that shop's offers (stock 20) until migrations/009 adds them as real listings. */
 async function subcatRows(){try{if(!window.SUBC){const J=await (await fetch('subcats.json')).json(),tag={};Object.entries(J.subs).forEach(([n,a])=>a.forEach(k=>(tag[k]=tag[k]||[]).push(n)));window.SUBC=J;window.SUBTAG=tag}
-  if(!S.L||!S.L.length||S.L.some(x=>x.cat_only))return;S.L.forEach(x=>{const it=SUBC.items[x.sku];if(it){x.category=SUBC.cat[x.sku]||x.category;x.name=it.name;x.retail_price=it.retail_price;x.trade_price=it.trade_price}});/* pack-or-single rule from subcats.json; migrations/009 applies the same to the database */const cnt={};S.L.forEach(x=>cnt[x.shop_id]=(cnt[x.shop_id]||0)+1);
-  const ws=S.shops.find(s=>/suman\s*bros/i.test(s.name||'')),sid=ws?ws.id:Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],have=new Set(S.L.filter(x=>x.shop_id===sid).map(x=>x.sku));
-  Object.entries(SUBC.items).forEach(([k,p])=>{if(!have.has(k))S.L.push({id:'cat:'+k,shop_id:sid,sku:k,name:p.name,image:p.image,category:SUBC.cat[k]||p.category,trade_price:p.trade_price,retail_price:p.retail_price,stock:20,updated_at:'',cat_only:true})})}catch(e){console.warn('subcats',e)}}
+  if(!S.L||!S.L.length||S.L.some(x=>x.cat_only))return;S.L.forEach(x=>{const it=SUBC.items[x.sku];if(it){x.category=SUBC.cat[x.sku]||x.category;x.name=it.name;x.retail_price=it.retail_price;x.trade_price=it.trade_price}});/* pack-or-single rule from subcats.json; migrations/009 applies the same to the database */
+  }catch(e){console.warn('subcats',e)}}
 async function load(){
   if(S.pc){const pcEl=$('#pc');if(pcEl)pcEl.textContent=S.pc+' · Change'}
   /* restore the saved login (and the account's postcode) before anything renders */

@@ -200,10 +200,7 @@ function listings(){
   if(!s)return [];
   let rows=(s.listings&&s.listings.length)?s.listings:(((typeof S!=='undefined'?S:null)&&Array.isArray(S.L))?S.L.filter(l=>String(l.shop_id)===String(s.id)):[]);
   rows=rows.filter(l=>l.active!==false);
-  if(/suman/i.test(s.name||'')){
-    rows=rows.filter(l=>!SUMAN_EXCLUDE.has(catSlug(l)));
-    if(!rows.length)rows=sumanRealListings(s);
-  }
+  if(/suman/i.test(s.name||''))rows=rows.filter(l=>!SUMAN_EXCLUDE.has(catSlug(l))&&!l.cat_only&&!String(l.id||'').startsWith('sb-'));
   return rows;
 }
 function imgOf(l){return l.image||(l.images&&l.images[0])||'icon-192.png'}
