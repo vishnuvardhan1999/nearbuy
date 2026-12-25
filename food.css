@@ -449,4 +449,13 @@ body:has(.fd-cbar) .tabs{display:none}
 .hb-art{width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(135deg,hsl(var(--h,168),60%,95%),hsl(var(--h,168),50%,87%));color:hsl(var(--h,168),55%,32%)}
 .fd-rlogo .hb-art svg{width:26px!important;height:26px!important}
 .hb-dimg{width:100%;height:100%;display:grid;place-items:center;font-size:52px;line-height:1;background:hsl(var(--th,168),70%,95%)}
+.hb-mrail{margin:4px 0 8px;padding:4px 0 8px}
+.hb-mrail .fd-cuo span{width:72px;height:72px}
+.hb-mrail .hb-em{font-size:32px}
+.hb-mrail .hb-em svg{width:30px!important;height:30px!important;color:hsl(var(--th,168),55%,34%)}
+.hb-mrail .fd-cuo b{font-size:12.5px;max-width:84px}
+.hb-mrail .fd-cuo small{font-size:11px;color:var(--mut)}
+.fd.hb .fd-fab{bottom:92px}
+.fd.hb:has(.fd-cbar) .fd-fab{bottom:104px}
+.fd.hb:has(.fd-cbar) .fd-cats{bottom:162px}
 

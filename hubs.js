@@ -468,11 +468,17 @@ function shopPage(cat,id){
       <div class="fd-mode sm" role="tablist">${h.modes.map((m,i)=>`<button type="button" data-hb-mode="${i}" class="${ST.mode===i?'on':''}">${esc(m)}</button>`).join('')}</div></div>
     ${s.offer?`<div class="fd-deals"><div class="fd-deal">${ico(IC.tag,22)}<div><b>${esc(s.offer)}</b><small>Applied automatically at checkout</small></div></div></div>`:''}`;
   const tabs=`<div class="fd-rtabs" role="tablist"><button type="button" role="tab" data-hb-tab="items" class="${ST.tab==='items'?'on':''}">${cat==='post'||cat==='laundry'?'Services':'Items'}</button><button type="button" role="tab" data-hb-tab="reviews" class="${ST.tab==='reviews'?'on':''}">Reviews <em>${s.reviews||0}</em></button></div>`;
+  const catIco=g=>{const d=items.find(x=>x.cat===g&&x.tile),t=d&&tileOf(h,d.tile);return t?t[2]:''};
+  const catHue=g=>{const d=items.find(x=>x.cat===g&&x.tile),t=d&&tileOf(h,d.tile);return t?t[3]:h.hue};
+  const realCats=groups.filter(([g])=>g!=='Popular');
+  const catRail=ST.tab==='items'&&!q&&realCats.length>1?`<div class="fd-cus hb-mrail" id="hb-mrail">${realCats.map(([g,arr])=>{const i=groups.findIndex(x=>x[0]===g);return `<button type="button" class="fd-cuo hb-tile" data-hb-jump="hb-mc-${i}" style="--th:${catHue(g)}"><span class="hb-em">${catIco(g)||ico(h.icon,34)}</span><b>${esc(g)}</b><small>${arr.length}</small></button>`}).join('')}</div>`:'';
   const main=ST.tab==='reviews'?reviews(s)
     :`<div class="fd-mtools"><label class="fd-msearch">${ico(IC.search,18)}<input id="hb-sq" type="search" placeholder="Search in ${esc(s.name)}" value="${esc(ST.sq)}" autocomplete="off"></label></div>
-      ${groups.length?groups.map(([g,arr])=>`<details class="fd-mcat" open><summary><h2>${esc(g)} <em>(${arr.length})</em></h2>${ico('M6 9l6 6 6-6',20)}</summary>${arr.map(d=>itemRow(cat,s,d)).join('')}</details>`).join('')
+      ${catRail}
+      ${groups.length?groups.map(([g,arr],i)=>`<details class="fd-mcat" id="hb-mc-${i}" open><summary><h2>${esc(g)} <em>(${arr.length})</em></h2>${ico('M6 9l6 6 6-6',20)}</summary>${arr.map(d=>itemRow(cat,s,d)).join('')}</details>`).join('')
         :'<div class="fd-empty sm"><b>Nothing matches</b><p>Try another word.</p></div>'}`;
-  return `<div class="fd-wrap fd-rp">${crumb('/hub/'+cat,h.name)}${info}${tabs}<div class="fd-rmain">${main}</div></div>${cartBar()}`;
+  const menuBtn=ST.tab==='items'&&groups.length>1?`<button type="button" class="fd-fab" data-hb-fab aria-haspopup="true">${ico('M4 7h16M4 12h16M4 17h16',18)}Menu</button><div class="fd-cats" id="hb-cats" hidden><div class="fd-cats-in">${groups.map(([g,arr],i)=>`<button type="button" data-hb-jump="hb-mc-${i}"><span>${esc(g)}</span><em>${arr.length}</em></button>`).join('')}</div></div>`:'';
+  return `<div class="fd-wrap fd-rp">${crumb('/hub/'+cat,h.name)}${info}${tabs}<div class="fd-rmain">${main}</div></div>${menuBtn}${cartBar()}`;
 }
 
 function reviews(s){
@@ -580,6 +586,9 @@ document.addEventListener('click',e=>{
   const tb=t.closest('[data-hb-tab]');if(tb){ST.tab=tb.dataset.hbTab;repaint();return}
   if(t.closest('[data-hb-qx]')){ST.q='';repaint();return}
   if(t.closest('[data-hb-reset]')){ST.q='';ST.tile='';ST.chips.clear();ST.sort='rec';repaint();return}
+  if(t.closest('[data-hb-fab]')){const c=document.getElementById('hb-cats');if(c)c.hidden=!c.hidden;return}
+  const j=t.closest('[data-hb-jump]');if(j){const c=document.getElementById('hb-cats');if(c)c.hidden=true;const el=document.getElementById(j.dataset.hbJump);if(el){el.open=true;scrollTo({top:el.getBoundingClientRect().top+scrollY-((document.querySelector('header')||{}).offsetHeight||0)-12,behavior:'smooth'})}return}
+  const cs=document.getElementById('hb-cats');if(cs&&!cs.hidden)cs.hidden=true;
 });
 
 let qT;

@@ -531,7 +531,7 @@ function catChip(l){const M=MCS();if(!M)return '';const r=M.resolve(l),sub=M.sub
 function catFilter(u){const M=MCS();if(!M)return '';const n={};D.L.filter(PF[u.pf][1]).forEach(l=>{const c=M.resolve(l).cat;n[c]=(n[c]||0)+1});
   return `<select class="pcatf" data-pcatf aria-label="Filter by category"><option value="">All categories</option>${M.TREE.filter(c=>n[c.slug]).map(c=>`<option value="${c.slug}"${u.pcat===c.slug?' selected':''}>${esc(c.name)} (${n[c.slug]})</option>`).join('')}</select>`}
 PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]).filter(l=>!q||(l.name+' '+l.sku).toLowerCase().includes(q)).filter(l=>!u.pcat||catOf(l)?.cat===u.pcat),L=all.slice(0,u.pn);
-  return `<div class="ph pph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button><button class="btn sm ghost" data-a="scan-bc">📷 Scan barcode</button><button class="btn sm ghost" data-a="csv-open">↑ Bulk CSV import</button></div></div>
+  return `<div class="ph pph"><div><h2>Products &amp; stock</h2><p>Edit prices and stock inline. Changes save automatically. Tap a photo to add or change it.</p></div><div class="acts"><button class="btn sm coral" data-a="lp-own">${svg('plus')}Add product</button><button class="btn sm" data-a="addcat">${svg('plus')}Add from catalogue</button><button class="btn sm ghost" data-a="scan-bc">📷 Scan barcode</button><button class="btn sm ghost" data-a="csv-export">↓ Export CSV</button><button class="btn sm ghost" data-a="csv-open">↑ Import CSV</button></div></div>
   <div class="tools ptools"><label class="srch">${svg('search')}<input id="pq" type="search" placeholder="Search name or SKU" value="${esc(u.pq)}" aria-label="Search products"></label>${catFilter(u)}
    <div class="seg" role="tablist" aria-label="Filter products">${Object.entries(PF).map(([k,[l,f]])=>`<button data-pf="${k}" class="${u.pf===k?'on':''}" aria-pressed="${u.pf===k}">${l}<em>${D.L.filter(f).length}</em></button>`).join('')}</div></div>
   <div class="card pcard">${L.length?`<div class="pcount mut">Showing ${L.length} of ${all.length} product${all.length===1?'':'s'}</div><table class="tbl resp prod"><thead><tr><th>Product</th><th class="num">Trade</th><th>Price</th><th>Was</th><th>Stock</th><th class="num">Margin</th><th class="c">Live</th></tr></thead><tbody>
@@ -543,7 +543,7 @@ PAGES.products=()=>{const u=D.ui,q=u.pq.toLowerCase(),all=D.L.filter(PF[u.pf][1]
     <td class="num mut c-mg" data-l="Margin">${m}</td>
     <td class="c-live" data-l="Live"><div class="lv"><label class="sw"><input type="checkbox" data-f="active" ${l.active?'checked':''} aria-label="Live"><i></i></label><button type="button" class="ib psv" data-a="psave" title="Save price &amp; stock" aria-label="Save price and stock">✓</button></div></td></tr>`}).join('')}</tbody></table>
    ${all.length>L.length?`<div class="more"><button class="btn ghost" data-a="pmore">Show more (${all.length-L.length} left)</button></div>`:''}`
-   :`<div class="empty">${svg('box')}<b>No products here</b>${D.L.length?'Try a different filter or search.':'Products from your wholesale orders appear here automatically after they ship.'}</div>`}</div>`};
+   :`<div class="empty">${svg('box')}<b>No products here</b>${D.L.length?'Try a different filter or search.':'Add a product, or import a CSV. Download the template from Import CSV if you want the column names.'}</div>`}</div>`};
 function catModal(){if(!D.ui.cat)return '';const have=new Set(D.L.map(l=>l.sku)),q=(D.ui.cq||'').toLowerCase(),R=q.length<2?[]:(D.cat||[]).filter(p=>(p.name+' '+p.sku+' '+(p.brand||'')).toLowerCase().includes(q)).slice(0,30);
   return `<div class="mod on"><div class="bg" data-a="close"></div><div class="box"><div class="dh"><h3 style="flex:1">Add from catalogue</h3><button class="ib" data-a="close" aria-label="Close">${svg('x')}</button></div>
    <div class="db"><label class="srch" style="max-width:none">${svg('search')}<input id="cq" placeholder="Search 2,000+ products by name, brand or SKU" value="${esc(D.ui.cq||'')}" autofocus></label>
@@ -986,28 +986,45 @@ function parseCSV(text){
   if(cell.length||cur.length){cur.push(cell.trim());if(cur.some(Boolean))rows.push(cur)}
   return rows;
 }
+const CSV_COLS=['name','price','stock','category','sku','barcode','was_price'];
+function csvCell(v){const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function downloadCsv(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportCsv(){
+  const rows=D.L.filter(l=>!l.discontinued);
+  const lines=[CSV_COLS.join(',')].concat(rows.map(l=>[l.name,l.retail_price,l.stock,l.category||'',l.sku,l.barcode||'',l.compare_at_price||''].map(csvCell).join(',')));
+  downloadCsv((D.shop&&D.shop.name?D.shop.name.replace(/[^\w]+/g,'-').toLowerCase():'shop')+'-products.csv',lines.join('\n'));
+  toast(rows.length?'Exported '+rows.length+' product'+(rows.length===1?'':'s'):'No products to export');
+}
 function buildCsvPreview(text){
   const rows=parseCSV(text);if(rows.length<2){_csvRows=[];return '<p class="mut">Need a header row and at least 1 product row.</p>'}
-  const hdr=rows[0].map(h=>h.toLowerCase().replace(/[^a-z0-9_]/g,''));
-  const idx=k=>hdr.indexOf(k);
+  const hdr=rows[0].map(h=>h.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,''));
+  const alias={name:['name','product','title','product_name'],price:['price','retail_price','selling_price'],stock:['stock','quantity','qty'],category:['category'],sku:['sku','code','product_code'],barcode:['barcode','ean'],was_price:['was_price','was','compare_at_price']};
+  const idx=k=>{for(const n of alias[k]){const i=hdr.indexOf(n);if(i>=0)return i}return -1};
+  const have=new Map(D.L.map(l=>[String(l.sku||'').toLowerCase(),l]));
   const out=[],errs=[];
   for(let r=1;r<rows.length;r++){
     const a=rows[r],g=k=>{const i=idx(k);return i>=0?(a[i]||'').trim():''};
-    const name=g('name'),price=+(g('price').replace(/[^0-9.]/g,'')),wasRaw=g('was_price').replace(/[^0-9.]/g,''),was=wasRaw?+wasRaw:null,stock=Math.max(0,Math.round(+(g('stock')||10))),cat=g('category')||'General',sku=(g('sku')||('CSV-'+Date.now().toString(36).toUpperCase()+'-'+r)).slice(0,48),bc=g('barcode').replace(/[^0-9A-Za-z-]/g,'').slice(0,24)||null;
+    const name=g('name'),price=+(g('price').replace(/[^0-9.]/g,'')),wasRaw=g('was_price').replace(/[^0-9.]/g,''),was=wasRaw?+wasRaw:null;
+    const stock=Math.max(0,Math.round(+(g('stock')||0))),cat=g('category')||'General';
+    let sku=(g('sku')||'').slice(0,48);
+    if(!sku&&name)sku=('CSV-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,32)+'-'+r).slice(0,48);
+    const bc=g('barcode').replace(/\D/g,'').slice(0,24)||null;
     if(!name){errs.push('Row '+(r+1)+': missing name');continue}
-    if(!(price>0)){errs.push('Row '+(r+1)+' ('+name+'): price must be > 0');continue}
-    out.push({shop_id:D.shop.id,name,retail_price:price,compare_at_price:(was&&was>price)?was:null,stock,category:cat,sku,barcode:bc,active:true,source:'own',updated_at:new Date().toISOString(),...autoCat({name,category:cat})});
+    if(!(price>0)){errs.push('Row '+(r+1)+' ('+name+'): price must be more than £0');continue}
+    const prev=have.get(sku.toLowerCase());
+    out.push({id:prev&&prev.id,shop_id:D.shop.id,name,retail_price:price,compare_at_price:(was&&was>price)?was:null,stock,category:cat,sku,barcode:bc,active:true,source:prev?prev.source:'own',updated_at:new Date().toISOString(),...autoCat({name,category:cat})});
   }
   _csvRows=out;
-  return '<p><b>'+out.length+' valid</b>'+(errs.length?' · <span style="color:#b42318">'+errs.length+' error(s)</span>':'')+'</p>'+
+  const upd=out.filter(x=>x.id).length,add=out.length-upd;
+  return '<p><b>'+add+' new</b>'+(upd?' · <b>'+upd+' updated</b>':'')+(errs.length?' · <span style="color:#b42318">'+errs.length+' skipped</span>':'')+'</p>'+
     (errs.length?'<div class="alert" style="max-height:90px;overflow:auto;font-size:12px">'+errs.slice(0,8).map(esc).join('<br>')+'</div>':'')+
-    (out.length?'<div style="max-height:180px;overflow:auto"><table class="tbl"><thead><tr><th>Name</th><th>Price</th><th>Stock</th><th>Category</th></tr></thead><tbody>'+out.slice(0,25).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+gbp(x.retail_price)+'</td><td>'+x.stock+'</td><td class="mut">'+esc(x.subcategory_slug&&MCS()?MasterCats.subName(x.master_category_slug,x.subcategory_slug):x.category)+'</td></tr>').join('')+'</tbody></table></div>'+(MCS()?'<p class="mut" style="font-size:12px;margin:6px 0 0">Categories are picked for you. Change any of them later under Products.</p>':''):'')+
+    (out.length?'<div style="max-height:180px;overflow:auto"><table class="tbl"><thead><tr><th>Name</th><th>Price</th><th>Stock</th><th></th></tr></thead><tbody>'+out.slice(0,25).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+gbp(x.retail_price)+'</td><td>'+x.stock+'</td><td class="mut">'+(x.id?'Update':'New')+'</td></tr>').join('')+'</tbody></table></div>':'')+
     (out.length?'<button class="btn full" style="margin-top:10px" data-p2="csv-go">Import '+out.length+' product'+(out.length===1?'':'s')+'</button>':'');
 }
 function openCsvModal(){
   document.getElementById('p2CsvMod')?.remove();_csvRows=[];
   const m=document.createElement('div');m.id='p2CsvMod';m.className='mod on';
-  m.innerHTML='<div class="bg" data-p2="csv-x"></div><div class="box" style="max-width:600px"><div class="dh"><h3 style="flex:1">Bulk CSV import</h3><button class="ib" data-p2="csv-x" aria-label="Close">×</button></div><div class="db" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="mut" style="font-size:13px">Columns: name,price,was_price,stock,category,sku,barcode,description</span><button type="button" class="btn ghost sm" data-p2="csv-tpl">↓ Download CSV template</button></div><input type="file" id="p2CsvFile" accept=".csv,text/csv"><div id="p2CsvPrev"><p class="mut" style="margin:0;font-size:13px">Choose a CSV file to preview rows before importing.</p></div></div></div>';
+  m.innerHTML='<div class="bg" data-p2="csv-x"></div><div class="box" style="max-width:600px"><div class="dh"><h3 style="flex:1">Import products</h3><button class="ib" data-p2="csv-x" aria-label="Close">×</button></div><div class="db" style="display:grid;gap:12px"><p class="mut" style="margin:0;font-size:13px">Use a spreadsheet with these columns: <b>name, price, stock, category, sku, barcode, was_price</b>. Only name and price are required. A matching SKU updates that product; a new SKU adds one.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" data-p2="csv-tpl">Download template</button><button type="button" class="btn ghost sm" data-a="csv-export">Export current products</button></div><input type="file" id="p2CsvFile" accept=".csv,text/csv"><div id="p2CsvPrev"><p class="mut" style="margin:0;font-size:13px">Choose a CSV file to preview it before importing.</p></div></div></div>';
   document.body.appendChild(m);
 }
 async function setCounterMode(on){
@@ -1023,28 +1040,26 @@ async function setCounterMode(on){
   rerender();
 }
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-a="scan-bc"],[data-a="csv-open"],[data-a="counter-on"],[data-a="counter-off"],[data-p2]');
+  const t=e.target.closest('[data-a="scan-bc"],[data-a="csv-open"],[data-a="csv-export"],[data-a="counter-on"],[data-a="counter-off"],[data-p2]');
   if(!t)return;
   if(t.dataset.a==='scan-bc'){e.preventDefault();openScanner();return}
   if(t.dataset.a==='csv-open'){e.preventDefault();openCsvModal();return}
+  if(t.dataset.a==='csv-export'){e.preventDefault();exportCsv();return}
   if(t.dataset.a==='counter-on'){e.preventDefault();setCounterMode(true);return}
   if(t.dataset.a==='counter-off'){e.preventDefault();setCounterMode(false);return}
   const p2=t.dataset.p2;
   if(p2==='scan-x'){e.preventDefault();stopScanner();return}
   if(p2==='csv-x'){e.preventDefault();document.getElementById('p2CsvMod')?.remove();return}
-  if(p2==='csv-tpl'){e.preventDefault();const csv='name,price,was_price,stock,category,sku,barcode,description\nA4 Lined Notebook 160pp,2.49,2.99,24,Stationery,NB-A4-160,5012345678900,Ruled A4 notebook\nBIC Cristal Pens 10 Pack,3.20,,40,Stationery,BIC-10-BLK,3086123456789,Black ballpoint pens\n';
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='shopnip-products-template.csv';a.click();return}
+  if(p2==='csv-tpl'){e.preventDefault();downloadCsv('shopnip-products-template.csv','name,price,stock,category,sku,barcode,was_price\nA4 Lined Notebook 160pp,2.49,24,Stationery,NB-A4-160,5012345678900,2.99\nBIC Cristal Pens 10 Pack,3.20,40,Stationery,BIC-10-BLK,3086123456789,\n');return}
   if(p2==='csv-go'){e.preventDefault();if(!_csvRows.length)return;t.disabled=true;t.textContent='Importing…';
     try{let done=0;
-      if(MOCK||!sb){for(const row of _csvRows){await API.addListing(row);done++}}
-      else{for(let i=0;i<_csvRows.length;i+=50){const chunk=_csvRows.slice(i,i+50);
-        let {error}=await sb.from('shop_listings').upsert(chunk,{onConflict:'shop_id,sku'});
-        if(error&&/constraint|on conflict|barcode/i.test(error.message||'')){
-          const clean=chunk.map(r=>{const c={...r};if(/barcode/i.test(error.message||''))delete c.barcode;return c});
-          const r2=await sb.from('shop_listings').insert(clean);error=r2.error;
-        }
-        if(error)throw error;done+=chunk.length;
-      }}
+      for(const row of _csvRows){
+        const {id,...body}=row;
+        if(MOCK||!sb){if(id)await API.updListing(id,body);else await API.addListing(body)}
+        else if(id){const {error}=await sb.from('shop_listings').update(body).eq('id',id).eq('shop_id',D.shop.id);if(error)throw error}
+        else{const {error}=await sb.from('shop_listings').insert(body);if(error)throw error}
+        done++;
+      }
       D.L=await API.listings();document.getElementById('p2CsvMod')?.remove();toast('Imported '+done+' product'+(done===1?'':'s'));rerender();
     }catch(er){toast(er.message||'CSV import failed');t.disabled=false;t.textContent='Import '+_csvRows.length+' products'}return}
 });
