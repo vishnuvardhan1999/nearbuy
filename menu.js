@@ -74,6 +74,7 @@ function open(p,fromEl){const m0=info(p.listing_id)||{},G=groupsOf(m0),base=+p.p
     const r=line(m0,pk);const item={...p,price:Math.round((base+r.extra)*100)/100,opts:pk.length?pk:null,optLabel:r.label};
     if(window.P3&&P3.add(item,q,fromEl))close()});
   total()}
+window.NBMenu.open=open;window.NBMenu.hasOpts=hasOpts;
 
 /* Items with options open the picker instead of going straight into the basket. Window capture runs before p3's document handler. */
 addEventListener('click',e=>{if(!window.P3)return;

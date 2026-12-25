@@ -22,6 +22,7 @@ const pfQS=()=>keepQS({q:PF.q,cat:PF.cat,shop_f:PF.shop,min:PF.min,max:PF.max,st
 function pathFor(c){const [t,a]=c;
   if(t==='home')return '/'+keepQS();
   if(t==='shops')return '/shops'+keepQS();
+  if(t==='food')return '/food'+(a?'/'+String(a).split('/').map(encodeURIComponent).join('/'):'')+keepQS();
   if(t==='products')return '/products'+pfQS();
   if(t==='search'){const q=$('#q')?.value.trim();return '/search'+keepQS({q})}
   if(t==='cat'&&CATS[a])return '/category/'+slug(CATS[a][0])+keepQS();
@@ -35,6 +36,7 @@ function parse(){const p=decodeURIComponent(location.pathname).replace(/\/+$/,''
   if(/^shop=/.test(h))return ['shop',h.slice(5)];if(INFO.includes(h))return [h];if(h==='account')return ['account'];
   if(p==='/')return null;
   if(seg[0]==='shops')return ['shops'];
+  if(seg[0]==='food')return seg[1]?['food',seg.slice(1).join('/')]:['food'];
   if(seg[0]==='products')return ['products'];
   if(seg[0]==='search'){if(Q.get('q')&&$('#q'))$('#q').value=Q.get('q');return ['search']}
   if(seg[0]==='category'){const i=CATS.findIndex(c=>slug(c[0])===seg[1]);return i>=0?['cat',i]:['products']}
@@ -91,6 +93,7 @@ function meta(){const [t,a]=cur,p=location.pathname,T=x=>x+' · ShopNip';
   if(t==='search'){const q=$('#q')?.value.trim();return setMeta(T(q?`Search: ${q}`:'Search'),DEF,'/search')}
   if(t==='cat'&&CATS[a])return setMeta(T(CATS[a][0]),`Shop ${CATS[a][0].toLowerCase()} from independent shops near you. ${DEF}`,p);
   if(t==='sec'&&SECTIONS[a])return setMeta(T(SECTIONS[a][0]),DEF,p);
+  if(t==='food')return setMeta(T('Restaurants & takeaways near you'),'Order from local restaurants and takeaways: honest delivery times, no platform or packaging fees, reviews from real orders. Delivery or collection.',p);
   if(t==='shop'){const s=S.shops.find(x=>String(x.id)===String(a))||A0.view;return setMeta(T(s?.name||'Shop'),s?`${s.name}${s.postcode?' ('+s.postcode+')':''} on ShopNip: order online for click & collect${s.delivery_options?.delivery?' or local delivery':''}.`:DEF,p)}
   setMeta(T(names[t]||'ShopNip'),DEF,p)}
 const A0=P2.A;

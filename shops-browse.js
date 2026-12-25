@@ -161,10 +161,10 @@ function card(s,rail){
     </div>
   </a>`;
 }
-function rail(id,title,sub,list){
+function rail(id,title,sub,list,more){
   if(!list.length)return '';
   return `<section class="sb-sec"><div class="sb-sh"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>
-    <div class="sb-arrows"><button type="button" data-sb-rail="${id}" data-dir="-1" aria-label="Scroll left">${ico('M15 6l-6 6 6 6',18)}</button><button type="button" data-sb-rail="${id}" data-dir="1" aria-label="Scroll right">${ico('M9 6l6 6-6 6',18)}</button></div></div>
+    ${more?`<a class="sb-clear" href="${more}" data-go="${more}">See all</a>`:''}<div class="sb-arrows"><button type="button" data-sb-rail="${id}" data-dir="-1" aria-label="Scroll left">${ico('M15 6l-6 6 6 6',18)}</button><button type="button" data-sb-rail="${id}" data-dir="1" aria-label="Scroll right">${ico('M9 6l6 6-6 6',18)}</button></div></div>
     <div class="sb-rail" id="${id}">${list.map(s=>card(s,true)).join('')}</div></section>`;
 }
 
@@ -198,7 +198,7 @@ function view(){
     body+=rail('sb-r-fav','Your favourites','',favs);
     body+=rail('sb-r-offer','Offers near you','Deals from local shops today',open.filter(s=>s.offer).slice(0,12));
     body+=rail('sb-r-fast',F.mode==='collect'?'Ready fastest':'Fastest to your door','',open.slice().sort((a,b)=>etaOf(a)-etaOf(b)).slice(0,12));
-    body+=rail('sb-r-food','Restaurants & takeaways','Hot food from local kitchens',open.filter(s=>s.type==='rest'||s.type==='take').slice(0,12));
+    body+=rail('sb-r-food','Restaurants & takeaways','Hot food from local kitchens',open.filter(s=>s.type==='rest'||s.type==='take').slice(0,12),'/food');
     body+=rail('sb-r-off','Off-licence open late','Beer, wine and spirits',L.filter(s=>s.type==='off').slice(0,12));
     body+=rail('sb-r-conv','Convenience on your doorstep','Milk, snacks and essentials',open.filter(s=>s.type==='conv').slice(0,12));
   }

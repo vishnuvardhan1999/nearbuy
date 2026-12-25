@@ -19,11 +19,11 @@
   {"source": "/seller", "destination": "/seller.html"},
   {"source": "/seller/", "destination": "/seller.html"},
   {
-   "source": "/(shops|products|deals|search|basket|checkout|orders|account|register|myshop|inbox|addprod|partner|wallet|about|how|sell|faq|contact|terms|privacy|seller-terms|cookies)",
+   "source": "/(shops|food|products|deals|search|basket|checkout|orders|account|register|myshop|inbox|addprod|partner|wallet|about|how|sell|faq|contact|terms|privacy|seller-terms|cookies)",
    "destination": "/index.html"
   },
   {
-   "source": "/(product|shop|category|collection|orders)/(.*)",
+   "source": "/(product|shop|category|collection|orders|food)/(.*)",
    "destination": "/index.html"
   }
  ],
