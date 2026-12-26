@@ -331,7 +331,7 @@ function runSearch(q){q=String(q||'').trim();F.q=q;F.qs=q;F.stab='dish';if(q){co
 /* ---------- restaurant page ---------- */
 const qtyOf=(r,d)=>r.real?(S.basket||[]).filter(b=>String(b.listing_id)===String(d.id)).reduce((a,b)=>a+b.qty,0):(CART.rid===r.id?CART.lines.filter(l=>l.id===d.id).reduce((a,l)=>a+l.qty,0):0);
 function dishRow(d,r){
-  const q=qtyOf(r,d),closed=!r.st.open,out=d.stock!=null&&d.stock<=0;
+  const q=qtyOf(r,d),closed=!r.st.open,out=!!(d.real&&d.real.active===false);
   const btn=closed||out?`<span class="fd-add off">${out?'Sold out':'Closed'}</span>`
     :q?`<span class="fd-step"><button type="button" data-fd-dec="${esc(d.id)}" data-rid="${esc(r.id)}" aria-label="Remove one ${esc(d.name)}">−</button><b>${q}</b><button type="button" data-fd-add="${esc(d.id)}" data-rid="${esc(r.id)}" aria-label="Add one ${esc(d.name)}">+</button></span>`
     :`<button type="button" class="fd-add" data-fd-add="${esc(d.id)}" data-rid="${esc(r.id)}" aria-label="Add ${esc(d.name)}">ADD<i>+</i></button>`;
@@ -514,7 +514,7 @@ function addDemo(r,d,q,price,label){
   CART.rid=r.id;const key=d.id+'|'+(label||'');const l=CART.lines.find(x=>x.key===key);
   l?l.qty+=q:CART.lines.push({key,id:d.id,name:d.name,price:Math.round(price*100)/100,qty:q,veg:d.veg,label:label||''});saveCart();repaint()}
 function addReal(r,d,el){
-  const x=d.real,p={listing_id:x.id,sku:x.sku,name:x.name,images:[x.image].filter(Boolean),image:x.image,price:+x.retail_price,shop_id:x.shop_id,stock:x.stock,category:x.category};
+  const x=d.real,p={listing_id:x.id,sku:x.sku,name:x.name,images:[x.image].filter(Boolean),image:x.image,price:+x.retail_price,shop_id:x.shop_id,stock:null,category:x.category};
   if(window.NBMenu&&NBMenu.open&&NBMenu.hasOpts&&NBMenu.hasOpts(x.id)){NBMenu.open(p,el);return}
   if(window.P3&&P3.add(p,1,el))repaint()}
 function decReal(d){const L=S.basket||[],i=L.map(b=>String(b.listing_id)).lastIndexOf(String(d.id));if(i<0)return;L[i].qty--;if(L[i].qty<=0)L.splice(i,1);if(typeof saveB==='function')saveB();repaint()}

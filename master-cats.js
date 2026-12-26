@@ -525,3 +525,7 @@
     isAgeRestrictedCat,isAlcohol,kindOf,listingRestricted,optionsHTML,subOptionsHTML,pairOptionsHTML,applyToListing,shopCanList,shopTypeOf,catsForShop,SHOP_TYPE_CATS,
     canonCat,canonSub,setTree,loadFromDB,parentOf:s=>SUB_PARENT[canonSub(s)]||''};
 });
+/* v175: shared restaurant/takeaway check (same rule as food.js: MasterCats.shopTypeOf -> rest/take) */
+function nbIsFoodShop(shop){if(!shop)return false;const M=window.MasterCats;let t='';try{t=M&&M.shopTypeOf?M.shopTypeOf(shop):''}catch(_){}if(t==='rest'||t==='take')return true;const raw=String((shop.delivery_options&&shop.delivery_options.shop_type)||shop.shop_type||'').toLowerCase();return ['rest','take','restaurant','takeaway'].includes(raw)}
+function nbShopById(id){if(id==null)return null;const bags=[window.S&&S.shops,window.P2&&P2.M&&P2.M.shops];for(const b of bags){if(Array.isArray(b)){const s=b.find(x=>String(x.id)===String(id));if(s)return s}}return null}
+function nbFoodShopId(id){return nbIsFoodShop(nbShopById(id))}

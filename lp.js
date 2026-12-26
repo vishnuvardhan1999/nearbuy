@@ -118,15 +118,16 @@ Object.keys(PAGES).forEach(k=>{if(k==='settings')return;const f=PAGES[k];PAGES[k
 /* --- 3. Add your own product --- */
 let OWN=null;
 function closeMod(){const m=document.getElementById('lpmod');if(m)m.remove();OWN=null}
+const lpFood=()=>!!(D.shop&&window.nbIsFoodShop&&nbIsFoodShop(D.shop));
 function openOwn(){closeMod();OWN={blob:null,dataUrl:null,origBlob:null,origUrl:null,cleanBlob:null,cleanUrl:null,useClean:true,auto:''};
   const m=document.createElement('div');m.id='lpmod';m.className='mod on lp-mod';
-  m.innerHTML=`<div class="bg" data-lp-close></div><div class="box lp-ownbox" role="dialog" aria-label="Add your own product"><div class="dh"><div style="flex:1;min-width:0"><h3>Add your own product</h3><p class="lp-sub">Snap a photo and we'll fill in the details.</p></div><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
+  m.innerHTML=`<div class="bg" data-lp-close></div><div class="box lp-ownbox" role="dialog" aria-label="Add your own product"><div class="dh"><div style="flex:1;min-width:0"><h3>${lpFood()?'Add a dish':'Add your own product'}</h3><p class="lp-sub">Snap a photo and we'll fill in the details.</p></div><button class="ib" data-lp-close aria-label="Close">${svg('x')}</button></div>
   <form id="lpownf" novalidate><div class="db lp-own">
    <div class="lp-shot"><div class="lp-ph"><img id="lp_prev" alt="" hidden><svg class="lp-phi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
     <div class="lp-shotc"><b>Product photo</b><p id="lp_msg">Snap the front of the pack. We'll fill in the title.</p>
     <div class="lp-btns"><label class="btn sm">Take a photo<input type="file" accept="image/*" capture="environment" id="lp_cam" hidden></label><label class="btn ghost sm">Upload<input type="file" accept="image/*" id="lp_file" hidden></label><button type="button" class="btn ghost sm" id="lp_bgtog" hidden>Use original</button></div></div></div>
-   <label class="fld"><span>Product name</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
-   <div class="row2"><label class="fld"><span>Price</span><span class="lp-pfx"><i>£</i><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></span></label><label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label></div>
+   <label class="fld"><span>${lpFood()?'Dish name':'Product name'}</span><input name="name" id="lp_name" required maxlength="120" placeholder="e.g. Coca-Cola 500ml"></label>
+   <div class="row2"><label class="fld"><span>Price</span><span class="lp-pfx"><i>£</i><input name="price" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></span></label>${lpFood()?'':`<label class="fld"><span>Stock <small class="mut">(optional)</small></span><input name="stock" type="number" step="1" min="0" inputmode="numeric" placeholder="10"></label>`}</div>
    ${MCx()?`<label class="fld"><span>Category <small class="mut">(picked from the name)</small></span><select name="mcatpair" id="lp_cat">${MasterCats.pairOptionsHTML('other','miscellaneous',D.shop)}</select></label>`:''}
    <details id="lp_more"><summary>More options <small>Barcode, 18+, visibility</small></summary><div class="lp-own">
    <label class="fld"><span>Barcode</span><input name="barcode" id="lp_bc" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Numbers under the barcode"></label>
@@ -136,7 +137,7 @@ function openOwn(){closeMod();OWN={blob:null,dataUrl:null,origBlob:null,origUrl:
    <label class="tg"><span><b>Show in my shop now</b><small>${termsOk()?'Customers can order it straight away.':'Accept the seller terms first. Until then it is saved as hidden.'}</small></span><span class="sw"><input type="checkbox" name="live" ${termsOk()?'checked':''}><i></i></span></label>
    </div></details>
    <div class="alert" id="lp_err" role="alert" hidden></div></div>
-   <div class="df"><button type="button" class="btn ghost" data-lp-close>Cancel</button><button class="btn ghost" type="submit" data-again="1" id="lp_again">Save &amp; add another</button><button class="btn coral" type="submit">Add product</button></div></form></div>`;
+   <div class="df"><button type="button" class="btn ghost" data-lp-close>Cancel</button><button class="btn ghost" type="submit" data-again="1" id="lp_again">Save &amp; add another</button><button class="btn coral" type="submit">${lpFood()?'Add dish':'Add product'}</button></div></form></div>`;
   document.body.appendChild(m);
   if(matchMedia('(pointer:coarse)').matches)document.getElementById('lp_cam').click()}
 function setAge(kind){const a=document.getElementById('lp_age'),k=document.getElementById('lp_kind'),w=document.getElementById('lp_kindw');if(!a)return;
@@ -217,7 +218,7 @@ async function onPhoto(file){const msg=document.getElementById('lp_msg'),tog=doc
     if(OWN===curOwn&&OWN.cleanBlob&&r&&r.title)msg.textContent='Title filled in & background cleaned. Add your price.'}
   catch(e){msg.textContent=e.message||'Could not read that photo'}}
 async function saveOwn(f,again){const F=new FormData(f),err=document.getElementById('lp_err'),b=f.querySelector('button[type=submit]:not([data-again])');const ba=document.getElementById('lp_again');const fail=m=>{err.textContent=m;err.hidden=false};
-  err.hidden=true;const name=String(F.get('name')||'').trim().replace(/\s+/g,' '),price=Math.round(+F.get('price')*100)/100,stockRaw=String(F.get('stock')||'').trim(),stock=stockRaw===''?10:Math.max(0,Math.round(+stockRaw||0));
+  err.hidden=true;const name=String(F.get('name')||'').trim().replace(/\s+/g,' '),price=Math.round(+F.get('price')*100)/100,stockRaw=String(F.get('stock')||'').trim(),stock=stockRaw===''?(lpFood()?9999:10):Math.max(0,Math.round(+stockRaw||0));
   let bc=String(F.get('barcode')||'').replace(/\D/g,'');if(bc&&(bc.length<6||bc.length>14))return fail('Barcodes are 8 to 14 numbers. Check it, or leave it blank.');
   if(name.length<2)return fail('Add a title for this product.');if(!(price>0))return fail('Enter a price above £0.');
   if(bc&&D.L.some(l=>l.barcode===bc||l.sku===bc))return fail('This barcode is already in your shop. Find it under Products to change its price or stock.');
@@ -239,7 +240,7 @@ async function saveOwn(f,again){const F=new FormData(f),err=document.getElementB
     let l;try{l=await API.addListing({...row})}catch(e){if(!missingCol(e)&&!/master_|shelf_|subcategory|category_source/i.test(e.message||''))throw e;const r2={...row};delete r2.age_restricted;delete r2.age_kind;delete r2.barcode;delete r2.master_category_slug;delete r2.subcategory_slug;delete r2.shelf_id;delete r2.category_source;l=await API.addListing(r2)}
     D.L.unshift({...row,...l});
     if(again){
-      b.disabled=false;b.textContent='Add product';if(ba)ba.disabled=false;
+      b.disabled=false;b.textContent=lpFood()?'Add dish':'Add product';if(ba)ba.disabled=false;
       f.reset();OWN={blob:null,dataUrl:null,origBlob:null,origUrl:null,cleanBlob:null,cleanUrl:null,useClean:true,auto:''};
       const pr=document.getElementById('lp_prev');if(pr){pr.hidden=true;pr.removeAttribute('src')}
       const tg=document.getElementById('lp_bgtog');if(tg)tg.hidden=true;
@@ -249,7 +250,7 @@ async function saveOwn(f,again){const F=new FormData(f),err=document.getElementB
       return;
     }
     closeMod();toast(notes[0]||(live?'Added and live in your shop':'Added as hidden'));rr()}
-  catch(e){b.disabled=false;b.textContent='Add product';if(ba)ba.disabled=false;fail(e.message||'Could not add the product')}}
+  catch(e){b.disabled=false;b.textContent=lpFood()?'Add dish':'Add product';if(ba)ba.disabled=false;fail(e.message||'Could not add the product')}}
 
 /* --- 6. add or change a photo on any listing --- */
 async function onListingPhoto(inp){const l=listing(inp.dataset.lpPhoto),file=inp.files&&inp.files[0];if(!l||!file)return;

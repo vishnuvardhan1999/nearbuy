@@ -205,7 +205,7 @@ function listings(){
 }
 function imgOf(l){return l.image||(l.images&&l.images[0])||'icon-192.png'}
 function priceOf(l){return +(l.retail_price||l.price||0)}
-function inStock(l){return l.stock==null||+l.stock>0}
+function inStock(l){if(l&&l.active===false)return false;if(l&&window.nbFoodShopId&&nbFoodShopId(l.shop_id||NAV.shop))return true;return l.stock==null||+l.stock>0}
 function restricted(l){return !!(l.age_restricted||(MC()&&MasterCats.listingRestricted(l)))}
 function catSlug(l){return (MC()?MasterCats.resolve(l).cat:slug(l.category||'other'))}
 function subSlug(l){return (MC()?MasterCats.resolve(l).sub:(l.subcategory_slug||'miscellaneous'))}
@@ -617,13 +617,13 @@ function orderCard(s){
         <div class="sp-step" data-sku="${esc(b.sku)}" data-lid="${esc(b.listing_id||'')}"><button type="button" data-spstep="-1" aria-label="Remove one">−</button><span class="sp-sq">${b.qty}</span><button type="button" data-spstep="1" aria-label="Add one">+</button></div>
         <b>${gbp(b.price*b.qty)}</b></li>`).join('')}</ul>
       <div class="spb-sum"><div><span>Subtotal</span><span>${gbp(sub)}</span></div>${ful==='delivery'?`<div><span>Delivery</span><span>${feeNow?gbp(feeNow):'Free'}</span></div>`:''}<div class="spb-tot"><b>Total</b><b>${gbp(sub+feeNow)}</b></div></div>
-      <label class="spx-rep spb-rep"><span>If out of stock</span>
+      ${window.nbIsFoodShop&&nbIsFoodShop(s)?'':`<label class="spx-rep spb-rep"><span>If out of stock</span>
         <select data-sprep aria-label="If an item is out of stock">
           <option value="ask"${rp==='ask'?' selected':''}>Ask me first</option>
           <option value="swap"${rp==='swap'?' selected':''}>Swap, same price or less</option>
           <option value="refund"${rp==='refund'?' selected':''}>Refund it</option>
         </select>
-      </label>
+      </label>`}
       <button type="button" class="sp-check spb-go" data-t="checkout"><span>Checkout</span><b>${gbp(sub+feeNow)}</b></button>`
     :`<div class="spb-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><b>Your basket is empty</b><small>Add items to get started</small></div>`}
   </aside>`;
@@ -1302,7 +1302,7 @@ function spAdjust(lid,sku,delta,btn){
     const next=line.qty+delta;
     if(next<1){S.basket=S.basket.filter(x=>x!==line)}
     else{
-      if(line.stock!=null&&next>line.stock){if(typeof toast==='function')toast('Only '+line.stock+' in stock');return}
+      if(line.stock!=null&&next>line.stock&&!(window.nbFoodShopId&&nbFoodShopId(line.shop_id))){if(typeof toast==='function')toast('Only '+line.stock+' in stock');return}
       line.qty=next;
     }
   }

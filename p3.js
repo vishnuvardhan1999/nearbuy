@@ -11,7 +11,9 @@ const acceptMs=()=>(window.REL&&REL.T&&REL.T.accept)||15*60000;
 function deadlineOf(o){return (window.REL&&REL.acceptDeadline)?REL.acceptDeadline(o):(Date.parse(o.created_at||o.placed_at||0)||Date.now())+acceptMs()}
 function fmtLeft(ms){return (window.REL&&REL.mmss)?REL.mmss(ms):(function(s){s=Math.max(0,Math.ceil(s/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})(+ms||0)}
 function payMsg(o){return (window.REL&&REL.payMsg)?REL.payMsg(o):'You pay nothing. Nothing was charged.'}
-function livePlaced(r){const live=(O.cur&&r&&O.cur.id===r.id)?O.cur:(O.lastPlaced&&r&&O.lastPlaced.id===r.id)?O.lastPlaced:r;return Object.assign({status:'placed',created_at:(r&&r.created_at)||new Date().toISOString(),shops:{name:O.lastShop}},r||{},live||{})}
+const LIVE_ST={};
+function noteLive(x){if(x&&x.id&&x.status)LIVE_ST[x.id]=x}
+function livePlaced(r){const live=(O.cur&&r&&O.cur.id===r.id)?O.cur:(O.lastPlaced&&r&&O.lastPlaced.id===r.id)?O.lastPlaced:r;const o=Object.assign({status:'placed',created_at:(r&&r.created_at)||new Date().toISOString(),shops:{name:O.lastShop}},r||{},live||{});const id=o.id||(r&&r.id)||(O.lastPlaced&&O.lastPlaced.id);const c=id&&LIVE_ST[id];if(c&&c.status)Object.assign(o,{status:c.status,awaiting_customer:c.awaiting_customer??o.awaiting_customer,reject_reason:c.reject_reason||o.reject_reason,cancel_note:c.cancel_note||o.cancel_note,payment_status:c.payment_status||o.payment_status});return o}
 function acceptBox(o,shop){if(!o||o.status!=='placed')return '';if(cardTodo(o)){const due=Math.max(0,(+o.total||0)-(+o.wallet_applied||0));return `<div class="accept-box bad" role="alert"><b>Payment needed to send your order</b><p>Complete your card payment so ${esc(shop||o.shops&&o.shops.name||'the shop')} receives this order. It is cancelled automatically if it is not paid within 15 minutes.</p><button class="btn full big" data-o="paycard" data-id="${esc(o.id)}">Pay ${gbp(due)} now</button></div>`}const dl=deadlineOf(o),name=shop||o.shops&&o.shops.name||'the shop';
   return `<div class="accept-box" data-accept-clock="cust" data-deadline="${dl}" data-created="${esc(o.created_at||'')}" data-shop="${esc(name)}"><b data-ac-title>Waiting for ${esc(name)} to accept</b><p data-ac-line>The shop has ${fmtLeft(Math.max(0,dl-Date.now()))} left to accept</p></div>`}
 function declineBox(o){const shop=(o.shops&&o.shops.name)||O.lastShop||'The shop';const ev=(o.order_events||[]).filter(e=>e.status==='rejected').slice(-1)[0];
@@ -22,7 +24,7 @@ function statusFollowup(o,shop){if(!o)return '';if(o.status==='placed')return ac
   if(o.status==='cancelled'&&unpaidExpired(o))return `<div class="accept-box bad decline-box"><b>Card payment not finished in time</b><p>This order wasn’t paid within 15 minutes, so it was cancelled. Nothing was charged, and your items are back in your basket.</p><button class="btn full" data-t="basket">Go to basket</button></div>`;
   if(o.status==='cancelled')return `<div class="accept-box bad decline-box"><b>Order cancelled</b><p>${esc(payMsg(o))}</p><button class="btn full" data-t="home">Browse nearby shops</button></div>`;
   if(o.awaiting_customer)return `<div class="accept-box" style="background:#fff7e6;color:#8a5300"><b>The shop found something out of stock</b><p>They have not completed your order. Choose below what you would like to do, or the shop will contact you. Your total only goes down.</p></div>`;
-  const lbl={accepted:'Accepted',picking:'The shop is picking your items',ready:'Ready to collect',out_for_delivery:'Out for delivery',completed:o.fulfilment==='delivery'?'Delivered':'Collected'}[o.status];
+  const nm=shop||(o.shops&&o.shops.name)||'The shop';const lbl={accepted:'Accepted by '+nm,picking:'The shop is picking your items',ready:'Ready to collect',out_for_delivery:'Out for delivery',completed:'Order completed'}[o.status];
   if(!lbl)return '';
   return `<div class="accept-box good"><b>${esc(lbl)}</b><p>${esc(shop||(o.shops&&o.shops.name)||'The shop')} has updated your order.</p>${o.id&&window.cur&&cur[0]==='placed'?`<button class="btn full" data-o="open" data-id="${esc(o.id)}">Track order</button>`:''}</div>`}
 const O={mine:[],inbox:[],cur:null,shops:{},fil:'open',newIds:new Set(),ch:null};
@@ -140,14 +142,14 @@ function addToBasket(p,qty=1,fromEl){
     if(!confirm(`Your basket has items from ${cur}. A basket can only hold one shop's items.\n\nClear it and add from ${shopName}?`))return false;S.basket=[]}
   const ok=JSON.stringify(p.opts||null),same=B().filter(x=>String(x.listing_id)===String(p.listing_id));
   const b=same.find(x=>JSON.stringify(x.opts||null)===ok);const have=same.reduce((t,x)=>t+x.qty,0),fresh=!b;
-  if(p.stock!=null&&have+qty>p.stock){toast(p.stock?`Only ${p.stock} in stock`:'Out of stock');return false}
+  if(p.stock!=null&&have+qty>p.stock&&!(window.nbFoodShopId&&nbFoodShopId(p.shop_id))){toast(p.stock?`Only ${p.stock} in stock`:'Out of stock');return false}
   const origin=window.Ninja&&Ninja.mark?Ninja.mark(fromEl,p):fromEl;
   b?b.qty+=qty:S.basket.push({listing_id:p.listing_id,sku:p.sku,name:p.name,image:p.images?.[0]||p.image,price:+p.price,qty,shop_id:p.shop_id,shop_name:shopName,stock:p.stock,...(p.opts?{opts:p.opts,optLabel:p.optLabel||''}:{})});
   saveB();hopBag(origin);if(fresh)toast('Added to basket');return true}
 function changeQty(lid,sku,delta,fromEl){
   const b=B().find(x=>lid?String(x.listing_id)===String(lid):x.sku===sku);
   if(!b){if(delta>0){const p=findP(lid,sku);return !!(p&&addToBasket(p,delta,fromEl))}return false}
-  if(delta>0){if(b.stock!=null&&b.qty+delta>b.stock){toast(`Only ${b.stock} in stock`);return false}const origin=window.Ninja&&Ninja.mark?Ninja.mark(fromEl,{listing_id:lid,sku}):fromEl;b.qty+=delta;saveB();hopBag(origin);return true}
+  if(delta>0){if(b.stock!=null&&b.qty+delta>b.stock&&!(window.nbFoodShopId&&nbFoodShopId(b.shop_id))){toast(`Only ${b.stock} in stock`);return false}const origin=window.Ninja&&Ninja.mark?Ninja.mark(fromEl,{listing_id:lid,sku}):fromEl;b.qty+=delta;saveB();hopBag(origin);return true}
   b.qty+=delta;if(b.qty<1)S.basket=S.basket.filter(x=>x!==b);saveB();return true}
 function bimg(b){let src=b.image;if(!src){const p=S.products.find(x=>(b.listing_id&&x.listing_id===b.listing_id)||(b.sku&&x.sku===b.sku));src=p&&((p.images&&p.images[0])||p.image);if(!src&&S.L){const l=S.L.find(x=>String(x.id)===String(b.listing_id)||x.sku===b.sku);src=l&&l.image}if(src)b.image=src}return src||'icon-192.png'}
 function welcomeOn(){return false;/* first-order delivery waiver not approved yet */if(!A.user||!O.loaded||O.orderErr)return false;return !(O.mine||[]).some(o=>o&&!['cancelled','rejected'].includes(o.status))}
@@ -169,11 +171,11 @@ async function sheet(p){if(!p)return;let full=p;
    <button class="sh-x" data-x="close" aria-label="Close">✕</button>
    <div class="sh-imgs">${imgs.map(i=>`<img src="${esc(i)}" alt="">`).join('')||'<img src="icon-192.png" alt="">'}</div>${imgs.length>1?`<div class="sh-n">${imgs.length} photos · swipe</div>`:''}
    <div class="sh-b"><h3>${esc(p.name)}</h3>${shop?`<div class="sh-shop">${svg('store')}Sold by <b>${esc(shop.name)}</b></div>`:''}
-    <div class="sh-pr">${gbp(p.price)}${p.stock!=null?`<span class="sh-st ${p.stock?'':'out'}">${p.stock?(p.stock<=3?'Only '+p.stock+' left':'In stock'):'Out of stock'}</span>`:''}</div>
+    <div class="sh-pr">${gbp(p.price)}${p.stock!=null&&!(window.nbFoodShopId&&nbFoodShopId(p.shop_id))?`<span class="sh-st ${p.stock?'':'out'}">${p.stock?(p.stock<=3?'Only '+p.stock+' left':'In stock'):'Out of stock'}</span>`:''}</div>
     
     <p class="sh-d">${esc((full.description||'').slice(0,700))}${(full.description||'').length>700?'…':''}</p></div>
    <div class="sh-f"><div class="qty"><button data-x="dec" aria-label="Less">−</button><span id="sq">1</span><button data-x="inc" aria-label="More">+</button></div>
-    <button class="btn" data-x="add" ${p.stock===0?'disabled':''}>Add to basket · <span id="stot">${gbp(p.price)}</span></button></div></div>`;
+    <button class="btn" data-x="add" ${p.stock===0&&!(window.nbFoodShopId&&nbFoodShopId(p.shop_id))?'disabled':''}>Add to basket · <span id="stot">${gbp(p.price)}</span></button></div></div>`;
   el.className='on';document.body.style.overflow='hidden';el._p=p;el._q=1}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const el=$('#sheet');e.preventDefault();
   if(x.dataset.x==='close'){el.className='';document.body.style.overflow='';return}
@@ -263,8 +265,8 @@ if(!document.getElementById('cocss')){const st=document.createElement('style');s
 if(!document.getElementById('ccss')){const st=document.createElement('style');st.id='ccss';st.textContent='.ccode{margin:12px 0;padding:12px 14px;border:2px dashed #1f6f66;border-radius:14px;background:#effaf7;text-align:center}.ccode small{display:block;color:#475569;font-size:12px}.ccode b{display:block;font-size:20px;letter-spacing:.04em;color:#0f3d3a;margin:2px 0}.ccode span{font-size:12px;color:#64748b}.ccode.big b{font-size:28px}.ocard .ccode{margin:8px 0 0;padding:8px}.ocard .ccode b{font-size:16px}.oc-acts{display:flex;justify-content:flex-end;margin-top:8px}.p1-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:10px 0 6px}.p1-st{position:relative;text-align:center;font-size:11px;color:#64748b;font-weight:600}.p1-st:not(:last-child):after{content:"";position:absolute;top:10px;left:50%;width:100%;height:2px;background:#e2e8f0;z-index:0}.p1-st.done:not(:last-child):after{background:#0f766e}.p1-st i{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:#e2e8f0;color:#64748b;font-style:normal;font-size:11px;font-weight:800;margin-bottom:4px}.p1-st.done i,.p1-st.cur i{background:#0f766e;color:#fff}.p1-st.cur{color:#0f3d3a;font-weight:800}.p1-st.bad i{background:#b42318;color:#fff}.p1-st.bad{color:#b42318;font-weight:800}.proof-card{margin-top:12px;padding:12px 14px;border:1px solid #d1fae5;border-radius:14px;background:#f0fdf4}.proof-card h4{margin:0 0 8px;font-size:14px;color:#065f46}.proof-card img{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}.proof-card p{margin:4px 0;font-size:13px;color:#1e293b}';document.head.appendChild(st)}
 window.P3CODE=ccode;
 V.placed=function(r){const o=livePlaced(r),shop=O.lastShop||(o.shops&&o.shops.name)||'The shop',waiting=o.status==='placed',needCard=cardTodo(o),ended=['rejected','cancelled'].includes(o.status);
-  const rate=!ended&&window.Social?Social.rateHTML(O.lastShopId,shop||'this shop',o.id,'placed'):'';
-  return `<section class="sec narrow"><div class="done-c">${ended||needCard?'':`<div class="tick">${svg('check')}</div>`}<h2>${ended?'Order update':needCard?'Card payment not finished':waiting?'Order placed!':o.status==='accepted'?'Accepted':'Order update'}</h2><p>Your order number is</p><div class="ono">${esc(o.order_number||r.order_number)}</div>${needCard?'':waiting||!ended?ccode({...o,fulfilment:O.lastF},true):''}
+  const rate=['completed','collected','delivered'].includes(o.status)&&window.Social?Social.rateHTML(O.lastShopId||o.shop_id,shop||'this shop',o.id,'placed'):'';
+  return `<section class="sec narrow"><div class="done-c">${ended||needCard?'':`<div class="tick">${svg('check')}</div>`}<h2>${ended?'Order update':needCard?'Card payment not finished':waiting?'Order placed!':o.status==='accepted'?'Order accepted':o.status==='ready'?'Ready to collect':o.status==='out_for_delivery'?'Out for delivery':o.status==='completed'?(o.fulfilment==='delivery'||O.lastF==='delivery'?'Delivered':'Collected'):o.status==='picking'?'Being prepared':'Order update'}</h2><p>Your order number is</p><div class="ono">${esc(o.order_number||r.order_number)}</div>${needCard?'':waiting||!ended?ccode({...o,fulfilment:O.lastF},true):''}
   <p class="hint">Total ${gbp(o.total)}${+o.wallet_applied?`, ${gbp(o.wallet_applied)} paid from your ShopNip wallet, ${gbp(o.amount_due!=null?o.amount_due:o.total-o.wallet_applied)} left`:''}${o.payment_method==='card'?(o.payment_status==='authorised'?' · card authorised, taken when the shop accepts':o.payment_status==='paid'?' · paid by card':o.payment_status==='failed'?' · card payment failed':' · pay by card'):' to pay '+(O.lastF==='delivery'?'on delivery':'on collection')}.</p>
   ${o.delivery_window?`<p><b>Delivery window: ${esc(o.delivery_window)}</b></p>`:''}${o.promised_at&&!ended?`<p><b>Promised by ${hmOf(o.promised_at)}</b>${o.distance_miles!=null?' · '+Number(o.distance_miles).toFixed(1)+' miles from the shop':''}</p>`:''}${(o.fulfilment==='delivery'||O.lastF==='delivery')&&o.delivery_address?`<p class="placed-addr"><b>Deliver to:</b> ${esc([o.delivery_address,o.delivery_postcode].filter(Boolean).join(', '))}</p>`:''}${statusFollowup(o,shop)}${rate}
   ${needCard?`<div class="alert" role="status"><b>Your card has not been charged or authorised yet.</b> The shop only sees this order after you finish paying by card. If it is not paid within 15 minutes, it is cancelled automatically.</div><button class="btn full big" data-o="paycard" data-id="${esc(o.id)}">Finish card payment · ${gbp(Math.max(0,(+o.total||0)-(+o.wallet_applied||0)))}</button><button class="btn ghost full" data-o="open" data-id="${esc(o.id)}" style="margin-top:8px">View order</button>`:ended?'':`<button class="btn full big" data-o="open" data-id="${esc(o.id)}">Track order</button><button class="btn ghost full" data-t="home" style="margin-top:8px">Keep shopping</button>`}</div></section>`};
@@ -366,19 +368,21 @@ async function refreshCustomer(force){try{if(!MOCK&&window.REL&&REL.expireDue)aw
   if(A.user)try{await loadMine()}catch(_){}
   try{await restoreExpired()}catch(_){}
   const id=(O.cur&&O.cur.id)||(O.lastPlaced&&O.lastPlaced.id);
-  if(id){try{const x=await D.get(id);O.cur=x;if(O.lastPlaced&&O.lastPlaced.id===id)O.lastPlaced=Object.assign({},O.lastPlaced,x)}catch(_){}}
+  const pid=(O.lastPlaced&&O.lastPlaced.id)||id;for(const oid of [...new Set([id,pid].filter(Boolean))]){try{const x=await D.get(oid);noteLive(x);if(O.cur&&O.cur.id===oid)O.cur=Object.assign({},O.cur,x);else if(!O.cur)O.cur=x;if(O.lastPlaced&&O.lastPlaced.id===oid)O.lastPlaced=Object.assign({},O.lastPlaced,x)}catch(_){}}
   if(force||watching())render()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watching())refreshCustomer(true)});
+window.addEventListener('focus',()=>{if(watching())refreshCustomer(true)});
 function startCustPoll(){if(window._nbCustPoll)clearInterval(window._nbCustPoll);
-  window._nbCustPoll=setInterval(()=>{if(document.hidden||!watching())return;refreshCustomer(true)},15000)}
+  window._nbCustPoll=setInterval(()=>{if(document.hidden||!watching())return;refreshCustomer(true)},5000)}
 function startLive(){if(A.user&&window.REL&&REL.startClocks)REL.startClocks(()=>refreshCustomer(true));
-  startCustPoll();if(MOCK||!sb)return;if(A.shop)D.live('shop_id=eq.'+A.shop.id,onOwnerChange);else if(A.user)D.live('customer_id=eq.'+A.user.id,()=>refreshCustomer(true))}
+  startCustPoll();if(MOCK||!sb)return;if(A.shop)D.live('shop_id=eq.'+A.shop.id,onOwnerChange);if(A.user&&(!A.shop||!O.custLive)){O.custLive=true;if(A.shop){try{sb.channel('orders-cust-'+A.user.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'customer_id=eq.'+A.user.id},p=>{if(p.new&&p.new.id)noteLive(p.new);refreshCustomer(true)}).subscribe()}catch(_){}}else D.live('customer_id=eq.'+A.user.id,p=>{if(p&&p.new&&p.new.id)noteLive(p.new);refreshCustomer(true)})}}
 
 // ---------- actions ----------
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]');if(!el)return;e.preventDefault();const a=el.dataset.o,i=+el.dataset.i;
-  if(a==='coinc'||a==='codec'){const b=B()[i];if(!b)return;if(a==='coinc'){if(b.stock!=null&&b.qty>=b.stock)return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();
+  if(a==='coinc'||a==='codec'){const b=B()[i];if(!b)return;if(a==='coinc'){if(b.stock!=null&&b.qty>=b.stock&&!(window.nbFoodShopId&&nbFoodShopId(b.shop_id)))return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();
     const keep={},y=scrollY;document.querySelectorAll('form[data-form=order] input[id],form[data-form=order] textarea[id]').forEach(x=>{if(!['checkbox','radio','file'].includes(x.type))keep[x.id]=x.value});
     render();Object.entries(keep).forEach(([id,v])=>{const x=document.getElementById(id);if(x&&x.value!==v)x.value=v});scrollTo(0,y);return}
-  if(a==='inc'||a==='dec'){const b=B()[i];if(a==='inc'){if(b.stock!=null&&b.qty>=b.stock)return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();return render()}
+  if(a==='inc'||a==='dec'){const b=B()[i];if(a==='inc'){if(b.stock!=null&&b.qty>=b.stock&&!(window.nbFoodShopId&&nbFoodShopId(b.shop_id)))return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();return render()}
   if(a==='rm'){if(B()[i])B().splice(i,1);saveB();return render()}
   if(a==='clear'){S.basket=[];saveB();return render()}
   if(a==='reorder'){e.stopPropagation();let o=(O.cur&&O.cur.id===el.dataset.id?O.cur:null)||(O.mine||[]).find(x=>x.id===el.dataset.id);

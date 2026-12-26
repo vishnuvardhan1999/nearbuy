@@ -75,7 +75,7 @@ async function notify(o){const t=`${o.order_number||'Your order'} ${READY[o.stat
   if(!shown||!document.hidden){document.getElementById('p28al')?.remove();const d=document.createElement('div');d.id='p28al';d.setAttribute('role','alert');
     d.innerHTML=`<div><b>${esc(t)}</b><small>${esc(body)}</small></div><a class="p28btn" href="/orders/${encodeURIComponent(o.id)}" data-p28="alx">View</a>`;document.body.appendChild(d);setTimeout(()=>d.remove(),15000)}}
 let ch=null,seen={};
-function watch(){if(MOCK||!sb||!A.user||ch)return;ch=sb.channel('p28-ready-'+A.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'orders',filter:'customer_id=eq.'+A.user.id},ev=>{const o=ev.new,prev=ev.old&&ev.old.status;if(READY[o.status]&&prev!==o.status&&seen[o.id]!==o.status){seen[o.id]=o.status;notify(o)}}).subscribe()}
+function watch(){if(MOCK||!sb||!A.user||ch)return;ch=sb.channel('p28-ready-'+A.user.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'orders',filter:'customer_id=eq.'+A.user.id},ev=>{const o=ev.new,prev=ev.old&&ev.old.status;if(READY[o.status]&&prev!==o.status&&seen[o.id]!==o.status){seen[o.id]=o.status;notify(o)}try{if(typeof refreshCustomer==='function'&&['placed','order','orderdetail','orders'].includes((window.cur||[])[0]))refreshCustomer(true)}catch(_){}}).subscribe()}
 setInterval(watch,5000);setTimeout(watch,1500);
 if(MOCK&&new URLSearchParams(location.search).get('ready')==='1')setTimeout(()=>notify({id:'o1',order_number:'NB-1001',status:'ready'}),1200);
 
