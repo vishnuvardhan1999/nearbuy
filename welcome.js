@@ -24,6 +24,7 @@ V.home=function(){
    +img('notebook','wl-notebook',.15)+img('giftbag','wl-giftbag',.25)+img('balloons','wl-balloons',.35)
    +img('stationery','wl-stationery',.45)+img('parcel-box','wl-parcel',.3)+img('mailing-bag','wl-mailer',.5)+img('candles','wl-candles',.4)+img('disposables','wl-disposables',.55)+img('art-craft','wl-art',.6)
    +'</div>'
+   +'<div class="wl-band wl-band-top"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+cats.map(tile(true)).join('')+'</div></div></div>'
    +'<div class="wl-in">'
    +'<div class="wl-lock"><span class="wl-icon">'+mark+'</span><span class="wl-name">Shop<b>Nip</b></span></div>'
    +'<h1 class="wl-h" aria-label="Local shops to your door"><span class="wl-ln" aria-hidden="true">'+words(['Local','shops'],0)+'</span><span class="wl-ln wl-em" aria-hidden="true">'+words(['to','your','door'],2)+'</span></h1>'
@@ -39,8 +40,8 @@ V.home=function(){
    +'</div>'
    +'<a class="wl-cue" href="#wl-more" aria-label="See more"><span></span></a>'
    +'</div>'
-   +'<div class="wl-band" id="wl-more"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+cats.map(tile(true)).join('')+'</div></div></div>'
-   +'<section class="wl-brand wl-rv" aria-label="ShopNip">'
+   
+   +'<section class="wl-brand wl-rv" id="wl-more" aria-label="ShopNip">'
    +'<div class="wl-word" aria-hidden="true">Shop<b>Nip</b></div>'
    +'<p class="wl-tag">Shop local. <b>Nip in.</b></p>'
    +'<div class="wl-ctas"><a class="wl-cta1" href="/shops" data-wl-shops>Browse shops</a><a class="wl-cta2" href="'+SU('register')+'">Sell on ShopNip</a></div>'
