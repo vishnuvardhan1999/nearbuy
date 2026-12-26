@@ -253,8 +253,8 @@ header.top .brand,.wl-dh .brand{text-decoration:none}
 html.is-welcome:not(:has(.wl)) header.top .top-in>:not(.brand),html.is-welcome #view:not(:has(.wl)){visibility:hidden}
 
 /* top scrolling category strip inside hero */
-.wl-band-top{position:relative;z-index:5;padding:76px 0 8px;background:transparent!important}
+.wl-band-top{position:absolute;top:68px;left:0;right:0;z-index:15;padding:8px 0;background:transparent!important}
 .wl-band-top .wl-tile{padding:5px 15px 5px 6px;font-size:13.5px;background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.4);box-shadow:0 4px 14px rgba(0,0,0,.1)}
 .wl-band-top .wl-tile img{width:34px;height:34px}
 .wl-band-top .wl-tile:hover{background:#fff;border-color:#99f6e4}
-@media (max-width:768px){.wl-band-top{padding:66px 0 4px}.wl-band-top .wl-tile{padding:4px 13px 4px 5px;font-size:13px}.wl-band-top .wl-tile img{width:30px;height:30px}}
+@media (max-width:768px){.wl-band-top{top:60px;padding:4px 0}.wl-band-top .wl-tile{padding:4px 13px 4px 5px;font-size:13px}.wl-band-top .wl-tile img{width:30px;height:30px}}
