@@ -258,3 +258,6 @@ html.is-welcome:not(:has(.wl)) header.top .top-in>:not(.brand),html.is-welcome #
 .wl-band-top .wl-tile img{width:34px;height:34px}
 .wl-band-top .wl-tile:hover{background:#fff;border-color:#99f6e4}
 @media (max-width:768px){.wl-band-top{top:60px;padding:4px 0}.wl-band-top .wl-tile{padding:4px 13px 4px 5px;font-size:13px}.wl-band-top .wl-tile img{width:30px;height:30px}}
+
+/* remove hero spotlight & dot-grid effects */
+.wl-stage::before,.wl-stage::after{display:none!important}
