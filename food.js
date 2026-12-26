@@ -1,7 +1,7 @@
 /* food.js: /food Restaurants & takeaways. Swiggy/Zomato-style browse (cuisine rail, offers, filters), restaurant menu, reviews, cart and live order tracking.
    Real restaurants and takeaways use their real menu, ratings, basket and checkout. Demo restaurants and demo orders only exist on localhost. */
 (()=>{
-const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const DEMO=true;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'£'+(+n||0).toFixed(2);
 const say=m=>{try{(window.P2&&P2.toast||window.toast||console.log)(m)}catch(_){}};

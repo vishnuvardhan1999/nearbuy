@@ -1,8 +1,8 @@
-﻿/* hubs.js — Swiggy/Zomato-style category hubs for non-food local shops & services
+/* hubs.js — Swiggy/Zomato-style category hubs for non-food local shops & services
    Routes: /hub, /hub/<cat>, /hub/<cat>/s/<id>, /hub/<cat>/cart, /hub/<cat>/track/<oid>
    Reuses food.css (.fd-*) for consistent design, swipeable rails, ratings & live tracking. */
 (()=>{
-const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const DEMO=true;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'£'+(+n||0).toFixed(2);
 const say=m=>{try{(window.P2&&P2.toast||window.toast||console.log)(m)}catch(_){}};

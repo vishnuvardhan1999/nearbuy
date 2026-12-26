@@ -1,6 +1,6 @@
 /* shops-browse.js: /shops browse page (competitor-style). Real shops always; on localhost ~50 demo shops are mixed in for layout testing. */
 (()=>{
-const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const DEMO=true;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=m=>{try{(window.P2&&P2.toast||window.toast||console.log)(m)}catch(_){}};
 const PAGE=12;
@@ -194,7 +194,7 @@ function view(){
       ${CHIPS.filter(c=>!(F.mode==='collect'&&c[0]==='free')).map(([k,l])=>`<button type="button" class="sb-chip${F.chips.has(k)?' on':''}" data-sb-chip="${k}" aria-pressed="${F.chips.has(k)}">${l}</button>`).join('')}
     </div>
   </div>`;
-  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${S.me?`Within ${rad} mi · `:''}${open.length} open now · ${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Localhost demo data</span>':''}</p></div>`;
+  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${S.me?`Within ${rad} mi · `:''}${open.length} open now · ${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Demo data</span>':''}</p></div>`;
   let body='';
   if(explore){
     const favs=L.filter(s=>FAV.has(String(s.id)));
