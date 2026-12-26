@@ -261,3 +261,9 @@ html.is-welcome:not(:has(.wl)) header.top .top-in>:not(.brand),html.is-welcome #
 
 /* remove hero spotlight & dot-grid effects */
 .wl-stage::before,.wl-stage::after{display:none!important}
+
+/* clean solid hero without glow/shimmer/pulse effects */
+.wl-aurora,.wl-icon::before{display:none!important}
+.wl-em .wl-w>span{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#ff8a6b!important;animation:none!important}
+.wl-speed{animation:none!important;stroke-dasharray:none!important}
+.wl-p{animation:none!important}
