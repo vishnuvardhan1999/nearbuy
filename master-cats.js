@@ -273,6 +273,7 @@
     W('labels-tags',/\b(labels?|tags?)\b/),
     W('tapes-glue',/\b(glue|glue sticks?|pva|super ?glue|sticky tack|blu ?tack|double sided|sellotape|clear tape|masking tape|tapes?|adhesives?)\b/),
     W('desk-essentials',/\b(staplers?|staples|scissors|paper clips?|bulldog clips?|hole punch(es)?|desk tidy|drawing pins|push pins|elastic bands|rubber bands|stationery)\b/),
+    W('paper-card',/\bpaper\b(?!\s*clips?)/),
     // Arts & crafts
     W('paint-brushes',/\b(paint ?brush(es)?|brushes)\b/),
     W('paints',/\b(paints?|acrylics?|watercolou?rs?|poster paint|face paint)\b/),

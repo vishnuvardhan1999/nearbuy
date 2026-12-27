@@ -317,7 +317,8 @@ addEventListener('click',async e=>{
 },true);
 
 addEventListener('change',e=>{
-  if(e.target.id==='lp_mcat'){fillMaster(e.target.value);return}
+  if(e.target.id==='lp_mcat'){e.target.dataset.touched='1';fillMaster(e.target.value);return}
+  if(e.target.id==='lp_msub'){const mc=document.getElementById('lp_mcat');if(mc)mc.dataset.touched='1';return}
   if(e.target.id==='lp_bc'){const v=digits(e.target.value);if(v.length>=8)lookupBarcode(v).then(hit=>{if(hit)applyHit(hit)})}
 },true);
 
@@ -337,6 +338,7 @@ addEventListener('submit',e=>{
 },true);
 
 addEventListener('click',e=>{if(e.target.closest('[data-a="lp-own"]'))setTimeout(enhanceOwnModal,40)},true);
+addEventListener('input',e=>{if(e.target.id!=='lp_name')return;const mc=document.getElementById('lp_mcat');if(!mc||mc.dataset.touched||!MC.resolve)return;const nm=String(e.target.value||'').trim();if(!nm)return;const r=MC.resolve({name:nm});if(r&&r.cat&&r.cat!=='other')fillMaster(r.cat,r.sub)},true);
 new MutationObserver(()=>{if(document.getElementById('lpownf'))enhanceOwnModal();paintOos()}).observe(document.body,{childList:true,subtree:true});
 
 if(MOCK&&D.shop){

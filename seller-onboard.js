@@ -96,7 +96,7 @@ function step2(){const d=loadDraft(),HP=window.HoursPicker,v=(k,f='')=>esc(d[k]?
      <label><span>and (to)</span><select name="delivery_end">${timeOpts(v('delivery_end','19:00'))}</select></label></div>
      <small style="color:#64748b;font-size:12px">Orders placed after the cut-off time go into your next delivery window. You can edit these anytime in Shop settings.</small>
    </div>
-   <label><span>Wholesale / Suman Bros trade account email (the email you order wholesale with)</span><input name="trade" type="email" required value="${v('trade')}"></label>
+   <label><span>Wholesale / Suman Bros trade account email (optional, only if you buy wholesale from Suman Bros)</span><input name="trade" type="email" value="${v('trade')}"></label>
    <label><span>What products would you like listed in your shop? <small>(optional)</small></span><textarea name="want" rows="3" maxlength="2000" placeholder="e.g. balloons, greeting cards, exercise books, parcel tape">${esc(want||'')}</textarea></label>
    <div class="wz-card" style="margin-top:8px"><div class="wz-hd"><h3>Age-restricted goods</h3></div>
     <p>Leave these off unless you sell alcohol or tobacco and vapes. The shop is solely responsible for Challenge 25 checks.</p>
@@ -200,7 +200,7 @@ async function createShop(){const d=loadDraft();
   const now=new Date().toISOString();
   const rad=Math.max(0.5,Math.min(30,+d.delivery_radius_miles||3)),fee=Math.max(0,Math.min(50,d.delivery_fee===''||d.delivery_fee==null?2.5:+d.delivery_fee||0));
   const r={name:String(d.name||'').trim(),address:String(d.address||'').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:now,phone:String(d.phone||'').trim(),opening_hours:String(d.opening_hours||'').trim(),
-    bluepark_customer_email:String(d.trade||'').trim().toLowerCase(),requested_products:String(d.want||'').trim()||null,
+    bluepark_customer_email:String(d.trade||'').trim().toLowerCase()||null,requested_products:String(d.want||'').trim()||null,
     terms_accepted_at:now,terms_version:CFG.SELLER_TERMS_VERSION||'2026-12',
     alcohol_enabled:!!d.alcohol_enabled,tobacco_vapes_enabled:!!d.tobacco_vapes_enabled,
     premises_licence_number:String(d.premises_licence_number||'').trim()||null,licensing_authority:String(d.licensing_authority||'').trim()||null,

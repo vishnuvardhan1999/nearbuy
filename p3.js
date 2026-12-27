@@ -276,7 +276,7 @@ V.orders=function(){
   if(!O.loaded){loadMine();return '<div class="empty">Loading orders…</div>'}
   if(!O.mine.length)return `<div class="empty">${svg('orders')}<br><b>No orders yet</b><br><br><button class="btn" data-t="home">Start shopping</button></div>`;
   return `<section class="sec narrow"><div class="sh"><h2>Your orders</h2></div><div class="lst">${O.mine.map(o=>`<button class="ocard" data-o="open" data-id="${esc(o.id)}">
-   <div class="oc-h"><b>${esc(o.shops?.name||'Shop')}</b>${chip(o.status)}</div><div class="oc-m">${esc(o.order_number)} · ${when(o.created_at)} · ${o.order_items?.reduce((a,i)=>a+i.qty,0)||0} items · <b>${gbp(o.total)}</b></div>${o.status==='rejected'&&o.reject_reason?`<div class="oc-n">Reason: ${esc(o.reject_reason)}</div>`:''}${['completed','cancelled','rejected'].includes(o.status)?'':ccode(o)}<div class="oc-acts"><span class="btn sm ghost" role="button" tabindex="0" data-o="reorder" data-id="${esc(o.id)}">Reorder</span></div></button>`).join('')}</div></section>`};
+   <div class="oc-h"><b>${esc(o.shops?.name||'Shop')}</b>${chip(o.status)}</div><div class="oc-m">${esc(o.order_number)} · ${when(o.created_at)} · ${o.order_items?.reduce((a,i)=>a+i.qty,0)||0} items · <b>${gbp(o.total)}</b></div>${o.status==='rejected'&&o.reject_reason?`<div class="oc-n">Reason: ${esc(o.reject_reason)}</div>`:''}${['completed','cancelled','rejected'].includes(o.status)?'':ccode(o)}<div class="oc-acts"><span class="btn sm ghost" role="button" tabindex="0" data-o="reorder" data-id="${esc(o.id)}">Reorder</span>${o.status==='completed'&&window.Social&&!(Social.alreadyReviewed&&Social.alreadyReviewed(o.shop_id))?'<span class="btn sm ghost" role="button" tabindex="0" data-o="rate" data-id="'+esc(o.id)+'">Rate order</span>':''}</div></button>`).join('')}</div></section>`};
 function timeline(o){const steps=STEPS[o.fulfilment]||STEPS.collect,ev={};(o.order_events||[]).forEach(e=>ev[e.status]=e);
   const end=['cancelled','rejected'].includes(o.status);const idx=steps.indexOf(o.status);const shop=o.shops?.name||'the shop';
   let list=steps.map((s,i)=>({s,done:end?!!ev[s]:i<=idx,cur:!end&&i===idx,at:ev[s]?.at}));
@@ -385,6 +385,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-o]'
   if(a==='inc'||a==='dec'){const b=B()[i];if(a==='inc'){if(b.stock!=null&&b.qty>=b.stock&&!(window.nbFoodShopId&&nbFoodShopId(b.shop_id)))return toast(`Only ${b.stock} in stock`);b.qty++}else if(--b.qty<1)B().splice(i,1);saveB();return render()}
   if(a==='rm'){if(B()[i])B().splice(i,1);saveB();return render()}
   if(a==='clear'){S.basket=[];saveB();return render()}
+  if(a==='rate'){e.stopPropagation();O.cur=null;route('order',el.dataset.id);let tries=0;const go=()=>{const box=document.querySelector('.ratebox');if(box)box.scrollIntoView({behavior:'smooth',block:'center'});else if(++tries<12)setTimeout(go,150)};setTimeout(go,200);return}
   if(a==='reorder'){e.stopPropagation();let o=(O.cur&&O.cur.id===el.dataset.id?O.cur:null)||(O.mine||[]).find(x=>x.id===el.dataset.id);
     if(!o||!o.order_items||!o.order_items.length){try{o=await D.get(el.dataset.id)}catch(_){}}
     if(!o||!o.order_items||!o.order_items.length){toast('Could not load items for this order');return}

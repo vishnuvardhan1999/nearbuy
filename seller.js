@@ -60,7 +60,7 @@ const SUMAN=()=>CFG.SUMAN_BROS_SHOP_ID||'c4d4152c-ee20-4cac-a513-5a709f692b5d';
 const isSuman=()=>!!(D.shop&&(D.shop.id===SUMAN()||(MOCK&&D.shop.id==='s1')));
 const isFood=()=>!!(D.shop&&window.nbIsFoodShop&&nbIsFoodShop(D.shop));
 // v175: Restock from Suman Bros only for shops that buy wholesale from Suman Bros
-const buysFromSuman=()=>{const s=D.shop;if(!s)return false;const d=s.delivery_options||{};return !!String(s.bluepark_customer_email||'').trim()||d.suman_bros_buyer===true||d.suman_bros_buyer==='true'};
+const buysFromSuman=()=>{const s=D.shop;if(!s)return false;const d=s.delivery_options||{};return d.suman_bros_buyer===true||d.suman_bros_buyer==='true'};
 const canRestock=()=>!!(D.shop&&!isSuman()&&!isFood()&&buysFromSuman());
 // order status machine (same as p3.js)
 const LBL={placed:'New',accepted:'Accepted',picking:'Picking',ready:'Waiting for collection',out_for_delivery:'Out for delivery',completed:'Completed',cancelled:'Cancelled',rejected:'Rejected'};
@@ -263,7 +263,7 @@ function regView(){const want=(()=>{try{return localStorage.nb_want||''}catch(_)
       </div>
       <small style="display:block;margin-top:6px;color:#64748b;font-size:12px">Orders placed after the cut-off time go into your next delivery window. You can edit these anytime in Shop settings.</small>
     </div>
-    <label><span>Trade account email (the email you order wholesale with)</span><input name="trade" type="email" required></label>
+    <label><span>Trade account email (the email you order wholesale with)</span><input name="trade" type="email"><small class="mut">Optional. Only if you buy wholesale from Suman Bros.</small></label>
     <label><span>What products would you like listed in your shop? <small>(optional)</small></span><textarea name="want" rows="3" maxlength="2000" placeholder="e.g. balloons, greeting cards, exercise books, parcel tape">${esc(want)}</textarea></label>
     <label class="lp-agree"><input type="checkbox" name="terms" required> <span>I agree to the <a href="/seller-terms#agree" target="_blank" rel="noopener">ShopNip seller terms</a></span></label>
     <button class="btn coral lg" type="submit">Submit for approval</button></form>
@@ -369,7 +369,7 @@ PAGES.overview=()=>{const O=D.O,L=D.L,t0=new Date();t0.setHours(0,0,0,0);const w
   return `<div class="ph"><div><h2>Good ${hi<12?'morning':hi<18?'afternoon':'evening'}</h2><p>Here’s what’s happening at ${esc(D.shop.name)} today.</p></div><div class="acts">${canRestock()?`<a class="btn sm" href="#restock">${svg('sync')}Restock from Suman Bros</a>`:''}<a class="btn ghost sm" href="#products">${svg('box')}Manage stock</a><a class="btn sm" href="#orders">${svg('orders')}View orders</a></div></div>
   <div class="kpis kpis-p1">${kpi('p','pound','Today’s sales',gbp(today.filter(ok).reduce((a,o)=>a+ +o.total,0)),today.filter(ok).length+' order'+(today.filter(ok).length===1?'':'s')+' today','orders')}
    ${kpi('c','orders','Orders to pack',O.filter(o=>OPEN.includes(o.status)).length,pend+' new · '+prog+' in progress','orders')}
-   ${kpi(D.shop.stripe_charges_enabled?'':'w','tag','Card payouts',D.shop.stripe_charges_enabled?'Ready':'Setup needed',D.shop.stripe_charges_enabled?'Stripe payouts active':'Connect Stripe to take cards','overview')}</div>
+   ${kpi(D.shop.stripe_charges_enabled?'':'w','tag','Card payouts',D.shop.stripe_charges_enabled?'Ready':'Setup needed',D.shop.stripe_charges_enabled?'Stripe payouts active':((D.shop.delivery_options||{}).delivery?'Setup needed (required for delivery orders)':'Connect Stripe to take cards'),'overview')}</div>
   <div class="kpis">${kpi('','orders','Orders today',today.length,today.length?gbp(today.reduce((a,o)=>a+ +o.total,0))+' order value':'No orders yet today','orders')}
    ${kpi('c','bell','Pending orders',pend,pend?'Waiting for you to accept':'All caught up','orders')}
    ${kpi('p','pound','Revenue this week',gbp0(rev),'Since Monday, excl. cancelled','orders')}
@@ -882,7 +882,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'|
   if(f.id==='regf'){e.preventDefault();const F=new FormData(f),b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Submitting…';
    try{const pc=(F.get('postcode')||'').trim();const j=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc.replace(/\s+/g,''))).then(r=>r.json()).catch(()=>({}));if(!j.result)throw new Error('We could not find that UK postcode.');
     const del=!!F.get('delivery'),col=!!F.get('collect');if(!col&&!del)throw new Error('Choose click & collect, delivery or both.');if(del){const ds=(F.get('delivery_start')||'').trim(),de=(F.get('delivery_end')||'').trim();if(ds&&de&&de<=ds)throw new Error('Delivery end time must be after the start time.');}
-    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase(),requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15,order_cutoff:del?((F.get('order_cutoff')||'14:00').trim()):null,delivery_start:del?((F.get('delivery_start')||'15:00').trim()):null,delivery_end:del?((F.get('delivery_end')||'19:00').trim()):null}};
+    const hrs=f.querySelector('[name=r_hours],#r_hours');    const r={name:F.get('name').trim(),address:F.get('address').trim(),postcode:j.result.postcode,lat:j.result.latitude,lng:j.result.longitude,location_source:'postcode',location_set_at:new Date().toISOString(),phone:(F.get('phone')||'').trim(),opening_hours:(hrs?hrs.value:(F.get('opening_hours')||'')).trim(),bluepark_customer_email:F.get('trade').trim().toLowerCase()||null,requested_products:(F.get('want')||'').trim()||null,terms_accepted_at:F.get('terms')?new Date().toISOString():null,terms_version:F.get('terms')?(CFG.SELLER_TERMS_VERSION||'2026-12'):null,delivery_options:{collect:col,delivery:del,delivery_radius_miles:del?3:0,delivery_fee:del?2.5:0,prep_minutes:15,order_cutoff:del?((F.get('order_cutoff')||'14:00').trim()):null,delivery_start:del?((F.get('delivery_start')||'15:00').trim()):null,delivery_end:del?((F.get('delivery_end')||'19:00').trim()):null}};
     if(!F.get('terms'))throw new Error('Tick I agree to the ShopNip seller terms to register your shop.');
     const tryCreate=async()=>{try{return await API.createShop(r)}catch(er){const m=er.message||'';if(/terms_/.test(m)&&('terms_accepted_at' in r)){delete r.terms_accepted_at;delete r.terms_version;return tryCreate()}if(/location_source|location_set_at/.test(m)){delete r.location_source;delete r.location_set_at;return tryCreate()}if(/requested_products/.test(m)&&('requested_products' in r)){delete r.requested_products;return tryCreate()}throw er}};
     const x=await tryCreate();
@@ -907,7 +907,6 @@ if('serviceWorker' in navigator&&!MOCK&&!_local)navigator.serviceWorker.register
 window.NBSeller={D,API,render,rerender,PAGES,TITLE,DASH,I,M,MOCK,sb,catalog,svg,esc,gbp,gbp0,toast,keep,LOW,DEAD,OPEN,LBL,chip,nexts,actBtns,when,ago,canRestock,SUMAN};
 if(!MOCK)catalog().then(()=>{if(!page())rerender()});else catalog();
 boot();
-})();
 /* sign-out on index.html (shared Supabase session) signs this tab out too */
 addEventListener('storage',e=>{if((e.key&&/^sb-.*auth-token$/.test(e.key)&&!e.newValue)||(e.key==='nb_mock_out'&&e.newValue))location.reload()});
 
@@ -1068,3 +1067,4 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='p2BcForm'){e.preventDefault();handleBarcode(document.getElementById('p2BcIn')?.value)}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='p2CsvFile'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{const el=document.getElementById('p2CsvPrev');if(el)el.innerHTML=buildCsvPreview(fr.result)};fr.readAsText(e.target.files[0])}});
+})();
