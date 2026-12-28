@@ -1062,3 +1062,8 @@ header.top .acw .acb.p29out{
 /* ShopNip Typography: Inter UI + tabular-nums for crisp UK pricing */
 body,.sp,.sn-h,.sn-shop,.sp-cat,.sp-pc,.sp-order{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .sp-pf b,.sp-sub b,.sp-lines b,.sp-sq,.sp-mbar span,.sn-sc-grid span{font-variant-numeric:tabular-nums}
+
+/* Native iOS wrapper only: keep the website and Android TWA unchanged */
+html.nb-native header.top{padding-top:env(safe-area-inset-top)}
+html.nb-native body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+html.nb-native.is-welcome body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}

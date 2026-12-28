@@ -1,0 +1,38 @@
+{
+  "appId": "uk.co.shopnip.app",
+  "appName": "ShopNip",
+  "webDir": "mobile/www",
+  "backgroundColor": "#0b5f58",
+  "appendUserAgent": "ShopNipApp",
+  "server": {
+    "url": "https://www.shopnip.co.uk",
+    "cleartext": false,
+    "allowNavigation": [
+      "shopnip.co.uk",
+      "*.shopnip.co.uk",
+      "*.stripe.com",
+      "*.supabase.co"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "scheme": "App",
+    "backgroundColor": "#0b5f58"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b5f58",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "LIGHT",
+      "backgroundColor": "#ffffff"
+    }
+  }
+}

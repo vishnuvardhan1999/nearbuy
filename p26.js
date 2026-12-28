@@ -24,7 +24,7 @@ V.terms=()=>page('terms','Terms of Use','The rules for using ShopNip as a shoppe
 <ul>
 <li>You must be 18 or over to create an account.</li>
 <li>Give accurate details, and keep your password private. You are responsible for activity on your account.</li>
-<li>You can close your account at any time. See <a href="/delete-account.html">Delete your account</a>, or contact us. This cannot be undone.</li>
+<li>You can close your account at any time from Account → Delete account, on the <a href="/delete-account.html">Delete your account</a> page, or by contacting us. This cannot be undone.</li>
 <li>We may suspend or close accounts that break these terms, place fake orders or misuse the service.</li>
 </ul>
 <h2>4. Prices, orders and payment</h2>
@@ -126,8 +126,8 @@ V.privacy=()=>page('privacy','Privacy Policy','What personal data ShopNip collec
 <li>Data on your device: until you clear it (see our <a href="/cookies">Cookie Notice</a>).</li>
 </ul>
 <h2>6. Deleting your account</h2>
-<p>You can ask us to delete your ShopNip account at any time, on the website or in the Google Play app. <b>This cannot be undone.</b> Once the account is deleted, you will not be able to sign in or get it back.</p>
-<p>There is no instant delete button in the app. Use the <a href="/delete-account.html">Delete your account</a> page, or contact us ${CONTACT()}, from the email address you use to sign in. We confirm by email once it is done, within 30 days.</p>
+<p>You can delete your ShopNip account at any time, on the website or in the ShopNip apps. <b>This cannot be undone.</b> Once the account is deleted, you will not be able to sign in or get it back.</p>
+<p>When you are signed in, open <a href="/account">Account</a> and choose <b>Delete account</b>. Type DELETE, then confirm. You can also use the <a href="/delete-account.html">Delete your account</a> page, or contact us ${CONTACT()}, from the email address you use to sign in.</p>
 <p><b>What we delete:</b> your account and sign-in details (name, email address, password); saved phone number, delivery addresses and location; your basket, saved items; and messages you sent to support.</p>
 <p><b>What we keep:</b> records of orders you placed, including proof-of-delivery photos where we have them, for up to 6 years where the law requires it for tax and accounting. These records are no longer linked to a sign-in account. Any unused ShopNip wallet credit is refunded to you when the account is deleted: to your original card where possible, otherwise by bank transfer.</p>
 <h2>7. Your rights</h2>
