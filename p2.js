@@ -5,7 +5,7 @@
 const Q=new URLSearchParams(location.search),MOCK=Q.get('mock')==='1';
 const DUP='This email already has an account: just sign in, and you can shop with it.';
 const fromAuth=/access_token=|type=signup/.test(location.hash);   // captured before supabase-js strips the hash
-const A={user:null,profile:null,shop:null,listings:[],catalog:null,tab:'login',msg:''};
+const A={user:null,profile:null,shop:null,listings:[],catalog:null,tab:'login',msg:'',delStep:0};
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.className='on';clearTimeout(t._h);t._h=setTimeout(()=>t.className='',2600)};
 const pct=(r,t)=>t>0?Math.round((r-t)/r*100):0;   // margin % of retail price
 async function catalog(){if(!A.catalog)A.catalog=await (await fetch('products.json')).json();return A.catalog}
@@ -14,7 +14,7 @@ async function catalog(){if(!A.catalog)A.catalog=await (await fetch('products.js
 const M={users:{},shops:[],listings:[]};
 const DB=MOCK?{
   async session(){if(M.user)return{user:M.user};if(localStorage.nb_mock_out)return null;const a=Q.get('as');return a&&a!=='none'?{user:{id:'u1',email:'owner@example.com',user_metadata:{loc:parseL(localStorage.nb_mock_acct_loc)}}}:null},
-  async signUp(e,p,role,name,loc){delete localStorage.nb_mock_out;if(Q.get('dup')===e)throw new Error('User already registered');if(loc)localStorage.nb_mock_acct_loc=JSON.stringify(loc);A.user=M.user={id:'u9',email:e,user_metadata:{loc}};M.name=name;return{}}, async signIn(e){delete localStorage.nb_mock_out;A.user=M.user={id:'u1',email:e,user_metadata:{loc:parseL(localStorage.nb_mock_acct_loc)}};return{}}, async signOut(){M.user=null;localStorage.nb_mock_out='1'},
+  async signUp(e,p,role,name,loc){delete localStorage.nb_mock_out;if(Q.get('dup')===e)throw new Error('User already registered');if(loc)localStorage.nb_mock_acct_loc=JSON.stringify(loc);A.user=M.user={id:'u9',email:e,user_metadata:{loc}};M.name=name;return{}}, async signIn(e){delete localStorage.nb_mock_out;A.user=M.user={id:'u1',email:e,user_metadata:{loc:parseL(localStorage.nb_mock_acct_loc)}};return{}}, async signOut(){M.user=null;localStorage.nb_mock_out='1'}, async deleteAccount(){M.user=null;localStorage.nb_mock_out='1'},
   async saveLoc(loc){localStorage.nb_mock_acct_loc=JSON.stringify(loc)},
   async profile(){if(M.user)return{role:M.user.id==='u1'&&!M.name?'owner':'shopper',full_name:M.name||''};return{role:Q.get('as')==='shopper'?'shopper':'owner',full_name:'Priya Shah'}},
   async myShop(){return M.shops.find(s=>s.owner_id===A.user?.id)||null},
@@ -33,6 +33,13 @@ const DB=MOCK?{
   async saveLoc(loc){const {error}=await sb.auth.updateUser({data:{loc}});if(error)throw error},
   async signIn(email,password){const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;return data},
   async signOut(){await sb.auth.signOut()},
+  async deleteAccount(){if(!sb||!sb.functions)throw new Error('Please sign in to delete your account');
+    const {data,error}=await sb.functions.invoke('delete-account',{body:{confirm:'DELETE'}});
+    if(error){let msg=error.message||'Could not delete the account';try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(_){}
+      throw new Error(msg)}
+    if(data&&data.error)throw new Error(data.error);
+    try{await sb.auth.signOut()}catch(_){}
+    return data||{}},
   async profile(){const {data}=await sb.from('profiles').select('role,full_name').eq('id',A.user.id).maybeSingle();return data||{role:A.user.user_metadata?.role||'shopper'}},
   async myShop(){const {data,error}=await sb.from('shops').select('*').eq('owner_id',A.user.id).maybeSingle();if(error)throw error;return data},
   async listings(){const {data,error}=await sb.from('shop_listings').select('*').eq('shop_id',A.shop.id).order('updated_at',{ascending:false});if(error)throw error;return data},
@@ -150,7 +157,13 @@ V.account=function(){
    ${regularsAccountHTML()}
    ${owner?`<div class="shopc"><div><b>Your shop</b><small>${A.shop?esc(A.shop.name)+' · '+statusLabel(A.shop.status):'Manage your shop on ShopNip'}</small></div><a class="btn" href="${dash}" target="_blank" rel="noopener">Go to my shop dashboard</a></div>`:''}
    <button class="btn ghost full" data-act="logout" style="margin-top:16px">Log out</button>
-   <p class="foot"><a href="/delete-account.html">Delete your account</a> — this cannot be undone</p>
+   ${A.delStep?`<div class="panel" id="delacc" style="margin-top:16px;border-color:#fecaca">
+    <h3 class="ft">Delete account</h3>
+    <p class="hint">This permanently deletes your ShopNip sign-in, saved address and personal details. Order records the law requires us to keep are anonymised. This cannot be undone.</p>
+    <label class="fl"><span>Type DELETE to confirm</span><input id="del_confirm" autocomplete="off" spellcheck="false" placeholder="DELETE"></label>
+    <button class="btn full" data-act="delgo" style="background:#b91c1c;margin-top:12px">Permanently delete my account</button>
+    <button type="button" class="btn ghost full" data-act="delcancel" style="margin-top:8px">Cancel</button>
+   </div>`:`<p class="foot"><button type="button" class="sn-link-btn" data-act="delask">Delete account</button> · this cannot be undone</p>`}
    ${owner?'':`<p class="foot">Own a shop? <a href="${land}">Sell on ShopNip</a></p>`}</section>`};
 const statusLabel=s=>({pending:'Pending approval',approved:'Live',rejected:'Not approved',suspended:'Suspended'}[s]||s);
 V.register=function(){
@@ -278,7 +291,13 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
     navigator.geolocation.getCurrentPosition(p=>{const i=document.querySelector('#s_pc');if(i){i.dataset.lat=p.coords.latitude;i.dataset.lng=p.coords.longitude;i.dataset.src='device'}const ok=document.querySelector('#s_hereok');if(ok)ok.textContent='Precise location saved. Submit the form to keep it.';toast('Precise location ready to save')},()=>toast('We could not get this device’s location. The postcode centre will be used.'));return}
   if(a==='tab'){A.tab=val;A.msg='';return route('account')}
   if(a==='go')return go(val);
-  if(a==='logout'){await DB.signOut();try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;toast('Logged out');return route('account')}
+  if(a==='logout'){await DB.signOut();try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;A.delStep=0;toast('Logged out');return route('account')}
+  if(a==='delask'){A.delStep=1;A.msg='';return route('account')}
+  if(a==='delcancel'){A.delStep=0;A.msg='';return route('account')}
+  if(a==='delgo'){const typed=(($('#del_confirm')||{}).value||'').trim();if(typed!=='DELETE'){toast('Type DELETE in capital letters to confirm');return}
+    if(!confirm('Delete your ShopNip account now? This cannot be undone.'))return;
+    return busy(el,async()=>{await DB.deleteAccount();try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}
+      A.user=null;A.shop=null;A.profile=null;A.regList=null;A.editDet=false;A.delStep=0;toast('Your account has been deleted');route('home')})}
   if(a==='viewshop'){location.hash='shop='+A.shop.id;return route('shop',A.shop.id)}
   if(a==='margin'){$('#marginbox').classList.toggle('hidden');return mprev()}
   if(a==='applymargin')return busy(el,async()=>{const r=marginRows();await DB.bulk(r.map(x=>x.l.id),r.map(x=>({retail_price:x.p})));r.forEach(x=>x.l.retail_price=x.p);toast(`Updated ${r.length} prices`);render()});

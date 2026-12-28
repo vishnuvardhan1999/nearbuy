@@ -6,3 +6,9 @@ docs
 *.md
 *.bak
 *.test.js
+ios
+mobile
+node_modules
+codemagic.yaml
+IOS-SUBMIT.md
+.gitignore
