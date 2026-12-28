@@ -22,9 +22,13 @@ workflows:
       - name: Set up keychain
         script: keychain initialize
       - name: Install npm dependencies
-        script: npm ci
+        script: |
+          cd mobile
+          npm ci
       - name: Sync Capacitor iOS
-        script: npx cap sync ios
+        script: |
+          cd mobile
+          npx cap sync ios
       - name: Install CocoaPods
         script: |
           cd ios/App

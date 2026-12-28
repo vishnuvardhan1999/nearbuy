@@ -77,6 +77,7 @@ If the integration name is different, change `integrations.app_store_connect` in
 ## Local notes
 
 - Capacitor config loads the live site, with in-app navigation allowed for `shopnip.co.uk`, `*.shopnip.co.uk`, `*.stripe.com` and `*.supabase.co`. Other links open in Safari.
+- Capacitor lives in `mobile/`, so the website root stays a static Vercel deploy.
 - iOS assets are generated from `icon-512.png` with splash background `#0b5f58`:
 
 ```bash

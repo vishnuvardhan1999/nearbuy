@@ -9,9 +9,6 @@ docs
 ios
 mobile
 node_modules
-package.json
-package-lock.json
-capacitor.config.json
 codemagic.yaml
 IOS-SUBMIT.md
 .gitignore

@@ -1,7 +1,7 @@
 {
   "appId": "uk.co.shopnip.app",
   "appName": "ShopNip",
-  "webDir": "mobile/www",
+  "webDir": "www",
   "backgroundColor": "#0b5f58",
   "appendUserAgent": "ShopNipApp",
   "server": {
@@ -15,6 +15,7 @@
     ]
   },
   "ios": {
+    "path": "../ios",
     "contentInset": "automatic",
     "preferredContentMode": "mobile",
     "scheme": "App",
