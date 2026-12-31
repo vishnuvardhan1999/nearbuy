@@ -2,7 +2,7 @@
 /* v142: privacy. Same clearing as the shop site (boot.js is not loaded on seller.html). */
 (function(){
   if(window.clearUserLocalState)return;
-  var KEEP=/^(nb_uid|nb_r|nb_seller_sound|nb_alerts|nb_inst_x|nb_visits|nb_src|nb_subs|nb_ninja)$/;
+  var KEEP=/^(nb_uid|nb_r|nb_seller_sound|nb_alerts|nb_inst_x|nb_visits|nb_src|nb_subs|nb_ninja|nb_device_id|nb_android_app)$/;
   function drop(store){try{Object.keys(store).forEach(function(k){if(/^nb_/.test(k)&&!KEEP.test(k)&&!/^nb_mock/i.test(k))store.removeItem(k)})}catch(e){}}
   window.clearUserLocalState=function(){drop(localStorage);drop(sessionStorage)};
   function sessionUid(){try{var ks=Object.keys(localStorage);for(var i=0;i<ks.length;i++){if(!/^sb-.*-auth-token$/.test(ks[i]))continue;var v=JSON.parse(localStorage.getItem(ks[i])||'null');if(v&&v.user&&v.user.id)return v.user.id}}catch(e){}return null}
@@ -872,6 +872,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.gdeal
   if(t.dataset.up&&t.files[0]){const f=t.files[0];if(f.size>5e6)return toast('Image must be under 5MB');try{toast('Uploading…');const url=await API.upload(f,t.dataset.up),k=t.dataset.up+'_url';const s=await API.saveShop({id:D.shop.id,[k]:url});D.shop={...D.shop,...s,[k]:url};toast('Image updated');rerender()}catch(er){toast(er.message||'Upload failed')}}});
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id==='authf'||f.hasAttribute('data-authf')){e.preventDefault();const F=new FormData(f),su=f.dataset.mode==='signup',b=f.querySelector('button');b.disabled=true;b.textContent='Please wait…';D.ui.busy=true;D.ui.amsg='';
    try{const email=F.get('email').trim(),pw=F.get('pw');if(su){const w=(F.get('want')||'').trim();try{if(w)localStorage.nb_want=w;else delete localStorage.nb_want}catch(_){}}const r=su?await API.signUp(email,pw,(F.get('name')||'').trim()):await API.signIn(email,pw);
+    if(su){try{window.nbTrackSignUp&&nbTrackSignUp()}catch(_){}}
     if(su&&!r.session){D.ui.busy=false;D.ui.aok=true;D.ui.amsg='Check your email and tap the link to confirm. It brings you back here to register your shop.';location.hash='login';render();return}
     await load();
     if(!su&&!D.shop&&!(await isAdmin())){try{await API.signOut()}catch(_){}try{window.clearUserLocalState&&clearUserLocalState();localStorage.setItem('nb_uid','guest')}catch(_){}

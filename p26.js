@@ -9,7 +9,7 @@ const CONTACT=()=>`through the <a href="/contact">Contact page</a> or by emailin
 const PRODUCT='ShopNip is a Suman Bros product, built by NuvonHub';
 const OP='ShopNip is a service operated by Suman Bros (Wholesale) Limited';
 const COINFO='Suman Bros (Wholesale) Limited is registered in England and Wales, company number 01802958. Registered address: Crown House, Otterspool Way, Watford WD25 8HL, United Kingdom. VAT number: GB 923 290 828. Telephone: 01923 200900';
-const UPD='Last updated 21 November 2026';
+const UPD='Last updated 31 December 2026';
 const LINKS=k=>`<nav class="lglinks" aria-label="Legal pages">${[['terms','Terms of Use'],['privacy','Privacy Policy'],['seller-terms','Seller Terms'],['cookies','Cookie Notice']].map(([h,l])=>`<a href="/${h}"${h===k?' aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 const page=(k,title,intro,body)=>`<article class="info legal"><div class="ih"><div class="tag">Legal</div><h1>${title}</h1><p>${intro}</p></div>
  <p class="lupd">${UPD}</p>${LINKS(k)}${body}
@@ -204,12 +204,13 @@ V.cookies=()=>{const rows=[
  ['nb_pc, nb_me, nb_r, nb_loc:last (and similar nb_loc keys)','Your postcode, map position and distance radius, used to show nearby shops and check delivery','Until you change or clear it'],
  ['nb_contact:…','Your name, phone and delivery address, to pre-fill checkout','Until you clear it or sign out'],
  ['nb_ninja','Whether the ShopNip ninja animation is on or off','Until you change the toggle or clear it'],
+ ['nb_device_id','A random ID for this browser or app install, used to count installs and launches','Until you clear it'],
  ['sb-…-auth-token','Keeps you signed in (set by Supabase, our login provider)','Until you sign out'],
  ['nb_recent','Recently viewed and searched items, shown back to you','Until you clear it'],
  ['nb_notify','Items you asked to be told about when a nearby shop stocks them','Until you clear it'],
  ['nb_subs','Remembers that you signed up for deal emails on this browser','Until you clear it'],
  ['nb_src','How you arrived at ShopNip (for example a campaign link), used only if you later create an account','Up to 90 days, or until you clear it'],
- ['nb_visits, nb_inst_x','How often you have opened the site, and whether you dismissed the “add to Home Screen” prompt','Until you clear it, or the prompt dismissal expiry'],
+ ['nb_visits','How often you have opened the site','Until you clear it'],
  ['nb_rate_skip','Order ratings you chose to skip, so we don\u2019t ask again','Until you clear it'],
  ['nb_want, nb_partner_code, nb_markup, nb_desk, nb_rel, nb_social_v1','Seller or shop tools (for example a partner code, support desk cases, or display settings)','Until you clear them — these are for shop accounts, not everyday shopping'],
  ['nb_uk_ip_dismiss','Remembers that you dismissed the UK-availability message','Until you clear it'],
@@ -219,7 +220,8 @@ V.cookies=()=>{const rows=[
  return page('cookies','Cookie Notice','How ShopNip uses cookies and similar storage on your device, and when we need your consent.',`
 <h2>The short version</h2>
 <p>ShopNip doesn't use advertising or third-party analytics cookies. Almost everything we store is in your browser's <b>local storage</b> (or session storage), which works like a cookie, so that the site can do what you asked — for example keep your basket, remember your postcode, or keep you signed in.</p>
-<p>Storage that is <b>strictly necessary</b> for a service you request (your basket, login, checkout details, postcode and the service worker that makes the site work) does not need prior consent under UK cookie law (the Privacy and Electronic Communications Regulations). Optional preferences, such as turning the ninja animation off (<code>nb_ninja</code>) or dismissing the install prompt, are also stored on your device so we can remember your choice. You can change or clear them at any time.</p>
+<p>Storage that is <b>strictly necessary</b> for a service you request (your basket, login, checkout details, postcode and the service worker that makes the site work) does not need prior consent under UK cookie law (the Privacy and Electronic Communications Regulations). Optional preferences, such as turning the ninja animation off (<code>nb_ninja</code>), are also stored on your device so we can remember your choice. You can change or clear them at any time.</p>
+<p>We also keep a random install ID on your device (<code>nb_device_id</code>) so we can see how many people have installed or opened ShopNip, and whether they later signed in. It is not used for advertising.</p>
 <p>If we ever add optional advertising or analytics cookies, we will ask for your consent first, and you will be able to say no.</p>
 <h2>What we store</h2>
 <table class="ltbl"><thead><tr><th>Name</th><th>What it's for</th><th>How long</th></tr></thead><tbody>${rows.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>

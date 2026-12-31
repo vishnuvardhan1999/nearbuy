@@ -87,7 +87,7 @@ const API=MOCK?{
   async serverAdmin(){return Q.get('as')!=='other'},
   async signInPassword(e){if(!isAdminEmail(e))throw new Error('This account is not an admin.');return{user:{email:e}}},async signInOtp(){},async signOut(){},
   async shops(){return M.shops.map(s=>({...s}))},async profiles(){return []},async feeRecords(){return []},async listingStats(){return M.L.map(l=>({shop_id:l.shop_id,active:l.active,stock:l.stock}))},
-  async orders(){return M.O},async promos(){return M.promos.map(p=>({...p}))},async subscribers(){return M.subs},async tradeEmails(){return M.wo.map(w=>({trade_email:w.trade_email}))},
+  async orders(){return M.O},async promos(){return M.promos.map(p=>({...p}))},async subscribers(){return M.subs},async installs(){return M.installs||[]},async tradeEmails(){return M.wo.map(w=>({trade_email:w.trade_email}))},
   async wholesaleFor(email){return M.wo.filter(w=>w.trade_email.toLowerCase()===String(email||'').toLowerCase())},async stats(){return{customers:M.customers,owners:M.shops.length}},
   async setDelivery(id,options){M.shops.find(s=>s.id===id).delivery_options=options},
   async setShopStatus(id,status,reason,options){Object.assign(M.shops.find(s=>s.id===id),{...(options?{delivery_options:options}:{}),status,active:status==='approved',status_reason:reason||null,approved_at:status==='approved'?new Date().toISOString():null});return{reasonSaved:true}},
@@ -126,6 +126,7 @@ const API=MOCK?{
     data.forEach(o=>o.order_events?.sort((a,b)=>a.at<b.at?-1:1));return data},
   async promos(){const {data,error}=await sb.from('promotions').select('*').order('priority',{ascending:false}).order('created_at',{ascending:false});if(error)throw error;return data},
   async subscribers(){const [r1,r2]=await Promise.all([sb.from('subscribers').select('id,email,postcode,source,created_at').order('created_at',{ascending:false}).limit(5000),sb.from('newsletter_subscribers').select('id,email,postcode,source,created_at').order('created_at',{ascending:false}).limit(5000)]);if(r1.error&&r2.error)throw r1.error;const rows=[...(r2.data||[]).map(x=>({...x,source:x.source||'homepage-newsletter'})),...(r1.data||[])];const seen=new Set();return rows.sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).filter(x=>{const k=String(x.email||'').trim().toLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true})},
+  async installs(){const {data,error}=await sb.from('app_installs').select('id,device_id,platform,app_version,user_id,first_seen,last_seen,launch_count').order('last_seen',{ascending:false}).limit(5000);if(error)throw error;return data||[]},
   async tradeEmails(){const {data,error}=await sb.from('wholesale_orders').select('trade_email').limit(20000);if(error)throw error;return data},
   async wholesaleFor(email){if(!email)return[];const {data,error}=await sb.from('wholesale_orders').select('order_ref,sku,qty,shipped_at,imported_at,shop_id,trade_email').ilike('trade_email',likeEsc(email)).order('imported_at',{ascending:false}).limit(50);if(error)throw error;return data},
   async stats(){const {data,error}=await sb.rpc('admin_stats');if(error)return null;return data},   // provided by migration_006_admin.sql (optional)
@@ -171,15 +172,15 @@ const API=MOCK?{
 };
 
 // =================== state ===================
-const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],breqs:[],cats:[],subs:[],trade:new Set(),stats:null,
-  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',pf:'all',subq:'',drawer:null,promo:null,decide:null,wo:null}};
-const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],categories:['Categories','tag'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],settings:['Settings','cog']};
+const ST={user:null,ok:false,authMsg:'',authMode:'password',loaded:false,err:{},shops:[],profiles:[],feeRecords:[],ls:[],orders:[],promos:[],breqs:[],cats:[],subs:[],installs:[],trade:new Set(),stats:null,
+  imp:null,ui:{ost:null,af:'pending',aq:'',sq:'',sf:'all',bf:'all',bq:'',oq:'',os:'all',osh:'all',ofu:'all',orng:'30',pq:'',pf:'all',subq:'',instq:'',drawer:null,promo:null,decide:null,wo:null}};
+const PAGES={overview:['Overview','grid'],billing:['Monthly charges','pound'],approvals:['Seller approvals','shield'],shops:['Shops','store'],orders:['All orders','bag'],import:['Import wholesale orders','dl'],categories:['Categories','tag'],promotions:['Promotions & ads','mega'],subscribers:['Subscribers','mail'],installs:['App installs','users'],settings:['Settings','cog']};
 const page=()=>{const h=location.hash.slice(1);return PAGES[h]?h:'overview'};
 const shopById=id=>ST.shops.find(s=>s.id===id);
 const tradeOK=s=>!!s.bluepark_customer_email&&ST.trade.has(s.bluepark_customer_email.toLowerCase().trim());
 function estFee(o){if(!o||o.fulfilment!=='delivery'||DEAD.includes(o.status))return 0;if(typeof window.NBAdmin?.sellingFeeOf==='function')return window.NBAdmin.sellingFeeOf(o);const s=shopById(o.shop_id);return Math.round((+(o.subtotal||0))*(s&&tradeOK(s)?5:10))/100}
 async function loadAll(){const run=async(k,fn)=>{try{ST[k]=await fn();delete ST.err[k]}catch(e){ST.err[k]=e.message||String(e);console.warn('load '+k+':',ST.err[k])}};
-  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('breqs',API.bannerRequests),run('cats',API.categories),run('subs',API.subscribers),
+  await Promise.all([run('shops',API.shops),run('profiles',API.profiles),run('feeRecords',API.feeRecords),run('ls',API.listingStats),run('orders',API.orders),run('promos',API.promos),run('breqs',API.bannerRequests),run('cats',API.categories),run('subs',API.subscribers),run('installs',API.installs),
     run('trade',async()=>new Set((await API.tradeEmails()).map(w=>String(w.trade_email||'').toLowerCase().trim()))),run('stats',API.stats)]);
   if(!(ST.trade instanceof Set))ST.trade=new Set();ST.loaded=true}
 
@@ -212,7 +213,7 @@ const pending=()=>ST.shops.filter(s=>s.status==='pending').length;
 function shell(){const p=page(),[title]=PAGES[p],u=ST.user;
   const nav=(k)=>{const [l,i]=PAGES[k];const n=k==='approvals'?pending():k==='support'?(+window.NBAdmin?.supportUnread?.()||0):0;return `<a href="#${k}" class="${p===k?'on':''}">${svg(i)}${l}${n?`<em>${n}</em>`:''}</a>`};
   return `<div class="L"><aside class="side" id="side"><a class="brand" href="#overview"><span class="mark">S</span><span>Shop<b>Nip</b></span><small>Admin</small></a>
-   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','billing','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Catalogue</div>${nav('categories')}<div class="grp">Growth</div>${['promotions','subscribers'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
+   <nav aria-label="Admin sections"><div class="grp">Marketplace</div>${['overview','billing','approvals','shops','orders','support','import','partners'].filter(k=>PAGES[k]).map(nav).join('')}<div class="grp">Catalogue</div>${nav('categories')}<div class="grp">Growth</div>${['promotions','subscribers','installs'].map(nav).join('')}<div class="grp">System</div>${nav('settings')}</nav>
    <div class="me"><span class="av">${esc((u.email||'?')[0].toUpperCase())}</span><div><b>Administrator</b><small>${esc(u.email)}</small></div><button data-a="logout" title="Sign out" aria-label="Sign out">${svg('out')}</button></div></aside>
    <div class="scrim" data-a="menu"></div>
    <div class="main"><header class="top"><button class="ib menu-b" data-a="menu" aria-label="Open menu">${svg('menu')}</button><h1>${esc(title)}</h1>
@@ -517,6 +518,22 @@ V.subscribers=()=>{if(ST.err.subs)return `<div class="ph"><div><h2>Subscribers</
   <div class="tools"><label class="srch">${svg('search')}<input id="subq" placeholder="Search email or postcode" value="${esc(ST.ui.subq)}"></label></div>
   <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Email</th><th>Postcode</th><th>Source</th><th>Subscribed</th></tr></thead><tbody>${A.slice(0,500).map(s=>`<tr><td class="first"><b>${esc(s.email)}</b></td><td data-l="Postcode" class="mut">${esc(s.postcode||'–')}</td><td data-l="Source"><span class="chip">${esc(s.source||'–')}</span></td><td data-l="Subscribed" class="mut nowrap">${fmtDT(s.created_at)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${svg('mail')}<b>No subscribers yet</b></div>`}</div>`};
 
+// ---------- app installs ----------
+V.installs=()=>{if(ST.err.installs)return `<div class="ph"><div><h2>App installs</h2></div></div><div class="msg err">${esc(ST.err.installs)}</div><div class="card ph-card"><p class="mut">Installs are readable only by admins after <code>supabase/migrations/20261231120000_app_installs.sql</code> has been run.</p></div>`;
+  const rows=ST.installs||[],q=(ST.ui.instq||'').toLowerCase();
+  const emailOf=id=>{const p=(ST.profiles||[]).find(x=>x.id===id);return p?(p.email||p.full_name||id):id};
+  const A=rows.filter(r=>!q||[r.device_id,r.platform,r.app_version,r.user_id,emailOf(r.user_id)].join(' ').toLowerCase().includes(q));
+  const week=rows.filter(r=>Date.parse(r.last_seen)>=Date.now()-7*864e5).length;
+  const signed=rows.filter(r=>r.user_id).length;
+  const by=p=>rows.filter(r=>r.platform===p).length;
+  return `<div class="ph"><div><h2>App installs</h2><p>Devices that have opened ShopNip, who is still active, and who signed in.</p></div><div class="acts"><button class="btn ghost" data-a="csv-installs">${svg('dl')}Export CSV</button></div></div>
+  <div class="kpis"><div class="card kpi"><div class="lb"><i>${svg('users')}</i>Installs</div><div class="v">${rows.length}</div><div class="s">Unique devices</div></div>
+   <div class="card kpi c"><div class="lb"><i>${svg('clock')}</i>Active 7 days</div><div class="v">${week}</div><div class="s">Opened in the last week</div></div>
+   <div class="card kpi"><div class="lb"><i>${svg('check')}</i>Signed in</div><div class="v">${signed}</div><div class="s">Linked to an account</div></div>
+   <div class="card kpi c"><div class="lb"><i>${svg('grid')}</i>Platforms</div><div class="s" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip">web · ${by('web')}</span><span class="chip">android · ${by('android')}</span><span class="chip">ios · ${by('ios')}</span></div></div></div>
+  <div class="tools"><label class="srch">${svg('search')}<input id="instq" placeholder="Search device, platform or account" value="${esc(ST.ui.instq||'')}"></label></div>
+  <div class="card">${A.length?`<div class="tw"><table class="t resp"><thead><tr><th>Device</th><th>Platform</th><th>Account</th><th>Launches</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>${A.slice(0,500).map(r=>`<tr><td class="first"><b>${esc(String(r.device_id||'').slice(0,8))}…</b><div class="mut">${esc(r.app_version||'')}</div></td><td data-l="Platform"><span class="chip">${esc(r.platform||'–')}</span></td><td data-l="Account" class="mut">${r.user_id?esc(emailOf(r.user_id)):'Guest'}</td><td data-l="Launches">${(+r.launch_count||0).toLocaleString('en-GB')}</td><td data-l="First seen" class="mut nowrap">${fmtDT(r.first_seen)}</td><td data-l="Last seen" class="mut nowrap">${fmtDT(r.last_seen)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${svg('users')}<b>No installs recorded yet</b></div>`}</div>`};
+
 // ---------- settings (placeholder) ----------
 V.settings=()=>`<div class="ph"><div><h2>Settings</h2><p>Marketplace configuration. More controls are coming.</p></div></div>
   <div class="setg"><div class="card ph-card"><h3>Admin access</h3><p class="mut">Admins are the emails in this site’s <code>config.js</code> (ADMIN_EMAILS) <b>and</b> the <code>admins</code> table in Supabase. The database check is what protects data.</p><div class="mini">${ADMINS.map(e=>`<div class="r"><span class="lg">${esc(e[0].toUpperCase())}</span><div><b>${esc(e)}</b><small>Administrator</small></div></div>`).join('')}</div></div>
@@ -686,8 +703,9 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-stop],inp
   if(a==='csv-orders')return csv('shopnip-orders',[['order','shop','customer','email','phone','fulfilment','postcode','status','subtotal','delivery_fee','total','created_at'],...filteredOrders().map(o=>[o.order_number,shopById(o.shop_id)?.name,o.customer_name,o.customer_email,o.customer_phone,o.fulfilment,o.delivery_postcode,o.status,o.subtotal,o.delivery_fee,o.total,o.created_at])]);
   if(a==='csv-shops')return csv('shopnip-shops',[['id','name','status','wholesale_email','address','postcode','phone','created_at','approved_at','direct_debit'],...ST.shops.map(s=>[s.id,s.name,s.status,s.bluepark_customer_email,s.address,s.postcode,s.phone,s.created_at,s.approved_at,s.dd_status||'none'])]);
   if(a==='csv-billing')return csv('shopnip-monthly-charges',[['shop','shop_status','owner_name','owner_email','charge_status','method','last_paid','next_or_trial_end','stripe_payouts_ready'],...ST.shops.map(s=>{const o=ownerOf(s),c=chargeInfo(s);return[s.name,s.status,o.name,o.email,c.label,c.method,c.lastPaid||'',c.nextDate||'',s.stripe_charges_enabled?'yes':'no']})]);
-  if(a==='csv-subs')return csv('shopnip-subscribers',[['email','postcode','source','created_at'],...ST.subs.map(s=>[s.email,s.postcode,s.source,s.created_at])])});
-document.addEventListener('input',e=>{const t=e.target,m={aq:'aq',sq:'sq',bq:'bq',oq:'oq',pq:'pq',subq:'subq'};if(m[t.id]){ST.ui[m[t.id]]=t.value;clearTimeout(render._t);render._t=setTimeout(render,120)}});
+  if(a==='csv-subs')return csv('shopnip-subscribers',[['email','postcode','source','created_at'],...ST.subs.map(s=>[s.email,s.postcode,s.source,s.created_at])]);
+  if(a==='csv-installs')return csv('shopnip-app-installs',[['device_id','platform','app_version','user_id','first_seen','last_seen','launch_count'],...(ST.installs||[]).map(r=>[r.device_id,r.platform,r.app_version,r.user_id,r.first_seen,r.last_seen,r.launch_count])])});
+document.addEventListener('input',e=>{const t=e.target,m={aq:'aq',sq:'sq',bq:'bq',oq:'oq',pq:'pq',subq:'subq',instq:'instq'};if(m[t.id]){ST.ui[m[t.id]]=t.value;clearTimeout(render._t);render._t=setTimeout(render,120)}});
 document.addEventListener('change',async e=>{const t=e.target;if(['sf','orng','os','osh','ofu'].includes(t.id)){ST.ui[t.id]=t.value;render()}
   if(t.id==='impfile'&&t.files[0]){const f=t.files[0];if(f.size>50e6){toast('File too large (50 MB max)');return}impLoad(NBI.decode(await f.arrayBuffer()),f.name);return}
   if(t.id==='ostsel'){ST.ui.ostPick=t.value;return}
