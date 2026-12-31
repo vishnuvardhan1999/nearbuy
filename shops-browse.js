@@ -220,7 +220,11 @@ function view(){
 const base=V.shops;
 V.shops=function(...a){
   requestAnimationFrame(()=>{const h=document.querySelector('header.top'),sb=document.querySelector('.sb');if(h&&sb){const p=getComputedStyle(h).position;sb.style.setProperty('--hh',(p==='sticky'||p==='fixed'?h.offsetHeight:0)+'px')}});
-  try{return view()}catch(e){console.error(e);return base.apply(this,a)}
+  try{
+    let next=view();
+    if(!/\bclass="(?:sf|foot|sn-foot)"/.test(next)&&typeof foot==='function')next+=foot();
+    return next;
+  }catch(e){console.error(e);return base.apply(this,a)}
 };
 
 function repaint(keepFocus){

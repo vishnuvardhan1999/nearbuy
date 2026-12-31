@@ -1,7 +1,7 @@
 /* ShopNip install and usage tracking. Never blocks or breaks startup. */
 (()=>{
 const KEY='nb_device_id';
-const APP_VERSION='185';
+const APP_VERSION='186';
 let opened=false;
 
 function deviceId(){
