@@ -267,6 +267,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
   if(f.dataset.form==='signup')return busy(btn,async()=>{const role='shopper';let r,loc=null;
     if(f.querySelector('#f_pc')){const g=await lookupPostcode(v('f_pc')).catch(()=>{throw new Error('We could not find that UK postcode. Please check it and try again.')});loc={pc:g.pc,lat:g.lat,lng:g.lng}}
     try{r=await DB.signUp(v('f_email'),v('f_pw'),role,v('f_name'),loc)}catch(err){if(/already (registered|exists)|already has an account/i.test(err.message)){A.tab='login';A.msg=DUP;route('account');setTimeout(()=>{const i=document.querySelector('#f_email');if(i)i.value=v('f_email')||''});return}throw err}
+    try{window.nbTrackSignUp&&nbTrackSignUp()}catch(_){}
     // If Supabase 'Confirm email' is off, signUp returns a session: log straight in. Otherwise fall back to the email step.
     if(!MOCK&&!r.session){A.tab='login';A.msg='Check your email to confirm your account, then log in.';return route('account')}
     await refresh();if(MOCK)A.profile={role,full_name:v('f_name')};A.authPage=false;route(window.P3&&P3.after?'account':'shops');toast('Welcome to ShopNip')});

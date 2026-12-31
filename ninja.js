@@ -1,9 +1,10 @@
 /* ShopNip · ninja helper. Picks up an item, stows it, and runs it to the basket (~2.2s); peeks in while idle.
    Mask stays on. Transform/opacity only, pointer-events none. Basket count updates in saveB first. */
 (()=>{
+const NINJA_ENABLED=false; /* owner: keep the ninja hiding */
 const KEY='nb_ninja';
 const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wanted=()=>localStorage[KEY]!=='0';
+const wanted=()=>NINJA_ENABLED&&localStorage[KEY]!=='0';
 const on=()=>wanted()&&!reduced();
 
 const SVG=`<svg class="nj-svg" viewBox="0 0 80 80" aria-hidden="true">
@@ -202,6 +203,7 @@ function mark(from,p){
 }
 
 function ensure(){
+  if(!NINJA_ENABLED)return null;
   if(root&&document.body.contains(root))return root;
   root=document.createElement('div');
   root.id='nb-ninja';root.className='nj';root.setAttribute('aria-hidden','true');
@@ -352,7 +354,7 @@ async function runToBasket(from){
 }
 
 function play(from){
-  if(!from||!wanted())return false;
+  if(!NINJA_ENABLED||!from||!wanted())return false;
   if(reduced())return false;
   const snap=mark(from);
   if(!snap._ok)return false;
@@ -363,8 +365,9 @@ function play(from){
 }
 
 async function idlePeek(){
-  if(document.hidden||busy||!on()){scheduleIdle();return}
+  if(!NINJA_ENABLED||document.hidden||busy||!on()){scheduleIdle();return}
   const n=ensure();
+  if(!n)return;
   const start=restPos();
   const y=start.y;
   n.getAnimations().forEach(a=>a.cancel());
@@ -406,7 +409,7 @@ function toggleRow(){return '';}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-ninja-toggle]');if(!t)return;e.preventDefault();set(!wanted())});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(idleT);if(root&&!busy){root.getAnimations().forEach(a=>a.cancel());hide()}}else scheduleIdle()});
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleIdle,{once:true});else scheduleIdle();
+if(NINJA_ENABLED){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleIdle,{once:true});else scheduleIdle()}
 
 const st=document.createElement('style');st.id='ninja-css';st.textContent=`
 .nj{position:fixed;left:0;top:0;z-index:85;width:72px;height:72px;margin:-36px 0 0 -36px;pointer-events:none;opacity:0;will-change:transform,opacity}
@@ -528,11 +531,13 @@ const st=document.createElement('style');st.id='ninja-css';st.textContent=`
 .si [data-ninja-toggle]{margin:16px 0 28px}
 @media (prefers-reduced-motion:reduce){.nj{display:none!important}}
 `;
-document.head.appendChild(st);
+if(NINJA_ENABLED)document.head.appendChild(st);
 
 function pose(){
+  if(!NINJA_ENABLED)return null;
   clearTimeout(idleT);busy=1;
   const n=ensure();
+  if(!n)return null;
   n.getAnimations().forEach(a=>a.cancel());
   n.className='nj is-pose slung';
   n.style.opacity='1';
