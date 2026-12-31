@@ -37,6 +37,7 @@ V.home=function(){
    +(WERR?'<p class="wl-err" role="alert">'+escA(WERR)+'</p>':'')
    +'</form>'
    +'<ul class="wl-trust" aria-label="Why ShopNip"><li>'+tick+'30-min collect</li><li>'+tick+'Same-day delivery</li><li>'+tick+'Local prices</li></ul>'
+   +(window.NBBadges?NBBadges.html({where:'home'}):'')
    +'</div>'
    +'<a class="wl-cue" href="#wl-more" aria-label="See more"><span></span></a>'
    +'</div>'

@@ -474,6 +474,7 @@ function snFooter(){
         <a href="/terms" data-t="terms">Terms of Use</a>
       </div>
     </div>
+    ${window.NBBadges?NBBadges.html({where:'footer'}):''}
     <div class="sn-foot-bot">
       <span>&copy; ${new Date().getFullYear()} ShopNip &middot; Supporting UK independent local shops</span>
       <span>Secure payments powered by Stripe</span>

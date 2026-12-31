@@ -5,14 +5,15 @@ function col(t,links){return '<div class="sf-col"><h2>'+t+'</h2><ul>'+links.map(
   var go=window.NB_SPA&&/^\/(?!seller)/.test(l[1])&&l[1].indexOf('#')<0?' data-go="'+l[1]+'"':'';
   return '<li><a href="'+l[1]+'"'+go+(l[2]?' '+l[2]:'')+'>'+esc(l[0])+'</a></li>';
 }).join('')+'</ul></div>'}
-function html(){
+function html(opts){
   var sell=window.SELLER_URL?SELLER_URL('login'):'/seller.html#login';
   var reg=window.SELLER_URL?SELLER_URL('register'):'/seller.html#register';
+  var badges=(!opts||!opts.seller)&&window.NBBadges?NBBadges.html({where:'footer'}):'';
   return '<footer class="sf" role="contentinfo"><div class="sf-in">'+
    col('Shop',[['All products','/products'],['Local shops','/#shops'],['Categories','/products']])+
    col('For shops',[['Seller login',sell],['Register your shop',reg]])+
    col('Help & Legal',[['Contact','mailto:sales@sumanbros.com'],['Privacy','/privacy'],['Terms','/terms'],['Refunds','/faq']])+
-   '</div><div class="sf-bar"><span>© 2026 ShopNip · Operated by Suman Bros (Wholesale) Limited, Watford, UK</span><span class="sf-pay">Payments secured by Stripe</span></div></footer>'}
+   '</div>'+badges+'<div class="sf-bar"><span>© 2026 ShopNip · Operated by Suman Bros (Wholesale) Limited, Watford, UK</span><span class="sf-pay">Payments secured by Stripe</span></div></footer>'}
 var css=document.createElement('style');css.textContent=
 '.sf{background:#fff;color:#374151;margin-top:32px;border-top:1px solid #e5e7eb;font:inherit;font-size:14px}'+
 '.sf a{color:#374151;text-decoration:none}.sf a:hover{color:#0f766e;text-decoration:underline}'+
