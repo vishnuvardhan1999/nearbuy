@@ -350,15 +350,13 @@
     </button>`;
   }
   function injectHomeMic() {
-    if (!canMic()) return;
-    const welcome = document.querySelector('.wl-in');
-    if (welcome && !welcome.querySelector('.sa-home')) {
-      const form = welcome.querySelector('.wl-form');
-      if (form) form.insertAdjacentHTML('afterend', homeMicHTML());
+    if (document.documentElement.classList.contains('is-welcome')) {
+      document.querySelectorAll('.wl-in .sa-home').forEach((el) => el.remove());
+      return;
     }
-    const shops = document.querySelector('.sn-shops-only, .sn-shops-sec, #shops');
+    if (!canMic()) return;
     const host = document.querySelector('.sn-shops-only') || document.getElementById('view');
-    if (host && (location.pathname.replace(/\/+$/, '') === '/shops' || (window.cur && cur[0] === 'shops'))) {
+    if (host && (location.pathname.replace(/\/+$/, '') === '/shops' || (typeof cur !== 'undefined' && cur && cur[0] === 'shops'))) {
       if (!host.querySelector('.sa-home')) {
         const h = host.querySelector('.sn-h, h1, .sn-shops-sec');
         if (h) h.insertAdjacentHTML('beforebegin', homeMicHTML());

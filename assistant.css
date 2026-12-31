@@ -87,11 +87,10 @@
 .sa-home-mic svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.9}
 .sa-home b{display:block;font-size:15px;color:var(--sa-txt);letter-spacing:-.02em}
 .sa-home small{display:block;margin-top:2px;font-size:13px;color:var(--sa-mut);font-weight:500}
-html.is-welcome .sa-home{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);box-shadow:none;color:#fff}
-html.is-welcome .sa-home b,html.is-welcome .sa-home small{color:#fff}
-html.is-welcome .sa-home small{opacity:.86}
-html.is-welcome #nbchat,html.is-welcome .sa-fab{display:flex!important}
-html.is-welcome .sa-win{display:flex}
+html.is-welcome .sa-home,
+html.is-welcome #nbchat,
+html.is-welcome .sa-fab,
+html.is-welcome .sa-hint{display:none!important}
 
 @media(max-width:767px){
   .sa-fab{bottom:calc(78px + env(safe-area-inset-bottom));right:14px;padding:10px}
