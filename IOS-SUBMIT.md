@@ -42,6 +42,7 @@ Declare data linked to the user, used for App Functionality:
 
 - Contact info: name, email, phone, delivery address
 - Location: coarse/precise location, only when the user asks to find nearby shops
+- Microphone / speech: used only when the shopper taps the mic to shop by voice. The native speech plugin works after a new iOS build is submitted.
 - User content: photos the shop or customer uploads, support messages
 - Identifiers: user ID
 - Purchases: order history
@@ -53,7 +54,7 @@ Tracking: No. The website uses Google Analytics on the live site; answer the ATT
 
 Paste something like:
 
-> ShopNip is a local marketplace for independent UK shops. The iOS app loads https://www.shopnip.co.uk and adds native share, haptics, splash, status bar and safe-area handling.  
+> ShopNip is a local marketplace for independent UK shops. The iOS app loads https://www.shopnip.co.uk and adds native share, haptics, splash, status bar, safe-area handling, and speech recognition for shop-by-voice.  
 > Demo account: [add a shopper email and password].  
 > Account deletion: sign in → Account → Delete account → type DELETE → confirm.  
 > Location is requested only after the user taps to use their location. Camera is used for barcode scanning and photos.  
@@ -78,6 +79,7 @@ If the integration name is different, change `integrations.app_store_connect` in
 
 - Capacitor config loads the live site, with in-app navigation allowed for `shopnip.co.uk`, `*.shopnip.co.uk`, `*.stripe.com` and `*.supabase.co`. Other links open in Safari.
 - Capacitor lives in `mobile/`, so the website root stays a static Vercel deploy.
+- Shop by voice on iOS needs `@capacitor-community/speech-recognition` in the native build. The live website can ship first; the mic in the iOS app starts working only after a new iOS build is submitted. Until then the app falls back to typing.
 - iOS assets are generated from `icon-512.png` with splash background `#0b5f58`:
 
 ```bash

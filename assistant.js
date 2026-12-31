@@ -1,0 +1,715 @@
+/* ShopNip assistant: typed or spoken shopping, plus simple help.
+   Adds to the normal basket. Never places or pays an order. */
+(function () {
+  'use strict';
+  if (window.__NBAssist) return;
+  window.__NBAssist = true;
+
+  const TEAL = '#0b5f58';
+  const MUTE_KEY = 'nb_voice_mute';
+  const HINT_KEY = 'nb_assist_hint';
+  const DEV_KEY = 'nb_device_id';
+  const PARSE_MS = 2500;
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const gbp = (n) => '£' + (Number(n) || 0).toFixed(2);
+  const cfg = () => window.APP_CONFIG || {};
+  const Vox = () => window.NBVoice;
+
+  function ga(name, params) {
+    try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (_) {}
+  }
+  function deviceId() {
+    try {
+      let id = localStorage.getItem(DEV_KEY);
+      if (!id) { id = (crypto.randomUUID && crypto.randomUUID()) || ('d' + Date.now() + Math.random().toString(16).slice(2)); localStorage.setItem(DEV_KEY, id); }
+      return id;
+    } catch (_) { return 'anon'; }
+  }
+  function muted() { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } }
+  function setMuted(v) { try { localStorage.setItem(MUTE_KEY, v ? '1' : '0'); } catch (_) {} }
+
+  const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg>';
+  const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7z"/></svg>';
+  const MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7L7 10H4z"/><path d="m16 10 4 4M20 10l-4 4"/></svg>';
+  const SOUND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7L7 10H4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/></svg>';
+  const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const MARK = '<svg viewBox="-6 -6 76 76" aria-hidden="true"><g transform="translate(3 0)"><path fill="#0b5f58" d="M22 24h34l-2.8 29.5a4 4 0 0 1-4 3.5H28.8a4 4 0 0 1-4-3.5Z"/><g fill="none" stroke="#ff6b4a" stroke-width="6" stroke-linecap="round"><path d="M31 24v-4a8 8 0 0 1 16 0v4"/><path d="M5 34h13"/><path d="M9 46h11"/></g></g></svg>';
+
+  const state = {
+    open: false, busy: false, listening: false, mute: muted(),
+    review: null, lastParse: null, rec: null, hint: false
+  };
+
+  function speechOK() {
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+  function nativeSpeech() {
+    try {
+      const C = window.Capacitor;
+      if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+      return (C.Plugins && (C.Plugins.SpeechRecognition || C.Plugins.CapacitorSpeechRecognition)) || null;
+    } catch (_) { return null; }
+  }
+  function canMic() { return !!(nativeSpeech() || speechOK()); }
+
+  function speak(text) {
+    if (state.mute || !text || !window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text));
+      u.lang = 'en-GB';
+      u.rate = 1.02;
+      speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function appState() {
+    try { if (typeof S !== 'undefined' && S) return S; } catch (_) {}
+    return window.S || { shops: [], products: [], basket: [], L: [], radius: 5 };
+  }
+  function shopOf(id) { return (appState().shops || []).find((s) => String(s.id) === String(id)); }
+  function distOf(s) {
+    const st = appState();
+    if (!s || !st.me || s.lat == null || s.lng == null || typeof miles !== 'function') return null;
+    return miles(st.me, s);
+  }
+  function nearbyShops() {
+    const st = appState();
+    const shops = (st.shops || []).filter((s) => !s.demo);
+    const rad = +st.radius || 5;
+    return shops.map((s) => ({ ...s, dist: distOf(s) }))
+      .filter((s) => !st.me || s.dist == null || s.dist <= rad);
+  }
+  function listings() {
+    const st = appState();
+    const rows = st.L || [];
+    if (rows.length) return rows.filter((l) => l && l.active !== false && +l.retail_price > 0);
+    return (st.products || []).filter((p) => p.listing_id).map((p) => ({
+      id: p.listing_id, sku: p.sku, name: p.name, image: (p.images && p.images[0]) || p.image,
+      category: p.category, retail_price: p.price, shop_id: p.shop_id, stock: p.stock
+    }));
+  }
+  function delivers(s) {
+    const v = ((s && s.delivery_options) || {}).delivery;
+    return v === true || v === 'true' || v === 1 || v === '1';
+  }
+  function collects(s) {
+    const v = ((s && s.delivery_options) || {}).collect;
+    return !(v === false || v === 'false' || v === 0 || v === '0');
+  }
+  function feeOf(s, fulfilment, sub) {
+    if (fulfilment !== 'delivery' || !s) return 0;
+    const d = s.delivery_options || {};
+    const fee = +d.delivery_fee || 0;
+    const over = +d.free_delivery_over || 0;
+    if (over && sub >= over) return 0;
+    return fee;
+  }
+
+  function candidates(item, shops, prefs) {
+    const vx = Vox();
+    const ids = new Set(shops.map((s) => String(s.id)));
+    const wantShop = prefs && prefs.shop ? vx.norm(prefs.shop) : '';
+    const out = [];
+    listings().forEach((l) => {
+      if (!ids.has(String(l.shop_id))) return;
+      const shop = shops.find((s) => String(s.id) === String(l.shop_id));
+      if (!shop) return;
+      if (wantShop && !vx.norm(shop.name).includes(wantShop) && !wantShop.includes(vx.norm(shop.name))) return;
+      if (prefs && prefs.fulfilment === 'delivery' && !delivers(shop)) return;
+      if (prefs && prefs.fulfilment === 'collect' && !collects(shop)) return;
+      if (l.stock != null && +l.stock <= 0) return;
+      const sc = vx.scoreName(item.name, l.name, l.category);
+      if (sc < 3) return;
+      const qty = vx.qtyFor(item, l.name);
+      out.push({
+        listing_id: l.id, sku: l.sku, name: l.name, image: l.image, price: +l.retail_price,
+        stock: l.stock, shop_id: l.shop_id, shop, qty, score: sc, line: +l.retail_price * qty
+      });
+    });
+    out.sort((a, b) => b.score - a.score || a.price - b.price);
+    return out;
+  }
+
+  function pickForShop(cands, shopId, prefs) {
+    const rows = cands.filter((c) => String(c.shop_id) === String(shopId));
+    if (!rows.length) return null;
+    const sort = (prefs && prefs.sort) || 'cheapest';
+    rows.sort((a, b) => {
+      if (sort === 'nearest') return (a.shop.dist ?? 1e9) - (b.shop.dist ?? 1e9) || a.price - b.price || b.score - a.score;
+      return b.score - a.score || a.price - b.price;
+    });
+    return rows[0];
+  }
+
+  function plan(parsed) {
+    const prefs = parsed.preferences || {};
+    let shops = nearbyShops();
+    if (prefs.shop) {
+      const n = Vox().norm(prefs.shop);
+      const hit = shops.filter((s) => Vox().norm(s.name).includes(n) || n.includes(Vox().norm(s.name)));
+      if (hit.length) shops = hit;
+    }
+    if (prefs.fulfilment === 'delivery') shops = shops.filter(delivers);
+    if (prefs.fulfilment === 'collect') shops = shops.filter(collects);
+    if (!shops.length) shops = nearbyShops();
+
+    const perItem = parsed.items.map((item) => ({ item, cands: candidates(item, shops, prefs) }));
+    const shopIds = [...new Set(shops.map((s) => String(s.id)))];
+
+    function basketFor(shopId) {
+      const lines = [];
+      const missing = [];
+      perItem.forEach((row) => {
+        const pick = pickForShop(row.cands, shopId, prefs);
+        if (pick) lines.push({ ...pick, alts: row.cands.filter((c) => String(c.listing_id) !== String(pick.listing_id)).slice(0, 6), query: row.item });
+        else missing.push(row.item);
+      });
+      const shop = shops.find((s) => String(s.id) === String(shopId)) || shopOf(shopId);
+      const sub = lines.reduce((a, l) => a + l.line, 0);
+      const ful = prefs.fulfilment || (shop && delivers(shop) ? 'delivery' : 'collect');
+      const fee = feeOf(shop, ful, sub);
+      return { shop, shopId, lines, missing, sub, fee, total: sub + fee, fulfilment: ful, matched: lines.length };
+    }
+
+    const singles = shopIds.map(basketFor).filter((b) => b.matched);
+    const sort = prefs.sort || 'cheapest';
+    singles.sort((a, b) => {
+      if (b.matched !== a.matched) return b.matched - a.matched;
+      if (sort === 'nearest' || sort === 'fastest') return (a.shop && a.shop.dist || 1e9) - (b.shop && b.shop.dist || 1e9) || a.total - b.total;
+      return a.total - b.total || (a.shop && a.shop.dist || 1e9) - (b.shop && b.shop.dist || 1e9);
+    });
+
+    const splitLines = [];
+    const splitMissing = [];
+    perItem.forEach((row) => {
+      if (!row.cands.length) { splitMissing.push(row.item); return; }
+      const ranked = row.cands.slice().sort((a, b) => {
+        if (sort === 'nearest' || sort === 'fastest') return (a.shop.dist ?? 1e9) - (b.shop.dist ?? 1e9) || a.price - b.price;
+        return a.price - b.price || b.score - a.score;
+      });
+      splitLines.push({ ...ranked[0], alts: ranked.slice(1, 7), query: row.item });
+    });
+    const splitShops = [...new Set(splitLines.map((l) => String(l.shop_id)))];
+    const bestSingle = singles[0] || null;
+    const split = splitShops.length > 1;
+    const similar = bestSingle && split && bestSingle.matched === splitLines.length
+      && Math.abs((splitLines.reduce((a, l) => a + l.line, 0)) - bestSingle.sub) <= Math.max(0.5, bestSingle.sub * 0.08);
+
+    const useSingle = !split || similar || (bestSingle && bestSingle.matched >= Math.max(1, parsed.items.length - 0));
+    const chosen = (useSingle && bestSingle) ? bestSingle : (bestSingle || {
+      shop: splitLines[0] && splitLines[0].shop, shopId: splitLines[0] && splitLines[0].shop_id,
+      lines: splitLines, missing: splitMissing, sub: splitLines.reduce((a, l) => a + l.line, 0),
+      fee: 0, total: 0, fulfilment: prefs.fulfilment || 'collect', matched: splitLines.length
+    });
+
+    if (!useSingle && split) {
+      chosen.split = true;
+      chosen.splitLines = splitLines;
+      chosen.single = bestSingle;
+      chosen.lines = bestSingle ? bestSingle.lines : splitLines;
+      chosen.missing = bestSingle ? bestSingle.missing : splitMissing;
+      chosen.shop = bestSingle ? bestSingle.shop : chosen.shop;
+      chosen.sub = bestSingle ? bestSingle.sub : chosen.sub;
+      chosen.fee = bestSingle ? bestSingle.fee : 0;
+      chosen.total = (chosen.sub || 0) + (chosen.fee || 0);
+    } else if (bestSingle) {
+      chosen.split = false;
+    }
+
+    if (!chosen.total && chosen.sub != null) chosen.total = chosen.sub + (chosen.fee || 0);
+    chosen.prefs = prefs;
+    chosen.parsed = parsed;
+    return chosen;
+  }
+
+  async function remoteParse(transcript) {
+    const c = cfg();
+    if (!c.SUPABASE_URL || !c.SUPABASE_KEY) return null;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), PARSE_MS);
+    try {
+      const r = await fetch(c.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/voice-parse', {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: c.SUPABASE_KEY,
+          Authorization: 'Bearer ' + ((window.sb && (await sb.auth.getSession()).data.session || {}).access_token || c.SUPABASE_KEY)
+        },
+        body: JSON.stringify({ transcript, device_id: deviceId() })
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      if (!j || j.fallback || !j.items) return null;
+      return j;
+    } catch (_) { return null; }
+    finally { clearTimeout(t); }
+  }
+
+  async function parseAny(transcript) {
+    const local = Vox().parse(transcript);
+    if (local.intent !== 'shop') return local;
+    const remote = await remoteParse(transcript);
+    if (remote && Array.isArray(remote.items) && remote.items.length) {
+      return {
+        intent: remote.intent || 'shop',
+        topic: remote.topic || null,
+        items: remote.items.map((it) => ({
+          name: String(it.name || '').trim(),
+          quantity: +it.quantity || 1,
+          unit: it.unit || null,
+          size: it.size || null
+        })).filter((it) => it.name),
+        preferences: Object.assign({ sort: null, fulfilment: null, shop: null, when: null }, remote.preferences || {}),
+        transcript,
+        source: 'llm'
+      };
+    }
+    local.source = 'rules';
+    return local;
+  }
+
+  /* ---------- UI ---------- */
+  const root = document.createElement('div');
+  root.id = 'nbchat';
+  root.innerHTML = `
+    <button type="button" class="sa-fab" aria-label="Open ShopNip assistant">
+      <span class="sa-fab-ico">${MIC}</span><span class="sa-fab-lbl">Ask ShopNip</span>
+    </button>
+    <div class="sa-win" role="dialog" aria-modal="true" aria-label="ShopNip assistant">
+      <div class="sa-h">
+        <span class="sa-av">${MARK}</span>
+        <div class="sa-h-copy"><b>ShopNip assistant</b><small>Find items nearby, compare, add to basket</small></div>
+        <button type="button" class="sa-ico-btn" data-a="mute" aria-label="Mute spoken replies" aria-pressed="false">${SOUND}</button>
+        <button type="button" class="sa-ico-btn" data-a="close" aria-label="Close">${CLOSE}</button>
+      </div>
+      <div class="sa-log" aria-live="polite"></div>
+      <div class="sa-q"></div>
+      <form class="sa-in">
+        <button type="button" class="sa-mic" data-a="mic" aria-label="Speak">${MIC}</button>
+        <input maxlength="280" placeholder="Ask or type a list" autocomplete="off" aria-label="Message">
+        <button type="submit" class="sa-send" aria-label="Send">${SEND}</button>
+      </form>
+    </div>`;
+
+  function $(sel) { return root.querySelector(sel); }
+  const logEl = () => $('.sa-log');
+  const qEl = () => $('.sa-q');
+  const inp = () => $('.sa-in input');
+
+  function mount() {
+    if (!document.body.contains(root)) document.body.appendChild(root);
+    paintMute();
+    paintMicUi();
+    injectSearchMic();
+    injectHomeMic();
+    maybeHint();
+  }
+
+  function paintMute() {
+    const b = $('[data-a="mute"]');
+    if (!b) return;
+    b.setAttribute('aria-pressed', state.mute ? 'true' : 'false');
+    b.setAttribute('aria-label', state.mute ? 'Unmute spoken replies' : 'Mute spoken replies');
+    b.innerHTML = state.mute ? MUTE : SOUND;
+  }
+  function paintMicUi() {
+    const mic = $('.sa-mic');
+    const searchMic = document.querySelector('.sa-search-mic');
+    const home = document.querySelector('.sa-home');
+    if (!canMic()) {
+      if (mic) mic.hidden = true;
+      if (searchMic) searchMic.hidden = true;
+      if (home) home.hidden = true;
+      const field = inp();
+      if (field) field.placeholder = 'Type items, e.g. milk and bread';
+    } else {
+      if (mic) { mic.hidden = false; mic.classList.toggle('on', state.listening); }
+      if (searchMic) { searchMic.hidden = false; searchMic.classList.toggle('on', state.listening); }
+    }
+  }
+
+  function injectSearchMic() {
+    const form = document.getElementById('sf');
+    if (!form || form.querySelector('.sa-search-mic')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sa-search-mic';
+    b.setAttribute('aria-label', 'Shop by voice');
+    b.innerHTML = MIC;
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(true); });
+    form.appendChild(b);
+  }
+
+  function homeMicHTML() {
+    return `<button type="button" class="sa-home" data-a="home-mic">
+      <span class="sa-home-mic">${MIC}</span>
+      <span><b>Shop by voice</b><small>Say what you need. We find it nearby and build your basket.</small></span>
+    </button>`;
+  }
+  function injectHomeMic() {
+    if (!canMic()) return;
+    const welcome = document.querySelector('.wl-in');
+    if (welcome && !welcome.querySelector('.sa-home')) {
+      const form = welcome.querySelector('.wl-form');
+      if (form) form.insertAdjacentHTML('afterend', homeMicHTML());
+    }
+    const shops = document.querySelector('.sn-shops-only, .sn-shops-sec, #shops');
+    const host = document.querySelector('.sn-shops-only') || document.getElementById('view');
+    if (host && (location.pathname.replace(/\/+$/, '') === '/shops' || (window.cur && cur[0] === 'shops'))) {
+      if (!host.querySelector('.sa-home')) {
+        const h = host.querySelector('.sn-h, h1, .sn-shops-sec');
+        if (h) h.insertAdjacentHTML('beforebegin', homeMicHTML());
+        else host.insertAdjacentHTML('afterbegin', homeMicHTML());
+      }
+    }
+  }
+
+  function maybeHint() {
+    try { if (localStorage.getItem(HINT_KEY) === '1') return; } catch (_) {}
+    if (document.documentElement.classList.contains('is-welcome')) return;
+    if (root.querySelector('.sa-hint')) return;
+    const h = document.createElement('div');
+    h.className = 'sa-hint';
+    h.innerHTML = 'Ask for items by voice or text. We never place an order until you confirm at checkout.<button type="button">Got it</button>';
+    h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} };
+    root.appendChild(h);
+    setTimeout(() => { if (h.parentNode) { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} } }, 9000);
+  }
+
+  function chips(list) {
+    qEl().innerHTML = (list || []).map((c) => `<button type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  }
+  function say(html, me) {
+    const m = document.createElement('div');
+    m.className = 'sa-m ' + (me ? 'me' : 'bot');
+    m.innerHTML = html;
+    logEl().appendChild(m);
+    logEl().scrollTop = logEl().scrollHeight;
+    return m;
+  }
+  function typing() {
+    return say('<span class="sa-type" aria-label="Working"><i></i><i></i><i></i></span>');
+  }
+
+  function open(startListen) {
+    state.open = true;
+    root.classList.add('on');
+    const hint = root.querySelector('.sa-hint');
+    if (hint) hint.remove();
+    try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {}
+    if (!logEl().children.length) greet();
+    paintMicUi();
+    if (startListen && canMic()) startListenFn();
+    else setTimeout(() => inp() && inp().focus({ preventScroll: true }), 180);
+  }
+  function close() {
+    state.open = false;
+    root.classList.remove('on');
+    stopListen();
+    try { speechSynthesis.cancel(); } catch (_) {}
+  }
+  function greet() {
+    const pc = appState().pc || '';
+    say(`Hello. I can find items in nearby shops, compare price and delivery, and fill your basket. You confirm and pay on the normal checkout.${pc ? '' : ' Set your postcode so I can search near you.'}`);
+    chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+  }
+
+  function helpCopy(topic) {
+    if (topic === 'delivery') return 'Some nearby shops offer local delivery. Each shop sets its own fee and area, and you see the fee at checkout before you order. A basket is for one shop at a time.';
+    if (topic === 'collect') return 'Click and collect is free. When the order is ready, ShopNip shows a collection PIN. Give that PIN to the shop when you collect.';
+    if (topic === 'how') return 'ShopNip lets you order from independent shops near you. Set your postcode, add items from one shop, then choose collection or delivery and pay by card or at the shop.';
+    if (topic === 'track') return trackCopy();
+    return 'I can help with delivery, collection, how ShopNip works, and order status if you are signed in.';
+  }
+  function trackCopy() {
+    const user = window.P2 && P2.A && P2.A.user;
+    if (!user) return 'Sign in to see your orders. Open Account, then Orders, to track collection or delivery.';
+    const info = window.P3 && P3.orders && P3.orders();
+    const list = (info && info.list) || [];
+    if (!list.length) return 'You have no recent orders on this account. After you place one, it appears in Orders.';
+    const o = list[0];
+    const shop = (o.shops && o.shops.name) || 'the shop';
+    return `Your latest order ${o.order_number || ''} from ${shop} is ${String(o.status || 'placed').replace(/_/g, ' ')}. Open Orders for the full timeline.`;
+  }
+
+  function reviewHTML(plan) {
+    const shop = plan.shop || {};
+    const cards = (plan.lines || []).map((l, i) => {
+      const alts = (l.alts || []).map((a, j) => `<option value="${j}">${esc(a.name)} · ${gbp(a.price)} · ${esc(a.shop && a.shop.name || '')}</option>`).join('');
+      return `<div class="sa-card" data-line="${i}">
+        <img src="${esc(l.image || 'icon-192.png')}" alt="">
+        <div>
+          <b>${esc(l.qty)} × ${esc(l.name)}</b>
+          <span>${esc(l.shop && l.shop.name || shop.name || '')} · <em>${gbp(l.price)}</em> each</span>
+          ${alts ? `<select data-alt="${i}" aria-label="Alternative for ${esc(l.name)}"><option value="">Keep this match</option>${alts}</select>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    const miss = (plan.missing || []).map((m) => `<div class="sa-card miss"><img src="icon-192.png" alt=""><div><b>${esc(m.quantity > 1 ? m.quantity + ' × ' : '')}${esc(m.name)}</b><span>Not found in nearby live shops</span></div></div>`).join('');
+    const split = plan.split && plan.single
+      ? `<div class="sa-note">These items sit across more than one shop. A basket holds one shop, so I picked the best single-shop option at ${esc(plan.shop && plan.shop.name || 'this shop')}.</div>`
+      : '';
+    const fee = plan.fulfilment === 'delivery' ? `Delivery ${gbp(plan.fee)}` : 'Click and collect, no delivery fee';
+    return `${split}<div class="sa-cards">${cards}${miss}</div>
+      <div class="sa-tot"><b>${esc(shop.name || 'Nearby shop')}</b><br>${(plan.lines || []).length} item${(plan.lines || []).length === 1 ? '' : 's'} · ${gbp(plan.sub)} · ${fee}<br>Total <b>${gbp(plan.total)}</b></div>
+      <div class="sa-acts">
+        <button type="button" class="pri" data-a="add" ${(plan.lines || []).length ? '' : 'disabled'}>Add to basket</button>
+        <button type="button" class="sec" data-a="checkout" ${(plan.lines || []).length ? '' : 'disabled'}>Go to checkout</button>
+        <button type="button" class="ghost" data-a="retry">Try again</button>
+      </div>`;
+  }
+
+  function summarySpeech(plan) {
+    const n = (plan.lines || []).length;
+    const miss = (plan.missing || []).length;
+    const shop = plan.shop && plan.shop.name || 'a nearby shop';
+    if (!n) return 'I could not find those items in nearby shops. Try another name, or browse the catalogue.';
+    let s = `Found ${n} item${n === 1 ? '' : 's'} at ${shop} for ${gbp(plan.sub)}`;
+    if (plan.fulfilment === 'delivery') s += `, delivery ${gbp(plan.fee)}`;
+    s += '. Add to basket?';
+    if (miss) s = `Found ${n} item${n === 1 ? '' : 's'} at ${shop} for ${gbp(plan.sub)}. ${miss} item${miss === 1 ? '' : 's'} missing. Add what I found?`;
+    return s;
+  }
+
+  async function handle(text, fromVoice) {
+    text = String(text || '').trim();
+    if (!text || state.busy) return;
+    say(esc(text), true);
+    chips([]);
+
+    if (state.review) {
+      const intent = Vox().detectIntent(text);
+      if (intent.intent === 'confirm') return addReview(false);
+      if (intent.intent === 'checkout') return addReview(true);
+      if (intent.intent === 'retry') { state.review = null; say('Tell me what you need.'); chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']); return; }
+    }
+
+    state.busy = true;
+    const wait = typing();
+    try {
+      if (!appState().products || !appState().products.length) await new Promise((r) => setTimeout(r, 400));
+      const parsed = await parseAny(text);
+      state.lastParse = parsed;
+      wait.remove();
+      if (parsed.intent === 'help') {
+        if (parsed.topic === 'track' && window.P3 && P3.orders) {
+          const info = P3.orders();
+          if (info && info.load && !info.loaded) { try { await info.load(); } catch (_) {} }
+        }
+        const msg = helpCopy(parsed.topic);
+        say(esc(msg));
+        speak(msg);
+        chips(['Weekly groceries', 'Cheapest milk near me', 'How does delivery work?']);
+        return;
+      }
+      if (parsed.intent === 'confirm' && state.review) return addReview(false);
+      if (parsed.intent === 'checkout' && state.review) return addReview(true);
+      if (!parsed.items.length) {
+        const msg = 'Tell me the items you need, for example: 2 kg basmati rice, a loaf of bread and milk.';
+        say(esc(msg)); speak(msg);
+        chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+        return;
+      }
+      ga('voice_parsed', { item_count: parsed.items.length, method: fromVoice ? 'voice' : 'text' });
+      if (!appState().me) {
+        say('Set your postcode so I can search shops near you. I will still look at live shops on ShopNip.');
+      }
+      const planned = plan(parsed);
+      state.review = planned;
+      say(reviewHTML(planned));
+      const spoken = summarySpeech(planned);
+      speak(spoken);
+      chips([]);
+    } catch (e) {
+      wait.remove();
+      say('Sorry, I could not complete that just now. Please try again.');
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  function addReview(goCheckout) {
+    const plan = state.review;
+    if (!plan || !(plan.lines || []).length) return;
+    if (!window.P3 || !P3.add) { say('The basket is still loading. Please try again in a moment.'); return; }
+    const shopId = plan.shop && plan.shop.id || plan.lines[0].shop_id;
+    const st = appState();
+    const other = st.basket && st.basket[0] && String(st.basket[0].shop_id) !== String(shopId);
+    if (other) {
+      if (!confirm('Your basket has items from ' + (st.basket[0].shop_name || 'another shop') + '. A basket can only hold one shop. Clear it and add these items?')) return;
+      st.basket = [];
+      if (typeof saveB === 'function') saveB();
+    }
+    let n = 0;
+    plan.lines.forEach((l) => {
+      const p = {
+        listing_id: l.listing_id, sku: l.sku, name: l.name, images: [l.image].filter(Boolean), image: l.image,
+        price: l.price, shop_id: l.shop_id, stock: l.stock
+      };
+      if (P3.add(p, l.qty)) n += 1;
+    });
+    if (!n) { say('I could not add those items. They may be out of stock.'); return; }
+    ga(goCheckout ? 'voice_checkout' : 'voice_add_to_basket', { item_count: n });
+    const msg = goCheckout
+      ? 'Added to your basket. Opening checkout so you can confirm and pay. I will not place the order for you.'
+      : 'Added to your basket. You can review it, then confirm at checkout when you are ready.';
+    say(esc(msg));
+    speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : 'Added to your basket.');
+    state.review = null;
+    if (goCheckout) {
+      close();
+      try {
+        if (window.P3.prep) P3.prep().then(() => route('checkout'));
+        else route('checkout');
+      } catch (_) { location.href = '/checkout'; }
+    } else {
+      chips(['Go to checkout', 'Track my order']);
+    }
+  }
+
+  /* speech */
+  function startWeb() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return false;
+    const rec = new SR();
+    rec.lang = 'en-GB';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    rec.onresult = (ev) => {
+      let live = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const t = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) finalText += t;
+        else live += t;
+      }
+      showLive(finalText || live);
+    };
+    rec.onerror = () => { stopListen(); };
+    rec.onend = () => {
+      const t = finalText.trim();
+      stopListen();
+      if (t) handle(t, true);
+    };
+    state.rec = rec;
+    rec.start();
+    return true;
+  }
+  async function startNative() {
+    const plug = nativeSpeech();
+    if (!plug) return false;
+    try {
+      if (plug.requestPermissions) await plug.requestPermissions();
+      if (plug.available) {
+        const a = await plug.available();
+        if (a && a.available === false) return false;
+      }
+      if (plug.addListener) {
+        plug.addListener('partialResults', (d) => {
+          const t = (d && (d.matches && d.matches[0] || d.value)) || '';
+          if (t) showLive(t);
+        });
+      }
+      const r = await plug.start({ language: 'en-GB', maxResults: 1, partialResults: true, popup: false });
+      const t = (r && r.matches && r.matches[0]) || '';
+      stopListen();
+      if (t) handle(t, true);
+      return true;
+    } catch (_) { return false; }
+  }
+  function showLive(t) {
+    let el = logEl().querySelector('.sa-live');
+    if (!el) { el = document.createElement('div'); el.className = 'sa-live'; logEl().appendChild(el); }
+    el.innerHTML = `<div class="sa-listen"><span class="sa-wave"><i></i><i></i><i></i><i></i></span><span>${esc(t || 'Listening…')}</span></div>`;
+    logEl().scrollTop = logEl().scrollHeight;
+  }
+  async function startListenFn() {
+    if (state.listening) { stopListen(); return; }
+    ga('voice_start');
+    open(false);
+    state.listening = true;
+    paintMicUi();
+    showLive('');
+    const native = nativeSpeech();
+    if (native) {
+      const ok = await startNative();
+      if (ok) return;
+    }
+    if (!startWeb()) {
+      stopListen();
+      say('Voice input is not available here. Type your list and I will do the same search.');
+    }
+  }
+  function stopListen() {
+    state.listening = false;
+    paintMicUi();
+    const live = logEl() && logEl().querySelector('.sa-live');
+    if (live) live.remove();
+    try { if (state.rec) state.rec.stop(); } catch (_) {}
+    state.rec = null;
+    const plug = nativeSpeech();
+    try { if (plug && plug.stop) plug.stop(); } catch (_) {}
+  }
+
+  root.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-chip]');
+    if (chip) {
+      const v = chip.dataset.chip;
+      if (v === 'Weekly groceries') return handle('milk, bread, rice and eggs, cheapest near me', false);
+      if (v === 'Go to checkout') return addReview(true);
+      return handle(v, false);
+    }
+    if (e.target.closest('.sa-fab')) { open(false); return; }
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'close') return close();
+    if (a === 'mute') { state.mute = !state.mute; setMuted(state.mute); paintMute(); if (state.mute) try { speechSynthesis.cancel(); } catch (_) {} return; }
+    if (a === 'mic') return startListenFn();
+    if (a === 'add') return addReview(false);
+    if (a === 'checkout') return addReview(true);
+    if (a === 'retry') { state.review = null; say('What do you need?'); chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']); return; }
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.sa-home')) { e.preventDefault(); open(true); }
+  });
+  root.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-alt]');
+    if (!sel || !state.review) return;
+    const i = +sel.dataset.alt;
+    const line = state.review.lines[i];
+    if (!line || sel.value === '') return;
+    const alt = line.alts[+sel.value];
+    if (!alt) return;
+    const prev = { listing_id: line.listing_id, sku: line.sku, name: line.name, image: line.image, price: line.price, stock: line.stock, shop_id: line.shop_id, shop: line.shop, qty: line.qty, line: line.line, score: line.score };
+    Object.assign(line, alt, { qty: line.qty, line: alt.price * line.qty, alts: [prev].concat((line.alts || []).filter((x) => x.listing_id !== alt.listing_id)) });
+    state.review.sub = state.review.lines.reduce((a, l) => a + l.line, 0);
+    state.review.fee = feeOf(state.review.shop, state.review.fulfilment, state.review.sub);
+    state.review.total = state.review.sub + state.review.fee;
+    const last = [...logEl().querySelectorAll('.sa-m.bot')].pop();
+    if (last) last.innerHTML = reviewHTML(state.review);
+  });
+  $('.sa-in').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = inp().value.trim();
+    inp().value = '';
+    handle(t, false);
+  });
+
+  function boot() {
+    mount();
+    const obs = new MutationObserver(() => { injectSearchMic(); injectHomeMic(); paintMicUi(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    addEventListener('nb:auth', () => {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  addEventListener('load', () => { mount(); });
+
+  window.P13 = { open: () => open(false), listen: () => open(true), state };
+  window.NBAssist = window.P13;
+})();
