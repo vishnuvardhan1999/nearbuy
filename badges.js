@@ -1,6 +1,6 @@
-/* ShopNip store badges. Flip SHOW_APP_STORE to true after the iOS app is approved. */
+/* ShopNip store badges. Hidden inside the native apps. */
 (()=>{
-const SHOW_APP_STORE=false;
+const SHOW_APP_STORE=true;
 const PLAY_URL='https://play.google.com/store/apps/details?id=uk.co.shopnip.app';
 const APP_STORE_URL='https://apps.apple.com/gb/app/id6853146053';
 

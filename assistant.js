@@ -304,7 +304,7 @@
     paintMute();
     paintMicUi();
     injectSearchMic();
-    injectHomeMic();
+    document.querySelectorAll('.sa-home').forEach((el) => el.remove());
     maybeHint();
   }
 
@@ -318,11 +318,9 @@
   function paintMicUi() {
     const mic = $('.sa-mic');
     const searchMic = document.querySelector('.sa-search-mic');
-    const home = document.querySelector('.sa-home');
     if (!canMic()) {
       if (mic) mic.hidden = true;
       if (searchMic) searchMic.hidden = true;
-      if (home) home.hidden = true;
       const field = inp();
       if (field) field.placeholder = 'Type items, e.g. milk and bread';
     } else {
@@ -341,28 +339,6 @@
     b.innerHTML = MIC;
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(true); });
     form.appendChild(b);
-  }
-
-  function homeMicHTML() {
-    return `<button type="button" class="sa-home" data-a="home-mic">
-      <span class="sa-home-mic">${MIC}</span>
-      <span><b>Shop by voice</b><small>Say what you need. We find it nearby and build your basket.</small></span>
-    </button>`;
-  }
-  function injectHomeMic() {
-    if (document.documentElement.classList.contains('is-welcome')) {
-      document.querySelectorAll('.wl-in .sa-home').forEach((el) => el.remove());
-      return;
-    }
-    if (!canMic()) return;
-    const host = document.querySelector('.sn-shops-only') || document.getElementById('view');
-    if (host && (location.pathname.replace(/\/+$/, '') === '/shops' || (typeof cur !== 'undefined' && cur && cur[0] === 'shops'))) {
-      if (!host.querySelector('.sa-home')) {
-        const h = host.querySelector('.sn-h, h1, .sn-shops-sec');
-        if (h) h.insertAdjacentHTML('beforebegin', homeMicHTML());
-        else host.insertAdjacentHTML('afterbegin', homeMicHTML());
-      }
-    }
   }
 
   function maybeHint() {
@@ -673,7 +649,6 @@
     if (a === 'retry') { state.review = null; say('What do you need?'); chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']); return; }
   });
   document.addEventListener('click', (e) => {
-    if (e.target.closest('.sa-home')) { e.preventDefault(); open(true); }
   });
   root.addEventListener('change', (e) => {
     const sel = e.target.closest('select[data-alt]');
@@ -700,7 +675,7 @@
 
   function boot() {
     mount();
-    const obs = new MutationObserver(() => { injectSearchMic(); injectHomeMic(); paintMicUi(); });
+    const obs = new MutationObserver(() => { injectSearchMic(); document.querySelectorAll('.sa-home').forEach((el) => el.remove()); paintMicUi(); });
     obs.observe(document.body, { childList: true, subtree: true });
     addEventListener('nb:auth', () => {});
   }
