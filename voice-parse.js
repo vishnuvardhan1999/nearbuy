@@ -49,7 +49,7 @@
     flour: ['flour'],
     oil: ['oil', 'vegetable oil', 'olive oil']
   };
-  const STOP = new Set(['i', 'need', 'want', 'please', 'get', 'me', 'some', 'the', 'of', 'and', 'plus', 'also', 'with', 'for', 'to', 'my', 'a', 'an', 'buy', 'order', 'can', 'you', 'could', 'would', 'like', 'shop', 'shopping', 'find', 'looking']);
+  const STOP = new Set(['i', 'need', 'want', 'please', 'get', 'me', 'some', 'the', 'of', 'and', 'plus', 'also', 'with', 'for', 'to', 'my', 'a', 'an', 'buy', 'order', 'can', 'you', 'could', 'would', 'like', 'shop', 'shopping', 'find', 'looking', 'add', 'basket', 'cart', 'just', 'now', 'thanks', 'thank']);
 
   const HELP = [
     { id: 'track', re: /\b(track|where(?:'s| is) my order|order status|my order)\b/i },
@@ -80,13 +80,30 @@
     return m ? +m[1] : null;
   }
 
+  function residue(raw) {
+    return norm(raw)
+      .replace(/\b(can you|could you|would you|will you|please|thanks|thank you|i want to|i want|i need|just|now|for me|go ahead|do it)\b/g, ' ')
+      .replace(/\b(add|put|place|basket|cart|the|my|a|an|to|them|it|this|these|those|yes|yeah|yep|ok|okay|sure|confirm)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
   function detectIntent(raw) {
     const t = String(raw || '').trim();
     const n = norm(t);
     if (!n) return { intent: 'empty' };
-    if (/^(yes|yeah|yep|ok|okay|please do|add(?: them| it)?(?: to(?: the)? basket)?|add to basket|go ahead)$/i.test(n)) return { intent: 'confirm' };
-    if (/^(checkout|go to checkout|check out|pay|place(?: the)? order)$/i.test(n) || /\b(go to checkout|checkout please)\b/.test(n)) return { intent: 'checkout' };
-    if (/^(no|nope|try again|start again|cancel)$/i.test(n)) return { intent: 'retry' };
+    let m = n.match(/\b(?:add\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/);
+    if (m) return { intent: 'more', quantity: numToken(m[1]) || 1 };
+    if (/^(more|another one|add more|one more)$/.test(n) || /^(more|another one|add more|one more)$/.test(residue(n))) return { intent: 'more', quantity: 1 };
+    m = n.match(/\b(?:make it|make them|change (?:it|them) to|set (?:it|them|the quantity) to)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/);
+    if (m) return { intent: 'setqty', quantity: numToken(m[1]) || 1 };
+    m = n.match(/\b(?:remove|delete|take off|drop)\s+(.+)$/);
+    if (m && residue(m[1])) return { intent: 'remove', name: residue(m[1]) };
+    if (/^(no|nope|try again|start again|cancel|never mind|nevermind)$/i.test(n)) return { intent: 'retry' };
+    if (/\b(different shop|another shop|other shop|somewhere else|a different shop)\b/.test(n)) return { intent: 'othershop' };
+    if (/^(cheaper|something cheaper|any cheaper|less expensive|lowest price)$/.test(n) || /^(cheaper|something cheaper)$/.test(residue(n) || n)) return { intent: 'cheaper' };
+    if (/^(checkout|go to checkout|check out|pay|pay now|place(?: the)? order)$/i.test(n) || /\b(go to checkout|checkout please|take me to checkout)\b/.test(n)) return { intent: 'checkout' };
+    const left = residue(n);
+    if (!left && /\b(yes|yeah|yep|ok|okay|sure|do it|go ahead|please do|confirm|add|basket|cart)\b/.test(n)) return { intent: 'confirm' };
+    if (/^(yes|yeah|yep|ok|okay|please do|add(?: them| it| this| these)?(?: to(?: the)? (?:basket|cart))?|add to basket|go ahead|do it)$/i.test(n)) return { intent: 'confirm' };
     const shoppy = /\b(\d|kg|g|ml|litre|loaf|loaves|pack|milk|rice|bread|envelopes?|pens?|need|want|buy|eggs?|tape)\b/.test(n);
     if (!shoppy) {
       for (const h of HELP) if (h.re.test(t) || h.re.test(n)) return { intent: 'help', topic: h.id };
@@ -110,7 +127,8 @@
     t = t.replace(/\b(cheapest|lowest price|best price|budget|cheap|fastest|asap|as soon as possible|tonight|today|nearest|near me|closest|nearby|please|thanks|thank you)\b/g, ' ');
     t = t.replace(/\b(delivered?(?: tonight| today)?|delivery|to my door|click and collect|collection|collect|pick up|pickup)\b/g, ' ');
     t = t.replace(/\bfrom\s+[a-z0-9][a-z0-9 &'-]{1,40}/g, ' ');
-    t = t.replace(/\b(i need|i want|can i get|could i get|looking for|find me|get me|buy me)\b/g, ' ');
+    t = t.replace(/\b(i need|i want|can i get|could i get|can you|could you|looking for|find me|get me|buy me|add to basket|add to cart)\b/g, ' ');
+    t = t.replace(/\b(add|basket|cart)\b/g, ' ');
     return { prefs, rest: t.replace(/\s+/g, ' ').trim() };
   }
 
@@ -198,7 +216,7 @@
     return Math.max(1, Math.round(want));
   }
 
-  const NBVoice = { parse, detectIntent, extractPrefs, parseItem, scoreName, qtyFor, expand, sizeOf, norm, SYN };
+  const NBVoice = { parse, detectIntent, extractPrefs, parseItem, scoreName, qtyFor, expand, sizeOf, norm, residue, SYN };
   root.NBVoice = NBVoice;
   if (typeof module !== 'undefined' && module.exports) module.exports = NBVoice;
 })(typeof window !== 'undefined' ? window : globalThis);

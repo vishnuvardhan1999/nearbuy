@@ -38,7 +38,7 @@
 
   const state = {
     open: false, busy: false, listening: false, mute: muted(),
-    review: null, lastParse: null, rec: null, hint: false,
+    review: null, lastParse: null, lastShop: null, lastAdded: null, rec: null, hint: false,
     nativeText: '', nativeHandles: [], nativeFinishing: false
   };
 
@@ -161,6 +161,7 @@
       const hit = shops.filter((s) => Vox().norm(s.name).includes(n) || n.includes(Vox().norm(s.name)));
       if (hit.length) shops = hit;
     }
+    if (prefs.excludeShop) shops = shops.filter((s) => String(s.id) !== String(prefs.excludeShop));
     if (prefs.fulfilment === 'delivery') shops = shops.filter(delivers);
     if (prefs.fulfilment === 'collect') shops = shops.filter(collects);
     if (!shops.length) shops = nearbyShops();
@@ -252,7 +253,8 @@
       });
       if (!r.ok) return null;
       const j = await r.json();
-      if (!j || j.fallback || !j.items) return null;
+      if (!j || j.fallback) return null;
+      if (!j.items && !j.intent) return null;
       return j;
     } catch (_) { return null; }
     finally { clearTimeout(t); }
@@ -262,16 +264,30 @@
     const local = Vox().parse(transcript);
     if (local.intent !== 'shop') return local;
     const remote = await remoteParse(transcript);
+    if (remote && remote.intent && remote.intent !== 'shop') {
+      return {
+        intent: remote.intent,
+        topic: remote.topic || null,
+        quantity: remote.quantity || null,
+        name: remote.name || null,
+        items: [],
+        preferences: Object.assign({ sort: null, fulfilment: null, shop: null, when: null }, remote.preferences || {}),
+        transcript,
+        source: 'llm'
+      };
+    }
     if (remote && Array.isArray(remote.items) && remote.items.length) {
+      const items = remote.items.map((it) => ({
+        name: String(it.name || '').trim(),
+        quantity: +it.quantity || 1,
+        unit: it.unit || null,
+        size: it.size || null
+      })).filter((it) => it.name && !/^(add|basket|cart|checkout)$/i.test(it.name));
+      if (!items.length) return { intent: 'confirm', topic: null, items: [], preferences: local.preferences, transcript, source: 'llm' };
       return {
         intent: remote.intent || 'shop',
         topic: remote.topic || null,
-        items: remote.items.map((it) => ({
-          name: String(it.name || '').trim(),
-          quantity: +it.quantity || 1,
-          unit: it.unit || null,
-          size: it.size || null
-        })).filter((it) => it.name),
+        items,
         preferences: Object.assign({ sort: null, fulfilment: null, shop: null, when: null }, remote.preferences || {}),
         transcript,
         source: 'llm'
@@ -437,6 +453,159 @@
     return `Your latest order ${o.order_number || ''} from ${shop} is ${String(o.status || 'placed').replace(/_/g, ' ')}. Open Orders for the full timeline.`;
   }
 
+  function basketQty() {
+    return (appState().basket || []).reduce((a, b) => a + (+b.qty || 0), 0);
+  }
+  function goCheckout() {
+    close();
+    try {
+      if (window.P3 && P3.prep) P3.prep().then(() => route('checkout'));
+      else route('checkout');
+    } catch (_) { location.href = '/checkout'; }
+  }
+  function refreshPlan(plan) {
+    plan.sub = (plan.lines || []).reduce((a, l) => a + l.line, 0);
+    plan.fee = feeOf(plan.shop, plan.fulfilment, plan.sub);
+    plan.total = plan.sub + plan.fee;
+    plan.matched = (plan.lines || []).length;
+    return plan;
+  }
+  function showPlan(plan) {
+    state.review = plan;
+    state.lastShop = plan.shop || state.lastShop;
+    say(reviewHTML(plan));
+    speak(summarySpeech(plan));
+    chips([]);
+  }
+  function lineMatch(line, name) {
+    if (!name) return true;
+    const n = Vox().norm(name);
+    return Vox().norm(line.name).includes(n) || n.includes(Vox().norm(line.name)) || Vox().scoreName(name, line.name, '') >= 3;
+  }
+  function adjustReview(mode, qty, name) {
+    const plan = state.review;
+    if (!plan || !(plan.lines || []).length) {
+      say('I do not have a proposed basket to change yet. Tell me what you need.');
+      return true;
+    }
+    const targets = plan.lines.filter((l) => lineMatch(l, name));
+    if (!targets.length) {
+      say('I could not find that item in the basket I suggested.');
+      return true;
+    }
+    targets.forEach((l) => {
+      const next = mode === 'set' ? Math.max(1, +qty || 1) : Math.max(1, (+l.qty || 1) + (+qty || 1));
+      l.qty = next;
+      l.line = l.price * l.qty;
+    });
+    refreshPlan(plan);
+    showPlan(plan);
+    return true;
+  }
+  function removeFromReview(name) {
+    const plan = state.review;
+    if (!plan || !(plan.lines || []).length) {
+      say('There is nothing in the suggested basket to remove.');
+      return true;
+    }
+    const before = plan.lines.length;
+    plan.lines = plan.lines.filter((l) => !lineMatch(l, name));
+    if (plan.lines.length === before) {
+      say('I could not find that item in the basket I suggested.');
+      return true;
+    }
+    if (!plan.lines.length) {
+      state.review = null;
+      say('Removed. The suggested basket is empty now. What would you like instead?');
+      chips(contextChips());
+      return true;
+    }
+    refreshPlan(plan);
+    showPlan(plan);
+    return true;
+  }
+  function suggestionsFor(parsed) {
+    const queries = ((parsed && parsed.items) || []).map((i) => i.name).filter(Boolean);
+    const q = queries.join(' ') || '';
+    const names = [];
+    listings().forEach((l) => {
+      const sc = q ? Vox().scoreName(q, l.name, l.category) : 0;
+      if (sc >= 2 && !names.includes(l.name)) names.push(l.name);
+    });
+    const cats = [];
+    listings().forEach((l) => {
+      const c = l.category || '';
+      if (c && !cats.includes(c)) cats.push(c);
+    });
+    return { names: names.slice(0, 3), cats: cats.slice(0, 4) };
+  }
+  function noMatchCopy(parsed) {
+    const sug = suggestionsFor(parsed);
+    if (sug.names.length) return 'I could not find that nearby. Did you mean ' + sug.names.join(', ') + '?';
+    if (sug.cats.length) return 'I could not find that in nearby shops. I can look for ' + sug.cats.slice(0, 3).join(', ') + '. What should I search for?';
+    return 'I could not find that nearby. Try another name, or tell me the item again.';
+  }
+  async function research(kind) {
+    const last = state.lastParse;
+    if (!last || !(last.items || []).length) {
+      say('Tell me what you need first, then I can look for a cheaper option or another shop.');
+      return;
+    }
+    const parsed = {
+      intent: 'shop',
+      items: last.items,
+      preferences: Object.assign({}, last.preferences || {}),
+      transcript: last.transcript
+    };
+    if (kind === 'cheaper') parsed.preferences.sort = 'cheapest';
+    if (kind === 'othershop') {
+      const sid = state.review && (state.review.shopId || (state.review.shop && state.review.shop.id)) || (state.lastShop && state.lastShop.id);
+      if (sid) parsed.preferences.excludeShop = sid;
+      parsed.preferences.shop = null;
+    }
+    const planned = plan(parsed);
+    state.lastParse = parsed;
+    if (!(planned.lines || []).length) {
+      const msg = kind === 'othershop' ? 'I could not find those items at another nearby shop.' : 'I could not find a cheaper match nearby.';
+      say(esc(msg)); speak(msg);
+      return;
+    }
+    showPlan(planned);
+  }
+  function handleFollowUp(text) {
+    const intent = Vox().detectIntent(text);
+    const hasReview = !!(state.review && (state.review.lines || []).length);
+    if (intent.intent === 'confirm') {
+      if (hasReview) { addReview(false); return true; }
+      return false;
+    }
+    if (intent.intent === 'checkout') {
+      if (hasReview) { addReview(true); return true; }
+      if (basketQty()) {
+        say('Opening checkout so you can confirm and pay. I will not place the order for you.');
+        speak('Opening checkout. Please confirm the order yourself.');
+        goCheckout();
+        return true;
+      }
+      say('Your basket is empty. Tell me what you need and I will find it nearby.');
+      return true;
+    }
+    if (intent.intent === 'more') return adjustReview('add', intent.quantity || 1);
+    if (intent.intent === 'setqty') return adjustReview('set', intent.quantity || 1);
+    if (intent.intent === 'remove') return removeFromReview(intent.name);
+    if (intent.intent === 'retry') {
+      state.review = null;
+      say('Tell me what you need.');
+      chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+      return true;
+    }
+    if (intent.intent === 'cheaper' || intent.intent === 'othershop') {
+      research(intent.intent);
+      return true;
+    }
+    return false;
+  }
+
   function reviewHTML(plan) {
     const shop = plan.shop || {};
     const cards = (plan.lines || []).map((l, i) => {
@@ -458,8 +627,8 @@
     return `${split}<div class="sa-cards">${cards}${miss}</div>
       <div class="sa-tot"><b>${esc(shop.name || 'Nearby shop')}</b><br>${(plan.lines || []).length} item${(plan.lines || []).length === 1 ? '' : 's'} · ${gbp(plan.sub)} · ${fee}<br>Total <b>${gbp(plan.total)}</b></div>
       <div class="sa-acts">
-        <button type="button" class="pri" data-a="add" ${(plan.lines || []).length ? '' : 'disabled'}>Add to basket</button>
-        <button type="button" class="sec" data-a="checkout" ${(plan.lines || []).length ? '' : 'disabled'}>Go to checkout</button>
+        <button type="button" class="sa-pri" data-a="add" ${(plan.lines || []).length ? '' : 'disabled'}>Add to basket</button>
+        <button type="button" class="sa-sec" data-a="checkout" ${(plan.lines || []).length ? '' : 'disabled'}>Go to checkout</button>
         <button type="button" class="ghost" data-a="retry">Try again</button>
       </div>`;
   }
@@ -482,12 +651,7 @@
     say(esc(text), true);
     chips([]);
 
-    if (state.review) {
-      const intent = Vox().detectIntent(text);
-      if (intent.intent === 'confirm') return addReview(false);
-      if (intent.intent === 'checkout') return addReview(true);
-      if (intent.intent === 'retry') { state.review = null; say('Tell me what you need.'); chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']); return; }
-    }
+    if (handleFollowUp(text)) return;
 
     state.busy = true;
     const wait = typing();
@@ -507,10 +671,11 @@
         chips(['Weekly groceries', 'Cheapest milk near me', 'How does delivery work?']);
         return;
       }
-      if (parsed.intent === 'confirm' && state.review) return addReview(false);
-      if (parsed.intent === 'checkout' && state.review) return addReview(true);
+      if (parsed.intent === 'confirm' || parsed.intent === 'checkout' || parsed.intent === 'more' || parsed.intent === 'setqty' || parsed.intent === 'remove' || parsed.intent === 'cheaper' || parsed.intent === 'othershop' || parsed.intent === 'retry') {
+        if (handleFollowUp(text)) return;
+      }
       if (!parsed.items.length) {
-        const msg = 'Tell me the items you need, for example: 2 kg basmati rice, a loaf of bread and milk.';
+        const msg = state.review ? 'Say add to basket, or tell me what you want to change.' : 'Tell me the items you need, for example: 2 kg basmati rice, a loaf of bread and milk.';
         say(esc(msg)); speak(msg);
         chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
         return;
@@ -520,11 +685,16 @@
         say('Set your postcode so I can search shops near you. I will still look at live shops on ShopNip.');
       }
       const planned = plan(parsed);
-      state.review = planned;
-      say(reviewHTML(planned));
-      const spoken = summarySpeech(planned);
-      speak(spoken);
-      chips([]);
+      state.lastParse = parsed;
+      if (!(planned.lines || []).length) {
+        state.review = null;
+        const msg = noMatchCopy(parsed);
+        say(esc(msg)); speak(msg);
+        const sug = suggestionsFor(parsed);
+        chips(sug.names.length ? sug.names : contextChips());
+        return;
+      }
+      showPlan(planned);
     } catch (e) {
       wait.remove();
       say('Sorry, I could not complete that just now. Please try again.');
@@ -555,21 +725,17 @@
     });
     if (!n) { say('I could not add those items. They may be out of stock.'); return; }
     ga(goCheckout ? 'voice_checkout' : 'voice_add_to_basket', { item_count: n });
+    const shop = (plan.shop && plan.shop.name) || 'the shop';
     const msg = goCheckout
-      ? 'Added to your basket. Opening checkout so you can confirm and pay. I will not place the order for you.'
-      : 'Added to your basket. You can review it, then confirm at checkout when you are ready.';
+      ? 'Added ' + n + ' item' + (n === 1 ? '' : 's') + ' from ' + shop + '. Opening checkout so you can confirm and pay. I will not place the order for you.'
+      : 'Added ' + n + ' item' + (n === 1 ? '' : 's') + ' from ' + shop + '. Go to checkout?';
     say(esc(msg));
-    speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : 'Added to your basket.');
+    speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : msg);
+    state.lastAdded = plan;
+    state.lastShop = plan.shop || state.lastShop;
     state.review = null;
-    if (goCheckout) {
-      close();
-      try {
-        if (window.P3.prep) P3.prep().then(() => route('checkout'));
-        else route('checkout');
-      } catch (_) { location.href = '/checkout'; }
-    } else {
-      chips(['Go to checkout', 'Track my order']);
-    }
+    if (goCheckout) goCheckout();
+    else chips(['Go to checkout', 'Track my order']);
   }
 
   /* speech */
@@ -714,7 +880,10 @@
     if (chip) {
       const v = chip.dataset.chip;
       if (v === 'Weekly groceries') return handle('milk, bread, rice and eggs, cheapest near me', false);
-      if (v === 'Go to checkout') return addReview(true);
+      if (v === 'Go to checkout') {
+        if (state.review && (state.review.lines || []).length) return addReview(true);
+        if (basketQty()) return goCheckout();
+      }
       return handle(v, false);
     }
     if (e.target.closest('.sa-fab')) { open(false); return; }
