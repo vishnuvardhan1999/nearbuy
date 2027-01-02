@@ -5,6 +5,7 @@
 // 'order_sweep_secret' (read via the service-role-only order_sweep_secret() function). Deployed with verify_jwt = false.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { claimAlert, sendShopAlert, twilioReady } from "../_shared/alerts.ts";
+import { stripe } from "../_shared/stripe.ts";
 
 const REMINDER_MIN = 3, CALL_MIN = 8, LOOKBACK_MIN = 30;
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -22,7 +23,22 @@ Deno.serve(async (req) => {
   let secret = Deno.env.get("ORDER_SWEEP_SECRET") ?? "";
   if (!secret) secret = String((await admin.rpc("order_sweep_secret")).data ?? "");
   if (!sameSecret(req.headers.get("x-cron-secret") ?? "", secret)) return json({ error: "forbidden" }, 403);
-  if (!twilioReady()) return json({ ok: false, reason: "not_configured" });
+  let expired: { data?: { unpaid_card?: string[] } | null } = {};
+  try { expired = await admin.rpc("expire_unaccepted_orders"); } catch (e) { console.error("expire_unaccepted_orders", e); }
+  const unpaid = Array.isArray(expired.data?.unpaid_card) ? expired.data.unpaid_card as string[] : [];
+  for (const id of unpaid) {
+    const { data: order } = await admin.from("orders").select("stripe_payment_intent_id,payment_status").eq("id", id).maybeSingle();
+    if (!order?.stripe_payment_intent_id || order.payment_status === "paid") continue;
+    try {
+      const pi = await stripe("/payment_intents/" + order.stripe_payment_intent_id, undefined, "GET");
+      if (["requires_payment_method", "requires_confirmation", "requires_action", "requires_capture"].includes(pi.status)) {
+        await stripe("/payment_intents/" + pi.id + "/cancel", {});
+      }
+    } catch (e) {
+      console.error("Could not cancel unpaid card hold", id, e);
+    }
+  }
+  if (!twilioReady()) return json({ ok: false, reason: "not_configured", expired: expired.data ?? null });
   const now = Date.now();
   const { data: orders, error } = await admin.from("orders")
     .select("*,shops!shop_id(name,phone,address,owner_id,delivery_options),order_items(name,qty,unit_price)")

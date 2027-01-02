@@ -1,3 +1,4 @@
+import { corsHeaders } from "../_shared/http.ts";
 // ShopNip support alert (Supabase Edge Function, Deno). Emails the admin mailbox when a support case comes in.
 // The browser calls this fire-and-forget right after inserting into support_cases. The caller must be signed in and be
 // the person who raised the case, the case must be new, and each case is emailed once (support_cases.admin_alerted_at).
@@ -7,12 +8,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const FROM = Deno.env.get("EMAIL_FROM") ?? "ShopNip <orders@shopnip.co.uk>";
 const ADMIN_SITE = (Deno.env.get("ADMIN_SITE_URL") ?? "").replace(/\/$/, "");
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const json = (req: Request, b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders(req), "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const hm = (t: string) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -29,27 +26,27 @@ async function send(to: string[], subject: string, html: string, replyTo?: strin
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   try {
     const to = (Deno.env.get("ADMIN_EMAIL") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    if (!to.length) return json({ error: "ADMIN_EMAIL is not set" }, 500);
+    if (!to.length) return json(req, { error: "ADMIN_EMAIL is not set" }, 500);
     const { case_id } = await req.json();
-    if (!case_id) return json({ error: "bad request" }, 400);
+    if (!case_id) return json(req, { error: "bad request" }, 400);
     const url = Deno.env.get("SUPABASE_URL")!;
     const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await user.auth.getUser();
-    if (!u?.user) return json({ error: "sign in" }, 401);
+    if (!u?.user) return json(req, { error: "sign in" }, 401);
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const { data: c } = await admin.from("support_cases").select("*").eq("id", case_id).maybeSingle();
-    if (!c) return json({ error: "case not found" }, 404);
-    if (c.user_id !== u.user.id) return json({ error: "forbidden" }, 403);
-    if (Date.now() - Date.parse(c.created_at) > 15 * 60e3) return json({ skipped: "too old" });
+    if (!c) return json(req, { error: "case not found" }, 404);
+    if (c.user_id !== u.user.id) return json(req, { error: "forbidden" }, 403);
+    if (Date.now() - Date.parse(c.created_at) > 15 * 60e3) return json(req, { skipped: "too old" });
     // claim the alert so it is only ever sent once
     const { data: claimed } = await admin.from("support_cases").update({ admin_alerted_at: new Date().toISOString() })
       .eq("id", case_id).is("admin_alerted_at", null).select("id");
-    if (!claimed?.length) return json({ skipped: "already sent" });
+    if (!claimed?.length) return json(req, { skipped: "already sent" });
 
     const [{ data: o }, { data: s }] = await Promise.all([
       c.order_id ? admin.from("orders").select("order_number,total,status,customer_name,customer_email,customer_phone").eq("id", c.order_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -78,13 +75,13 @@ ${ADMIN_SITE ? `<p><a href="${esc(ADMIN_SITE)}/#support" style="display:inline-b
 <p style="color:#667085;font-size:12px">Take ownership in the admin Support section so only one person handles it.</p></div>`;
     try {
       const id = await send(to, subject, html, u.user.email ?? undefined);
-      return json({ ok: true, id });
+      return json(req, { ok: true, id });
     } catch (e) {
       await admin.from("support_cases").update({ admin_alerted_at: null }).eq("id", case_id);
       throw e;
     }
   } catch (e) {
     console.error(e);
-    return json({ error: String((e as Error).message ?? e) }, 500);
+    return json(req, { error: String((e as Error).message ?? e) }, 500);
   }
 });

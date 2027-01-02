@@ -1,3 +1,4 @@
+import { corsHeaders } from "../_shared/http.ts";
 // ShopNip order emails (Supabase Edge Function, Deno). Sends through Resend.
 // From: ShopNip <orders@shopnip.co.uk>, Reply-To: hello@shopnip.co.uk
 // Events: placed (customer confirmation + shop alert), accepted, ready, out_for_delivery, completed, cancelled, rejected.
@@ -10,12 +11,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 const FROM = Deno.env.get("EMAIL_FROM") ?? "ShopNip <orders@shopnip.co.uk>";
 const REPLY_TO = Deno.env.get("EMAIL_REPLY_TO") ?? "hello@shopnip.co.uk";
 const SITE = Deno.env.get("SITE_URL") ?? "https://www.shopnip.co.uk";
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const json = (req: Request, b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders(req), "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const gbp = (n: unknown) => "£" + (Number(n) || 0).toFixed(2);
 
@@ -90,25 +87,25 @@ async function send(to: string, subject: string, html: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   try {
     const { order_id, event } = await req.json();
-    if (!order_id || !(event === "placed" || STATUS[event])) return json({ error: "bad request" }, 400);
+    if (!order_id || !(event === "placed" || STATUS[event])) return json(req, { error: "bad request" }, 400);
     const url = Deno.env.get("SUPABASE_URL")!;
     const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: u } = await user.auth.getUser();
-    if (!u?.user) return json({ error: "sign in" }, 401);
+    if (!u?.user) return json(req, { error: "sign in" }, 401);
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: o, error } = await admin.from("orders").select("*,shops!shop_id(name,phone,address,owner_id),order_items(name,qty,unit_price,in_stock,unavailable,swap_name,swap_price,swap_accepted)").eq("id", order_id).maybeSingle();
-    if (error || !o) return json({ error: "order not found" }, 404);
+    if (error || !o) return json(req, { error: "order not found" }, 404);
     const isCustomer = o.customer_id === u.user.id, isOwner = o.shops?.owner_id === u.user.id;
-    if (!isCustomer && !isOwner) return json({ error: "forbidden" }, 403);
+    if (!isCustomer && !isOwner) return json(req, { error: "forbidden" }, 403);
     const want = event === "placed" ? "placed" : event;
-    if (o.status !== want) return json({ skipped: "status mismatch" });
+    if (o.status !== want) return json(req, { skipped: "status mismatch" });
     // de-duplicate (table from migrations/012_order_email_log.sql; if it is missing we still send)
     const log = await admin.from("order_email_log").insert({ order_id, event });
-    if (log.error && log.error.code === "23505") return json({ skipped: "already sent" });
+    if (log.error && log.error.code === "23505") return json(req, { skipped: "already sent" });
 
     const sent: string[] = [];
     if (event === "placed") {
@@ -119,9 +116,9 @@ Deno.serve(async (req) => {
     } else if (o.customer_email) {
       sent.push(await send(o.customer_email, `Order ${o.order_number} ${STATUS[event].subject} · ${o.shops?.name ?? "ShopNip"}`, customerStatus(o, event)));
     }
-    return json({ ok: true, sent });
+    return json(req, { ok: true, sent });
   } catch (e) {
     console.error(e);
-    return json({ error: String((e as Error).message ?? e) }, 500);
+    return json(req, { error: String((e as Error).message ?? e) }, 500);
   }
 });

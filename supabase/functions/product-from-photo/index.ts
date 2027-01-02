@@ -4,7 +4,7 @@
 // Nothing is saved here; the browser saves the listing after the shop checks the title and sets price and stock.
 // Secrets (optional): OPENAI_API_KEY, OPENAI_VISION_MODEL (default gpt-4o-mini). Never logged.
 // Deploy with verify_jwt = true: only signed-in shop owners may call it.
-import { CORS, json, admin, requireUser } from "../_shared/http.ts";
+import { corsHeaders, json, admin, requireUser } from "../_shared/http.ts";
 
 const CATS = [
   "Soft drinks", "Energy drinks", "Water", "Beer & cider", "Wine", "Spirits", "Crisps & snacks", "Confectionery",
@@ -111,17 +111,17 @@ async function fromPhoto(dataUrl: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   try {
     const user = await requireUser(req);
-    if (!user) return json({ error: "Please sign in" }, 401);
+    if (!user) return json(req, { error: "Please sign in" }, 401);
     const { data: shop } = await admin().from("shops").select("id").eq("owner_id", user.id).maybeSingle();
-    if (!shop) return json({ error: "Register your shop first" }, 403);
+    if (!shop) return json(req, { error: "Register your shop first" }, 403);
 
     const body = await req.json().catch(() => ({}));
     const image = typeof body.image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(body.image) ? body.image : null;
-    if (image && image.length > 1_600_000) return json({ error: "Photo is too large. Try again with a smaller photo." }, 413);
+    if (image && image.length > 1_600_000) return json(req, { error: "Photo is too large. Try again with a smaller photo." }, 413);
     let barcode = String(body.barcode || "").replace(/\D/g, "");
     if (barcode && (barcode.length < 8 || barcode.length > 14)) barcode = "";
 
@@ -140,12 +140,12 @@ Deno.serve(async (req) => {
     }
     const hasAi = !!(Deno.env.get("GEMINI_API_KEY") || Deno.env.get("OPENAI_API_KEY"));
     if (!out) {
-      return json({ title: "", category: "Other", age_kind: null, barcode: barcode || null, source: "none",
+      return json(req, { title: "", category: "Other", age_kind: null, barcode: barcode || null, source: "none",
         ai: hasAi });
     }
-    return json({ title: out.title, category: out.category, age_kind: kindOf(out.title + " " + out.category),
+    return json(req, { title: out.title, category: out.category, age_kind: kindOf(out.title + " " + out.category),
       barcode: barcode || null, source: out.source, ai: hasAi });
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : "Could not read the photo" }, 400);
+    return json(req, { error: e instanceof Error ? e.message : "Could not read the photo" }, 400);
   }
 });

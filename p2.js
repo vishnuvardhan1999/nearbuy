@@ -42,11 +42,11 @@ const DB=MOCK?{
     return data||{}},
   async profile(){const {data}=await sb.from('profiles').select('role,full_name').eq('id',A.user.id).maybeSingle();return data||{role:A.user.user_metadata?.role||'shopper'}},
   async myShop(){const {data,error}=await sb.from('shops').select('*').eq('owner_id',A.user.id).maybeSingle();if(error)throw error;return data},
-  async listings(){const {data,error}=await sb.from('shop_listings').select('*').eq('shop_id',A.shop.id).order('updated_at',{ascending:false});if(error)throw error;return data},
+  async listings(){const cols='id,shop_id,sku,retail_price,stock,active,updated_at,name,image,category,source,compare_at_price,supplier,low_stock_threshold,reorder_qty,age_restricted,age_kind,barcode,discontinued,master_category_slug,subcategory_slug,category_source,shelf_id,options,allergens';const {data,error}=await sb.from('shop_listings').select(cols).eq('shop_id',A.shop.id).order('updated_at',{ascending:false});if(error)throw error;const rows=data||[];try{const t=await sb.rpc('my_trade_prices');if(!t.error&&Array.isArray(t.data)){const m=Object.fromEntries(t.data.map(x=>[x.listing_id,x.trade_price]));rows.forEach(r=>{if(m[r.id]!=null)r.trade_price=m[r.id]})}}catch(_){}return rows},
   async saveShop(s){const q=s.id?sb.from('shops').update(s).eq('id',s.id):sb.from('shops').insert({...s,owner_id:A.user.id});const {data,error}=await q.select().single();if(error)throw error;return data},
   async upload(f,kind){const ext=(f.name.split('.').pop()||'jpg').toLowerCase(),path=`${A.user.id}/${kind}-${Date.now()}.${ext}`;
     const {error}=await sb.storage.from('shop-media').upload(path,f,{upsert:true,contentType:f.type});if(error)throw error;return sb.storage.from('shop-media').getPublicUrl(path).data.publicUrl},
-  async addListing(l){const {data,error}=await sb.from('shop_listings').insert(l).select().single();if(error)throw error;return data},
+  async addListing(l){const cols='id,shop_id,sku,retail_price,stock,active,updated_at,name,image,category,source,compare_at_price,supplier,low_stock_threshold,reorder_qty,age_restricted,age_kind,barcode,discontinued,master_category_slug,subcategory_slug,category_source,shelf_id,options,allergens';const {data,error}=await sb.from('shop_listings').insert(l).select(cols).single();if(error)throw error;return {...data,trade_price:l.trade_price??data.trade_price}},
   async updListing(id,ch){const {error}=await sb.from('shop_listings').update({...ch,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error},
   async delListing(id){const {error}=await sb.from('shop_listings').delete().eq('id',id);if(error)throw error},
   async bulk(ids,ch){for(let i=0;i<ids.length;i++)await this.updListing(ids[i],ch[i])},
@@ -61,7 +61,7 @@ const DB=MOCK?{
         return (all||[]).find(x=>sl(x.name)===id||sl(x.name)+'-'+String(x.id).slice(0,8)===id)||null}
       return null};
     return load(base+',stripe_charges_enabled')},
-  async shopListings(id){const {data:ok}=await sb.from('shops').select('id').eq('id',id).eq('status','approved').eq('active',true).maybeSingle();if(!ok)return [];const {data}=await sb.from('shop_listings').select('*').eq('shop_id',id).eq('active',true).gt('retail_price',0).order('name');return data||[]},
+  async shopListings(id){const {data:ok}=await sb.from('shops').select('id').eq('id',id).eq('status','approved').eq('active',true).maybeSingle();if(!ok)return [];const {data}=await sb.from('shop_listings').select('id,shop_id,sku,retail_price,stock,active,updated_at,name,image,category,source,compare_at_price,age_restricted,age_kind,barcode,master_category_slug,subcategory_slug,shelf_id,options,allergens').eq('shop_id',id).eq('active',true).gt('retail_price',0).order('name');return data||[]},
   async backfill(id){const {data}=await sb.rpc('backfill_shop_listings',{p_shop:id});return data||0}
 };
 async function refresh(){

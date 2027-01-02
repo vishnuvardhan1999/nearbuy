@@ -8,7 +8,7 @@
 // lookup_key "shopnip_seller_monthly_gbp", which is created here (£10.00 GBP monthly) if it is missing.
 // Secrets: STRIPE_DD_SECRET_KEY (falls back to STRIPE_SECRET_KEY), DIRECT_DEBIT_ENABLED.
 // Optional: SITE_URL. Deploy with verify_jwt = true. Status is written by the stripe-webhook function.
-import { CORS, json, admin, requireUser } from "../_shared/http.ts";
+import { corsHeaders, json, admin, requireUser } from "../_shared/http.ts";
 import { stripeDD } from "../_shared/stripe.ts";
 
 const site = () => (Deno.env.get("SITE_URL") || "https://www.shopnip.co.uk").replace(/\/$/, "");
@@ -31,22 +31,22 @@ async function priceId(): Promise<string> {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   try {
     const user = await requireUser(req);
-    if (!user) return json({ error: "Please sign in" }, 401);
+    if (!user) return json(req, { error: "Please sign in" }, 401);
     const body = await req.json().catch(() => ({}));
     const db = admin();
     const { data: shop, error } = await db.from("shops")
       .select("id,name,owner_id,status,terms_accepted_at,stripe_customer_id,dd_status,dd_subscription_id")
       .eq("owner_id", user.id).maybeSingle();
-    if (error) return json({ error: error.message }, 400);
-    if (!shop) return json({ error: "Register your shop first" }, 404);
+    if (error) return json(req, { error: error.message }, 400);
+    if (!shop) return json(req, { error: "Register your shop first" }, 404);
     const status = { enabled: enabled(), dd_status: shop.dd_status || "none" };
-    if (body.status || !enabled()) return json(status);
+    if (body.status || !enabled()) return json(req, status);
     // Pending shops may set up Direct Debit during onboarding (step 4); rejected/suspended shops may not.
-    if (shop.status !== "approved" && shop.status !== "pending") return json({ error: "Your shop needs to be approved first" }, 400);
+    if (shop.status !== "approved" && shop.status !== "pending") return json(req, { error: "Your shop needs to be approved first" }, 400);
 
     let customer = shop.stripe_customer_id as string | null;
     if (!customer) {
@@ -57,10 +57,10 @@ Deno.serve(async (req) => {
     const base = site();
     if (body.portal) {
       const p = await stripeDD("/billing_portal/sessions", { customer: customer!, return_url: base + "/seller.html?dd=back#plan" });
-      return json({ ...status, url: p.url });
+      return json(req, { ...status, url: p.url });
     }
-    if (!shop.terms_accepted_at) return json({ error: "Accept the seller terms first" }, 400);
-    if (["pending", "active"].includes(shop.dd_status)) return json({ ...status, already: true });
+    if (!shop.terms_accepted_at) return json(req, { error: "Accept the seller terms first" }, 400);
+    if (["pending", "active"].includes(shop.dd_status)) return json(req, { ...status, already: true });
 
     // Setting up again after a failure: stop the old subscription so the shop is never billed twice.
     if (shop.dd_subscription_id) {
@@ -81,8 +81,8 @@ Deno.serve(async (req) => {
       success_url: base + "/seller.html?dd=done#plan",
       cancel_url: base + "/seller.html?dd=cancel#plan",
     });
-    return json({ ...status, url: s.url });
+    return json(req, { ...status, url: s.url });
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : "Could not open Direct Debit set-up" }, 400);
+    return json(req, { error: e instanceof Error ? e.message : "Could not open Direct Debit set-up" }, 400);
   }
 });

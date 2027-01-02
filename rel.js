@@ -481,7 +481,7 @@ async function expireDue(){
   try{
     const sess=c.auth?(await c.auth.getSession()).data.session:null;
     if(!sess)return {expired:0};
-    const {data,error}=await c.rpc('expire_unaccepted_orders');if(error)return {error};if(data&&data.ids&&window.NBPay)data.ids.forEach(id=>NBPay.settle(id,'cancel'));return data||{expired:0}
+    return {expired:0,scheduled:true}
   }catch(e){return {error:e}}
 }
 function askRejectReason(){
