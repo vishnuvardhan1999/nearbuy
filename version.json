@@ -1,5 +1,5 @@
 {
-  "version": "195",
+  "version": "196",
   "major": false,
-  "notes": "Assistant dictation fills the box and understands add-to-cart speech"
+  "notes": "Assistant uses a shopping agent with conversation memory and tool calling"
 }

@@ -39,7 +39,7 @@
   const state = {
     open: false, busy: false, listening: false, mute: muted(),
     review: null, lastParse: null, lastShop: null, lastAdded: null, rec: null, hint: false,
-    nativeText: '', nativeHandles: [], nativeFinishing: false
+    nativeText: '', nativeHandles: [], nativeFinishing: false, turns: [], fulfilment: null
   };
 
   function speechOK() {
@@ -398,6 +398,115 @@
     logEl().scrollTop = logEl().scrollHeight;
     return m;
   }
+  function rememberTurn(role, content) {
+    const text = String(content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    state.turns.push({ role, content: text.slice(0, 800) });
+    if (state.turns.length > 24) state.turns = state.turns.slice(-24);
+  }
+  function basketPayload() {
+    return (appState().basket || []).map((b) => ({
+      listing_id: b.listing_id, name: b.name, qty: b.qty, price: b.price,
+      shop_id: b.shop_id, shop_name: b.shop_name, image: b.image, sku: b.sku, stock: b.stock
+    }));
+  }
+  function currentShop() {
+    try {
+      if (typeof cur !== 'undefined' && cur && cur[0] === 'shop' && window.P2 && P2.A && P2.A.view) {
+        return { id: P2.A.view.id, name: P2.A.view.name };
+      }
+    } catch (_) {}
+    if (state.lastShop) return { id: state.lastShop.id, name: state.lastShop.name };
+    const b = (appState().basket || [])[0];
+    return b ? { id: b.shop_id, name: b.shop_name } : null;
+  }
+  async function callShopAgent(text) {
+    const c = cfg();
+    if (!c.SUPABASE_URL || !c.SUPABASE_KEY) return null;
+    const st = appState();
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const r = await fetch(c.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/shop-agent', {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: c.SUPABASE_KEY,
+          Authorization: 'Bearer ' + ((window.sb && (await sb.auth.getSession()).data.session || {}).access_token || c.SUPABASE_KEY)
+        },
+        body: JSON.stringify({
+          history: state.turns.slice(-12),
+          basket: basketPayload(),
+          location: { postcode: st.pc || '', lat: st.me && st.me.lat, lng: st.me && st.me.lng, radius: +st.radius || 5 },
+          shop: currentShop(),
+          fulfilment: state.fulfilment,
+          device_id: deviceId(),
+          message: text
+        })
+      });
+      if (r.status === 503 || r.status === 429 || !r.ok) return null;
+      const j = await r.json();
+      if (!j || j.fallback || !j.reply) return null;
+      return j;
+    } catch (_) { return null; }
+    finally { clearTimeout(t); }
+  }
+  function listingFromCard(card) {
+    if (!card || !card.listing_id) return null;
+    const live = listings().find((l) => String(l.id) === String(card.listing_id));
+    return {
+      listing_id: card.listing_id,
+      sku: (live && live.sku) || card.sku,
+      name: (live && live.name) || card.name,
+      images: [((live && live.image) || card.image)].filter(Boolean),
+      image: (live && live.image) || card.image,
+      price: live ? +live.retail_price : +card.price,
+      shop_id: (live && live.shop_id) || card.shop_id,
+      stock: live ? live.stock : card.stock
+    };
+  }
+  function setBasketQty(listingId, qty) {
+    const st = appState();
+    const row = (st.basket || []).find((b) => String(b.listing_id) === String(listingId));
+    if (!row) return false;
+    if (qty < 1) st.basket = st.basket.filter((b) => b !== row);
+    else row.qty = qty;
+    if (typeof saveB === 'function') saveB();
+    return true;
+  }
+  function applyAgentActions(actions, cards) {
+    const byId = {};
+    (cards || []).forEach((c) => { if (c && c.listing_id) byId[String(c.listing_id)] = c; });
+    let go = false;
+    (actions || []).forEach((a) => {
+      if (!a || !a.type) return;
+      if (a.type === 'add') {
+        const p = listingFromCard(a.listing || byId[String(a.listing_id)]);
+        if (p && window.P3 && P3.add) P3.add(p, Math.max(1, +a.qty || 1));
+      } else if (a.type === 'set') {
+        const id = a.listing_id;
+        if (!setBasketQty(id, Math.max(1, +a.qty || 1))) {
+          const p = listingFromCard(a.listing || byId[String(id)]);
+          if (p && window.P3 && P3.add) P3.add(p, Math.max(1, +a.qty || 1));
+        }
+      } else if (a.type === 'remove') {
+        setBasketQty(a.listing_id, 0);
+      } else if (a.type === 'fulfilment') {
+        state.fulfilment = a.fulfilment;
+      } else if (a.type === 'checkout') {
+        go = true;
+      }
+    });
+    return go;
+  }
+  function agentCardsHTML(cards) {
+    if (!cards || !cards.length) return '';
+    return '<div class="sa-cards">' + cards.map((c) => `<div class="sa-card">
+      <img src="${esc(c.image || 'icon-192.png')}" alt="">
+      <div><b>${esc(c.name)}</b><span>${esc(c.shop_name || '')}${c.price != null ? ' · <em>' + gbp(c.price) + '</em>' : ''}</span></div>
+    </div>`).join('') + '</div>';
+  }
   function typing() {
     return say('<span class="sa-type" aria-label="Working"><i></i><i></i><i></i></span>');
   }
@@ -598,7 +707,19 @@
       return true;
     }
     if (intent.intent === 'more') return adjustReview('add', intent.quantity || 1);
-    if (intent.intent === 'setqty') return adjustReview('set', intent.quantity || 1);
+    if (intent.intent === 'setqty') {
+      const plan = state.review;
+      if (intent.add && plan && (plan.lines || []).length) {
+        plan.lines.forEach((l) => {
+          l.qty = Math.max(1, +intent.quantity || 1);
+          l.line = l.price * l.qty;
+        });
+        refreshPlan(plan);
+        addReview(false);
+        return true;
+      }
+      return adjustReview('set', intent.quantity || 1);
+    }
     if (intent.intent === 'remove') return removeFromReview(intent.name);
     if (intent.intent === 'retry') {
       state.review = null;
@@ -656,12 +777,35 @@
     text = String(text || '').trim();
     if (!text || state.busy) return;
     say(esc(text), true);
+    rememberTurn('user', text);
     chips([]);
-
-    if (handleFollowUp(text)) return;
 
     state.busy = true;
     const wait = typing();
+    try {
+      const agent = await callShopAgent(text);
+      if (agent) {
+        wait.remove();
+        const go = applyAgentActions(agent.actions, agent.cards);
+        const html = esc(agent.reply) + agentCardsHTML(agent.cards);
+        say(html);
+        rememberTurn('assistant', agent.reply);
+        speak(agent.reply);
+        state.busy = false;
+        if (go) goCheckout();
+        else if (basketQty()) chips(['Go to checkout', 'Track my order']);
+        return;
+      }
+    } catch (_) {}
+
+    if (handleFollowUp(text)) {
+      wait.remove();
+      const last = [...logEl().querySelectorAll('.sa-m.bot')].pop();
+      if (last) rememberTurn('assistant', last.textContent);
+      state.busy = false;
+      return;
+    }
+
     try {
       if (!appState().products || !appState().products.length) await new Promise((r) => setTimeout(r, 400));
       const parsed = await parseAny(text);
@@ -718,6 +862,10 @@
       wait.remove();
       say('Sorry, I could not complete that just now. Please try again.');
     } finally {
+      const last = logEl() && [...logEl().querySelectorAll('.sa-m.bot')].pop();
+      if (last && !last.querySelector('.sa-type') && state.turns.length && state.turns[state.turns.length - 1].role === 'user') {
+        rememberTurn('assistant', last.textContent);
+      }
       state.busy = false;
     }
   }

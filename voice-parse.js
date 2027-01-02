@@ -96,7 +96,11 @@
     if (m) return { intent: 'more', quantity: numToken(m[1]) || 1 };
     if (/^(more|another one|add more|one more)$/.test(n) || /^(more|another one|add more|one more)$/.test(residue(n))) return { intent: 'more', quantity: 1 };
     m = n.match(/\b(?:make it|make them|change (?:it|them) to|set (?:it|them|the quantity) to)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/);
-    if (m) return { intent: 'setqty', quantity: numToken(m[1]) || 1 };
+    if (m) return { intent: 'setqty', quantity: numToken(m[1]) || 1, add: true };
+    m = n.match(new RegExp('^(?:please\\s+)?(?:add\\s+)?(' + QTY + ')\\s+(?:items?\\s+)?(?:to\\s+)?(?:the\\s+)?' + CART.source + '$'));
+    if (m) return { intent: 'setqty', quantity: qtyWord(m[1]), add: true };
+    m = n.match(new RegExp('^(?:please\\s+)?(?:add\\s+)?(' + QTY + ')\\s+(?:of\\s+)?(?:them|those|these|it)$'));
+    if (m) return { intent: 'setqty', quantity: qtyWord(m[1]), add: true };
     m = n.match(/\b(?:remove|delete|take off|drop)\s+(.+)$/);
     if (m && residue(m[1])) return { intent: 'remove', name: residue(m[1]) };
     if (/^(no|nope|try again|start again|cancel|never mind|nevermind)$/i.test(n)) return { intent: 'retry' };
@@ -184,7 +188,7 @@
     const text = String(transcript || '').trim();
     const intent = detectIntent(text);
     if (intent.intent !== 'shop') {
-      return { intent: intent.intent, topic: intent.topic || null, items: [], preferences: { sort: null, fulfilment: null, shop: null, when: null }, transcript: text };
+      return { intent: intent.intent, topic: intent.topic || null, quantity: intent.quantity || null, name: intent.name || null, add: !!intent.add, items: [], preferences: { sort: null, fulfilment: null, shop: null, when: null }, transcript: text };
     }
     const { prefs, rest } = extractPrefs(text);
     const cmd = parseCommand(text);
