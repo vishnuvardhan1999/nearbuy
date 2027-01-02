@@ -1,7 +1,7 @@
 {
   "name": "shopnip-ios",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "ShopNip iOS Capacitor wrapper for uk.co.shopnip.app. The live website stays a static Vercel deploy.",
   "scripts": {
     "cap:sync": "cap sync ios"
