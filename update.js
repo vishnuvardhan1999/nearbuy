@@ -1,7 +1,7 @@
 /* ShopNip in-app update banner. Detects a new deploy via version.json and the service worker.
    Never auto-reloads. The user taps Update. Dismiss hides it for this launch only. */
 (()=>{
-const CURRENT='187';
+const CURRENT='189';
 const POLL_MS=3*60*1000;
 const DISMISS_KEY='nb_upd_dismissed';
 let waiting=null,remote=null,shown=false,applying=false;

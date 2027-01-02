@@ -19,7 +19,12 @@ workflows:
       xcode: latest
       cocoapods: default
     triggering:
-      events: []
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
     scripts:
       - name: Install npm dependencies
         script: |

@@ -38,17 +38,27 @@
 
   const state = {
     open: false, busy: false, listening: false, mute: muted(),
-    review: null, lastParse: null, rec: null, hint: false
+    review: null, lastParse: null, rec: null, hint: false,
+    nativeText: '', nativeHandles: [], nativeFinishing: false
   };
 
   function speechOK() {
     return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   }
-  function nativeSpeech() {
+  function isNativeApp() {
     try {
       const C = window.Capacitor;
-      if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
-      return (C.Plugins && (C.Plugins.SpeechRecognition || C.Plugins.CapacitorSpeechRecognition)) || null;
+      return !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform());
+    } catch (_) { return false; }
+  }
+  function nativeSpeech() {
+    try {
+      if (!isNativeApp()) return null;
+      const C = window.Capacitor;
+      if (typeof C.isPluginAvailable === 'function' && !C.isPluginAvailable('SpeechRecognition')) return null;
+      const plug = C.Plugins && C.Plugins.SpeechRecognition;
+      if (!plug || typeof plug.start !== 'function') return null;
+      return plug;
     } catch (_) { return null; }
   }
   function canMic() { return !!(nativeSpeech() || speechOK()); }
@@ -573,25 +583,72 @@
     rec.start();
     return true;
   }
+  function nativeMatch(d) {
+    if (!d) return '';
+    if (d.matches && d.matches[0]) return String(d.matches[0]);
+    if (d.value) return String(d.value);
+    return '';
+  }
+  async function clearNativeListeners() {
+    const handles = state.nativeHandles || [];
+    state.nativeHandles = [];
+    for (const h of handles) {
+      try { if (h && h.remove) await h.remove(); } catch (_) {}
+    }
+    const plug = nativeSpeech();
+    try { if (plug && plug.removeAllListeners) await plug.removeAllListeners(); } catch (_) {}
+  }
+  async function finishNative(useText) {
+    if (state.nativeFinishing) return;
+    state.nativeFinishing = true;
+    const t = String(state.nativeText || '').trim();
+    const plug = nativeSpeech();
+    try { if (plug && plug.stop) await plug.stop(); } catch (_) {}
+    await clearNativeListeners();
+    state.nativeText = '';
+    state.listening = false;
+    paintMicUi();
+    const live = logEl() && logEl().querySelector('.sa-live');
+    if (live) live.remove();
+    state.nativeFinishing = false;
+    if (useText && t) handle(t, true);
+  }
   async function startNative() {
     const plug = nativeSpeech();
     if (!plug) return false;
     try {
-      if (plug.requestPermissions) await plug.requestPermissions();
+      if (plug.requestPermissions) {
+        const perm = await plug.requestPermissions();
+        if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
+          stopListen();
+          say('Microphone access is needed to shop by voice. You can type your list instead.');
+          return true;
+        }
+      }
       if (plug.available) {
         const a = await plug.available();
         if (a && a.available === false) return false;
       }
+      state.nativeText = '';
+      state.nativeHandles = [];
       if (plug.addListener) {
-        plug.addListener('partialResults', (d) => {
-          const t = (d && (d.matches && d.matches[0] || d.value)) || '';
-          if (t) showLive(t);
-        });
+        state.nativeHandles.push(await plug.addListener('partialResults', (d) => {
+          const t = nativeMatch(d);
+          if (t) {
+            state.nativeText = t;
+            showLive(t);
+          }
+        }));
+        state.nativeHandles.push(await plug.addListener('listeningState', (d) => {
+          if (d && d.status === 'stopped' && state.listening) finishNative(true);
+        }));
       }
-      const r = await plug.start({ language: 'en-GB', maxResults: 1, partialResults: true, popup: false });
-      const t = (r && r.matches && r.matches[0]) || '';
-      stopListen();
-      if (t) handle(t, true);
+      const started = await plug.start({ language: 'en-GB', maxResults: 1, partialResults: true, popup: false });
+      const immediate = nativeMatch(started);
+      if (immediate) {
+        state.nativeText = immediate;
+        await finishNative(true);
+      }
       return true;
     } catch (_) { return false; }
   }
@@ -602,14 +659,17 @@
     logEl().scrollTop = logEl().scrollHeight;
   }
   async function startListenFn() {
-    if (state.listening) { stopListen(); return; }
+    if (state.listening) {
+      if (nativeSpeech()) await finishNative(true);
+      else stopListen();
+      return;
+    }
     ga('voice_start');
     open(false);
     state.listening = true;
     paintMicUi();
     showLive('');
-    const native = nativeSpeech();
-    if (native) {
+    if (nativeSpeech()) {
       const ok = await startNative();
       if (ok) return;
     }
@@ -619,14 +679,16 @@
     }
   }
   function stopListen() {
+    if (nativeSpeech() && (state.listening || (state.nativeHandles && state.nativeHandles.length))) {
+      finishNative(false);
+      return;
+    }
     state.listening = false;
     paintMicUi();
     const live = logEl() && logEl().querySelector('.sa-live');
     if (live) live.remove();
     try { if (state.rec) state.rec.stop(); } catch (_) {}
     state.rec = null;
-    const plug = nativeSpeech();
-    try { if (plug && plug.stop) plug.stop(); } catch (_) {}
   }
 
   root.addEventListener('click', (e) => {
