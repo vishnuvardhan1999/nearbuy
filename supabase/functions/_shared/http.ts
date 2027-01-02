@@ -6,7 +6,14 @@ const ALLOWED_ORIGINS = new Set([
   "https://admin.shopnip.co.uk",
   "capacitor://localhost",
   "https://localhost",
+  "http://localhost:5500",
 ]);
+
+const PREVIEW_ORIGIN = /^https:\/\/nearbuy-git-[a-z0-9-]+-vishnuvardhans-projects-d06de89c\.vercel\.app$/i;
+
+export function originAllowed(origin: string): boolean {
+  return ALLOWED_ORIGINS.has(origin) || PREVIEW_ORIGIN.test(origin);
+}
 
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("Origin") ?? "";
@@ -15,7 +22,7 @@ export function corsHeaders(req: Request): Record<string, string> {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
-  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (originAllowed(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 

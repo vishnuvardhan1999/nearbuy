@@ -49,7 +49,9 @@
     flour: ['flour'],
     oil: ['oil', 'vegetable oil', 'olive oil']
   };
-  const STOP = new Set(['i', 'need', 'want', 'please', 'get', 'me', 'some', 'the', 'of', 'and', 'plus', 'also', 'with', 'for', 'to', 'my', 'a', 'an', 'buy', 'order', 'can', 'you', 'could', 'would', 'like', 'shop', 'shopping', 'find', 'looking']);
+  const STOP = new Set(['i', 'need', 'want', 'please', 'get', 'me', 'some', 'the', 'of', 'and', 'plus', 'also', 'with', 'for', 'to', 'my', 'a', 'an', 'buy', 'order', 'can', 'you', 'could', 'would', 'like', 'shop', 'shopping', 'find', 'looking', 'add', 'basket', 'cart', 'card', 'bucket', 'just', 'now', 'thanks', 'thank', 'search', 'items', 'item']);
+  const CART = /\b(cart|card|cut|cat|basket|bucket)\b/;
+  const QTY = 'a couple|couple|\\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an';
 
   const HELP = [
     { id: 'track', re: /\b(track|where(?:'s| is) my order|order status|my order)\b/i },
@@ -80,13 +82,34 @@
     return m ? +m[1] : null;
   }
 
+  function residue(raw) {
+    return norm(raw)
+      .replace(/\b(can you|could you|would you|will you|please|thanks|thank you|i want to|i want|i need|just|now|for me|go ahead|do it)\b/g, ' ')
+      .replace(/\b(add|put|place|basket|cart|the|my|a|an|to|them|it|this|these|those|yes|yeah|yep|ok|okay|sure|confirm)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
   function detectIntent(raw) {
     const t = String(raw || '').trim();
     const n = norm(t);
     if (!n) return { intent: 'empty' };
-    if (/^(yes|yeah|yep|ok|okay|please do|add(?: them| it)?(?: to(?: the)? basket)?|add to basket|go ahead)$/i.test(n)) return { intent: 'confirm' };
-    if (/^(checkout|go to checkout|check out|pay|place(?: the)? order)$/i.test(n) || /\b(go to checkout|checkout please)\b/.test(n)) return { intent: 'checkout' };
-    if (/^(no|nope|try again|start again|cancel)$/i.test(n)) return { intent: 'retry' };
+    let m = n.match(/\b(?:add\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/);
+    if (m) return { intent: 'more', quantity: numToken(m[1]) || 1 };
+    if (/^(more|another one|add more|one more)$/.test(n) || /^(more|another one|add more|one more)$/.test(residue(n))) return { intent: 'more', quantity: 1 };
+    m = n.match(/\b(?:make it|make them|change (?:it|them) to|set (?:it|them|the quantity) to)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/);
+    if (m) return { intent: 'setqty', quantity: numToken(m[1]) || 1, add: true };
+    m = n.match(new RegExp('^(?:please\\s+)?(?:add\\s+)?(' + QTY + ')\\s+(?:items?\\s+)?(?:to\\s+)?(?:the\\s+)?' + CART.source + '$'));
+    if (m) return { intent: 'setqty', quantity: qtyWord(m[1]), add: true };
+    m = n.match(new RegExp('^(?:please\\s+)?(?:add\\s+)?(' + QTY + ')\\s+(?:of\\s+)?(?:them|those|these|it)$'));
+    if (m) return { intent: 'setqty', quantity: qtyWord(m[1]), add: true };
+    m = n.match(/\b(?:remove|delete|take off|drop)\s+(.+)$/);
+    if (m && residue(m[1])) return { intent: 'remove', name: residue(m[1]) };
+    if (/^(no|nope|try again|start again|cancel|never mind|nevermind)$/i.test(n)) return { intent: 'retry' };
+    if (/\b(different shop|another shop|other shop|somewhere else|a different shop)\b/.test(n)) return { intent: 'othershop' };
+    if (/^(cheaper|something cheaper|any cheaper|less expensive|lowest price)$/.test(n) || /^(cheaper|something cheaper)$/.test(residue(n) || n)) return { intent: 'cheaper' };
+    if (/^(checkout|go to checkout|check out|pay|pay now|place(?: the)? order)$/i.test(n) || /\b(go to checkout|checkout please|take me to checkout)\b/.test(n)) return { intent: 'checkout' };
+    const left = residue(n);
+    if (!left && /\b(yes|yeah|yep|ok|okay|sure|do it|go ahead|please do|confirm|add|basket|cart)\b/.test(n)) return { intent: 'confirm' };
+    if (/^(yes|yeah|yep|ok|okay|please do|add(?: them| it| this| these)?(?: to(?: the)? (?:basket|cart))?|add to basket|go ahead|do it)$/i.test(n)) return { intent: 'confirm' };
     const shoppy = /\b(\d|kg|g|ml|litre|loaf|loaves|pack|milk|rice|bread|envelopes?|pens?|need|want|buy|eggs?|tape)\b/.test(n);
     if (!shoppy) {
       for (const h of HELP) if (h.re.test(t) || h.re.test(n)) return { intent: 'help', topic: h.id };
@@ -110,7 +133,8 @@
     t = t.replace(/\b(cheapest|lowest price|best price|budget|cheap|fastest|asap|as soon as possible|tonight|today|nearest|near me|closest|nearby|please|thanks|thank you)\b/g, ' ');
     t = t.replace(/\b(delivered?(?: tonight| today)?|delivery|to my door|click and collect|collection|collect|pick up|pickup)\b/g, ' ');
     t = t.replace(/\bfrom\s+[a-z0-9][a-z0-9 &'-]{1,40}/g, ' ');
-    t = t.replace(/\b(i need|i want|can i get|could i get|looking for|find me|get me|buy me)\b/g, ' ');
+    t = t.replace(/\b(i need|i want|can i get|could i get|can you|could you|looking for|find me|get me|buy me|add to basket|add to cart)\b/g, ' ');
+    t = t.replace(/\b(add|basket|cart)\b/g, ' ');
     return { prefs, rest: t.replace(/\s+/g, ' ').trim() };
   }
 
@@ -134,21 +158,56 @@
     return { name, quantity: qty, unit: unit, size: unit ? (qty + unit) : null, raw: chunk.trim() };
   }
 
+  function qtyWord(w) {
+    if (!w) return 1;
+    if (w === 'a couple' || w === 'couple') return 2;
+    return numToken(w) || 1;
+  }
+  function cleanProduct(s) {
+    return norm(s)
+      .replace(/^(search for|search|find|look for|looking for)\s+/, '')
+      .replace(/\b(items?|cart|card|cut|cat|basket|bucket)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function parseCommand(text) {
+    const n = norm(text);
+    const addTail = new RegExp('\\band\\s+add\\s+(' + QTY + ')?\\s*(?:items?|of them)?\\s*(?:to\\s+)?(?:the\\s+)?' + CART.source + '\\b');
+    let m = n.match(addTail);
+    if (m) {
+      const name = cleanProduct(n.slice(0, m.index));
+      if (name) return { action: 'add', name, quantity: qtyWord(m[1]) };
+    }
+    m = n.match(new RegExp('^(?:please\\s+)?add\\s+(' + QTY + ')\\s+(?:items?\\s+)?(?:of\\s+)?(.+?)(?:\\s+to\\s+(?:the\\s+)?' + CART.source + ')?$'));
+    if (m) {
+      const name = cleanProduct(m[2]);
+      if (name && !CART.test(name)) return { action: 'add', name, quantity: qtyWord(m[1]) };
+    }
+    return null;
+  }
   function parse(transcript) {
     const text = String(transcript || '').trim();
     const intent = detectIntent(text);
     if (intent.intent !== 'shop') {
-      return { intent: intent.intent, topic: intent.topic || null, items: [], preferences: { sort: null, fulfilment: null, shop: null, when: null }, transcript: text };
+      return { intent: intent.intent, topic: intent.topic || null, quantity: intent.quantity || null, name: intent.name || null, add: !!intent.add, items: [], preferences: { sort: null, fulfilment: null, shop: null, when: null }, transcript: text };
     }
     const { prefs, rest } = extractPrefs(text);
+    const cmd = parseCommand(text);
+    if (cmd) {
+      return { intent: 'shop', action: 'add', topic: null, items: [{ name: cmd.name, quantity: cmd.quantity, unit: null, size: null }], preferences: prefs, transcript: text };
+    }
     const chunks = rest.split(/\s*(?:,|;|\/|\band\b|\bplus\b|\balso\b)\s*/).map((s) => s.trim()).filter((s) => s && !/^(near me|nearby)$/.test(s));
     const items = [];
-    chunks.forEach((c) => { const it = parseItem(c); if (it) items.push(it); });
+    chunks.forEach((c) => {
+      const it = parseItem(c);
+      if (!it) return;
+      if (/^(items?|cart|card|cut|cat|basket|bucket|to)$/.test(it.name)) return;
+      items.push(it);
+    });
     if (!items.length && rest) {
       const it = parseItem(rest);
-      if (it) items.push(it);
+      if (it && !/^(items?|cart|card|cut|cat|basket|bucket)$/.test(it.name)) items.push(it);
     }
-    return { intent: items.length ? 'shop' : 'shop', topic: null, items, preferences: prefs, transcript: text };
+    return { intent: 'shop', action: null, topic: null, items, preferences: prefs, transcript: text };
   }
 
   function expand(name) {
@@ -170,18 +229,76 @@
     return { value: v, unit: u };
   }
 
+  function soundex(s) {
+    s = norm(s).replace(/[^a-z]/g, '');
+    if (!s) return '';
+    const map = { b: 1, f: 1, p: 1, v: 1, c: 2, g: 2, j: 2, k: 2, q: 2, s: 2, x: 2, z: 2, d: 3, t: 3, l: 4, m: 5, n: 5, r: 6 };
+    let out = s[0].toUpperCase(), prev = map[s[0]] || 0;
+    for (let i = 1; i < s.length && out.length < 4; i++) {
+      const c = map[s[i]] || 0;
+      if (c && c !== prev) out += c;
+      if (s[i] !== 'h' && s[i] !== 'w') prev = c;
+    }
+    return (out + '000').slice(0, 4);
+  }
+  function metaphone(s) {
+    s = norm(s).replace(/[^a-z]/g, '');
+    if (!s) return '';
+    s = s.replace(/^(kn|gn|pn|ae|wr)/, (m) => m[1]).replace(/^x/, 's').replace(/mb$/, 'm');
+    let out = '', prev = '';
+    for (let i = 0; i < s.length; i++) {
+      let c = s[i], n = s[i + 1] || '';
+      if (c === prev && c !== 'c') continue;
+      if ('aeiou'.includes(c)) { if (!out) out += c; prev = c; continue; }
+      if (c === 'c') c = (n === 'h' || n === 'i' || n === 'e' || n === 'y') ? 'x' : 'k';
+      else if (c === 'd' && n === 'g') c = 'j';
+      else if (c === 'g' && (n === 'h' || n === 'i' || n === 'e' || n === 'y')) c = 'j';
+      else if (c === 'g') c = 'k';
+      else if (c === 'p' && n === 'h') c = 'f';
+      else if (c === 'q') c = 'k';
+      else if (c === 's' && n === 'h') c = 'x';
+      else if (c === 't' && n === 'h') c = '0';
+      else if (c === 'v') c = 'f';
+      else if (c === 'w' || c === 'y') { prev = c; continue; }
+      else if (c === 'x') c = 'ks';
+      else if (c === 'z') c = 's';
+      out += c; prev = s[i];
+    }
+    return out;
+  }
+  function tokenSim(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return 0.9;
+    const d = lev(a, b), m = Math.max(a.length, b.length);
+    let s = m ? 1 - d / m : 0;
+    if (soundex(a) && soundex(a) === soundex(b)) s = Math.max(s, 0.84);
+    if (metaphone(a) && metaphone(a) === metaphone(b)) s = Math.max(s, 0.88);
+    const pa = metaphone(a), pb = metaphone(b);
+    if (pa && pb && pa.length >= 2 && pb.length >= 2 && (pa === pb || lev(pa, pb) <= 1)) s = Math.max(s, 0.8);
+    return s;
+  }
   function scoreName(query, productName, category) {
-    const q = expand(query);
+    const qn = norm(query);
     const hay = norm((productName || '') + ' ' + (category || ''));
-    const words = hay.split(' ').filter(Boolean);
+    const words = hay.split(' ').filter((w) => w.length > 1);
+    const qWords = qn.split(' ').filter((w) => w.length > 1 && !STOP.has(w));
     let sc = 0;
-    q.forEach((term) => {
+    expand(query).forEach((term) => {
       if (!term) return;
       if (hay.includes(term)) sc += term.length > 3 ? 5 : 3;
-      else if (term.length >= 4 && words.some((w) => w.length >= 3 && (w.startsWith(term) || term.startsWith(w) || lev(w, term) <= (term.length >= 6 ? 2 : 1)))) sc += 2;
     });
-    const qn = norm(query);
+    let strong = 0, kept = 0, sum = 0;
+    qWords.forEach((qw) => {
+      let best = 0;
+      words.forEach((w) => { best = Math.max(best, tokenSim(qw, w)); });
+      if (best >= 0.55) { kept += 1; sum += best; }
+      if (best >= 0.78) strong += 1;
+      if (best >= 0.78) sc += 4;
+      else if (best >= 0.62) sc += 2;
+    });
     if (qn && hay.includes(qn)) sc += 6;
+    if (strong && kept && (sum / kept) >= 0.62) sc += 3;
     return sc;
   }
 
@@ -198,7 +315,7 @@
     return Math.max(1, Math.round(want));
   }
 
-  const NBVoice = { parse, detectIntent, extractPrefs, parseItem, scoreName, qtyFor, expand, sizeOf, norm, SYN };
+  const NBVoice = { parse, parseCommand, detectIntent, extractPrefs, parseItem, scoreName, qtyFor, expand, sizeOf, norm, residue, soundex, metaphone, SYN };
   root.NBVoice = NBVoice;
   if (typeof module !== 'undefined' && module.exports) module.exports = NBVoice;
 })(typeof window !== 'undefined' ? window : globalThis);

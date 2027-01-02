@@ -18,4 +18,23 @@ window.APP_CONFIG = {
   SITE_URL: "https://www.shopnip.co.uk",
   // Suman Bros shop on ShopNip. Restock orders are placed with this shop at trade price.
   SUMAN_BROS_SHOP_ID: "c4d4152c-ee20-4cac-a513-5a709f692b5d",
+  // Chat/voice assistant. false hides the bubble, panel and search mic, and skips loading those scripts.
+  ASSISTANT_ENABLED: false,
 };
+
+(function () {
+  if (!window.APP_CONFIG || !APP_CONFIG.ASSISTANT_ENABLED) return;
+  if (/seller\.html$/i.test(location.pathname)) return;
+  var css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "/assistant.css?v=197";
+  document.head.appendChild(css);
+  function load(src, next) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.async = false;
+    if (next) s.onload = next;
+    document.body.appendChild(s);
+  }
+  load("/voice-parse.js?v=197", function () { load("/assistant.js?v=197"); });
+})();

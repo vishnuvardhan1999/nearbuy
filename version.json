@@ -1,4 +1,5 @@
 {
-  "version": "189",
-  "notes": "Voice search in the iOS app"
+  "version": "197",
+  "major": false,
+  "notes": "Chat and voice assistant hidden behind ASSISTANT_ENABLED"
 }

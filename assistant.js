@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   if (window.__NBAssist) return;
+  if (!(window.APP_CONFIG && APP_CONFIG.ASSISTANT_ENABLED)) return;
   window.__NBAssist = true;
 
   const TEAL = '#0b5f58';
@@ -38,8 +39,8 @@
 
   const state = {
     open: false, busy: false, listening: false, mute: muted(),
-    review: null, lastParse: null, rec: null, hint: false,
-    nativeText: '', nativeHandles: [], nativeFinishing: false
+    review: null, lastParse: null, lastShop: null, lastAdded: null, rec: null, hint: false,
+    nativeText: '', nativeHandles: [], nativeFinishing: false, turns: [], fulfilment: null
   };
 
   function speechOK() {
@@ -161,6 +162,7 @@
       const hit = shops.filter((s) => Vox().norm(s.name).includes(n) || n.includes(Vox().norm(s.name)));
       if (hit.length) shops = hit;
     }
+    if (prefs.excludeShop) shops = shops.filter((s) => String(s.id) !== String(prefs.excludeShop));
     if (prefs.fulfilment === 'delivery') shops = shops.filter(delivers);
     if (prefs.fulfilment === 'collect') shops = shops.filter(collects);
     if (!shops.length) shops = nearbyShops();
@@ -252,7 +254,8 @@
       });
       if (!r.ok) return null;
       const j = await r.json();
-      if (!j || j.fallback || !j.items) return null;
+      if (!j || j.fallback) return null;
+      if (!j.items && !j.intent) return null;
       return j;
     } catch (_) { return null; }
     finally { clearTimeout(t); }
@@ -260,18 +263,32 @@
 
   async function parseAny(transcript) {
     const local = Vox().parse(transcript);
-    if (local.intent !== 'shop') return local;
+    if (local.intent !== 'shop' || local.action === 'add') return local;
     const remote = await remoteParse(transcript);
+    if (remote && remote.intent && remote.intent !== 'shop') {
+      return {
+        intent: remote.intent,
+        topic: remote.topic || null,
+        quantity: remote.quantity || null,
+        name: remote.name || null,
+        items: [],
+        preferences: Object.assign({ sort: null, fulfilment: null, shop: null, when: null }, remote.preferences || {}),
+        transcript,
+        source: 'llm'
+      };
+    }
     if (remote && Array.isArray(remote.items) && remote.items.length) {
+      const items = remote.items.map((it) => ({
+        name: String(it.name || '').trim(),
+        quantity: +it.quantity || 1,
+        unit: it.unit || null,
+        size: it.size || null
+      })).filter((it) => it.name && !/^(add|basket|cart|checkout)$/i.test(it.name));
+      if (!items.length) return { intent: 'confirm', topic: null, items: [], preferences: local.preferences, transcript, source: 'llm' };
       return {
         intent: remote.intent || 'shop',
         topic: remote.topic || null,
-        items: remote.items.map((it) => ({
-          name: String(it.name || '').trim(),
-          quantity: +it.quantity || 1,
-          unit: it.unit || null,
-          size: it.size || null
-        })).filter((it) => it.name),
+        items,
         preferences: Object.assign({ sort: null, fulfilment: null, shop: null, when: null }, remote.preferences || {}),
         transcript,
         source: 'llm'
@@ -327,6 +344,8 @@
   }
   function paintMicUi() {
     const mic = $('.sa-mic');
+    const form = $('.sa-in');
+    if (form) form.classList.toggle('is-listening', !!state.listening);
     const searchMic = document.querySelector('.sa-search-mic');
     if (!canMic()) {
       if (mic) mic.hidden = true;
@@ -334,7 +353,12 @@
       const field = inp();
       if (field) field.placeholder = 'Type items, e.g. milk and bread';
     } else {
-      if (mic) { mic.hidden = false; mic.classList.toggle('on', state.listening); }
+      if (mic) {
+        mic.hidden = false;
+        mic.classList.toggle('on', state.listening);
+        mic.setAttribute('aria-label', state.listening ? 'Stop listening' : 'Speak');
+        mic.setAttribute('aria-pressed', state.listening ? 'true' : 'false');
+      }
       if (searchMic) { searchMic.hidden = false; searchMic.classList.toggle('on', state.listening); }
     }
   }
@@ -354,10 +378,11 @@
   function maybeHint() {
     try { if (localStorage.getItem(HINT_KEY) === '1') return; } catch (_) {}
     if (document.documentElement.classList.contains('is-welcome')) return;
+    try { if ((typeof cur !== 'undefined' && cur && cur[0] === 'shop') || document.querySelector('.sp, .sp-ful')) { const old = root.querySelector('.sa-hint'); if (old) old.remove(); return; } } catch (_) {}
     if (root.querySelector('.sa-hint')) return;
     const h = document.createElement('div');
     h.className = 'sa-hint';
-    h.innerHTML = 'Ask for items by voice or text. We never place an order until you confirm at checkout.<button type="button">Got it</button>';
+    h.innerHTML = 'Ask for items by voice or text.<button type="button">Got it</button>';
     h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} };
     root.appendChild(h);
     setTimeout(() => { if (h.parentNode) { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} } }, 9000);
@@ -373,6 +398,115 @@
     logEl().appendChild(m);
     logEl().scrollTop = logEl().scrollHeight;
     return m;
+  }
+  function rememberTurn(role, content) {
+    const text = String(content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    state.turns.push({ role, content: text.slice(0, 800) });
+    if (state.turns.length > 24) state.turns = state.turns.slice(-24);
+  }
+  function basketPayload() {
+    return (appState().basket || []).map((b) => ({
+      listing_id: b.listing_id, name: b.name, qty: b.qty, price: b.price,
+      shop_id: b.shop_id, shop_name: b.shop_name, image: b.image, sku: b.sku, stock: b.stock
+    }));
+  }
+  function currentShop() {
+    try {
+      if (typeof cur !== 'undefined' && cur && cur[0] === 'shop' && window.P2 && P2.A && P2.A.view) {
+        return { id: P2.A.view.id, name: P2.A.view.name };
+      }
+    } catch (_) {}
+    if (state.lastShop) return { id: state.lastShop.id, name: state.lastShop.name };
+    const b = (appState().basket || [])[0];
+    return b ? { id: b.shop_id, name: b.shop_name } : null;
+  }
+  async function callShopAgent(text) {
+    const c = cfg();
+    if (!c.SUPABASE_URL || !c.SUPABASE_KEY) return null;
+    const st = appState();
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const r = await fetch(c.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/shop-agent', {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: c.SUPABASE_KEY,
+          Authorization: 'Bearer ' + ((window.sb && (await sb.auth.getSession()).data.session || {}).access_token || c.SUPABASE_KEY)
+        },
+        body: JSON.stringify({
+          history: state.turns.slice(-12),
+          basket: basketPayload(),
+          location: { postcode: st.pc || '', lat: st.me && st.me.lat, lng: st.me && st.me.lng, radius: +st.radius || 5 },
+          shop: currentShop(),
+          fulfilment: state.fulfilment,
+          device_id: deviceId(),
+          message: text
+        })
+      });
+      if (r.status === 503 || r.status === 429 || !r.ok) return null;
+      const j = await r.json();
+      if (!j || j.fallback || !j.reply) return null;
+      return j;
+    } catch (_) { return null; }
+    finally { clearTimeout(t); }
+  }
+  function listingFromCard(card) {
+    if (!card || !card.listing_id) return null;
+    const live = listings().find((l) => String(l.id) === String(card.listing_id));
+    return {
+      listing_id: card.listing_id,
+      sku: (live && live.sku) || card.sku,
+      name: (live && live.name) || card.name,
+      images: [((live && live.image) || card.image)].filter(Boolean),
+      image: (live && live.image) || card.image,
+      price: live ? +live.retail_price : +card.price,
+      shop_id: (live && live.shop_id) || card.shop_id,
+      stock: live ? live.stock : card.stock
+    };
+  }
+  function setBasketQty(listingId, qty) {
+    const st = appState();
+    const row = (st.basket || []).find((b) => String(b.listing_id) === String(listingId));
+    if (!row) return false;
+    if (qty < 1) st.basket = st.basket.filter((b) => b !== row);
+    else row.qty = qty;
+    if (typeof saveB === 'function') saveB();
+    return true;
+  }
+  function applyAgentActions(actions, cards) {
+    const byId = {};
+    (cards || []).forEach((c) => { if (c && c.listing_id) byId[String(c.listing_id)] = c; });
+    let go = false;
+    (actions || []).forEach((a) => {
+      if (!a || !a.type) return;
+      if (a.type === 'add') {
+        const p = listingFromCard(a.listing || byId[String(a.listing_id)]);
+        if (p && window.P3 && P3.add) P3.add(p, Math.max(1, +a.qty || 1));
+      } else if (a.type === 'set') {
+        const id = a.listing_id;
+        if (!setBasketQty(id, Math.max(1, +a.qty || 1))) {
+          const p = listingFromCard(a.listing || byId[String(id)]);
+          if (p && window.P3 && P3.add) P3.add(p, Math.max(1, +a.qty || 1));
+        }
+      } else if (a.type === 'remove') {
+        setBasketQty(a.listing_id, 0);
+      } else if (a.type === 'fulfilment') {
+        state.fulfilment = a.fulfilment;
+      } else if (a.type === 'checkout') {
+        go = true;
+      }
+    });
+    return go;
+  }
+  function agentCardsHTML(cards) {
+    if (!cards || !cards.length) return '';
+    return '<div class="sa-cards">' + cards.map((c) => `<div class="sa-card">
+      <img src="${esc(c.image || 'icon-192.png')}" alt="">
+      <div><b>${esc(c.name)}</b><span>${esc(c.shop_name || '')}${c.price != null ? ' · <em>' + gbp(c.price) + '</em>' : ''}</span></div>
+    </div>`).join('') + '</div>';
   }
   function typing() {
     return say('<span class="sa-type" aria-label="Working"><i></i><i></i><i></i></span>');
@@ -395,10 +529,27 @@
     stopListen();
     try { speechSynthesis.cancel(); } catch (_) {}
   }
+  function contextChips() {
+    try {
+      const page = (typeof cur !== 'undefined' && cur && cur[0]) || '';
+      if (page === 'shop' && window.P2 && P2.A && P2.A.view) {
+        const s = P2.A.view;
+        const rows = ((appState().L) || []).filter((l) => String(l.shop_id) === String(s.id) && l.active !== false);
+        const cats = [];
+        rows.forEach((l) => {
+          const name = (window.MasterCats && MasterCats.catName && l.master_category_slug) ? MasterCats.catName(l.master_category_slug) : (l.category || '');
+          if (name && !cats.includes(name)) cats.push(name);
+        });
+        if (cats.length) return cats.slice(0, 3).map((c) => 'Show ' + c);
+        return ['Search products', 'What can I collect today?', 'Track my order'];
+      }
+    } catch (_) {}
+    return ['Search products', 'Shops near me', 'Track my order'];
+  }
   function greet() {
     const pc = appState().pc || '';
     say(`Hello. I can find items in nearby shops, compare price and delivery, and fill your basket. You confirm and pay on the normal checkout.${pc ? '' : ' Set your postcode so I can search near you.'}`);
-    chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+    chips(contextChips());
   }
 
   function helpCopy(topic) {
@@ -417,6 +568,171 @@
     const o = list[0];
     const shop = (o.shops && o.shops.name) || 'the shop';
     return `Your latest order ${o.order_number || ''} from ${shop} is ${String(o.status || 'placed').replace(/_/g, ' ')}. Open Orders for the full timeline.`;
+  }
+
+  function basketQty() {
+    return (appState().basket || []).reduce((a, b) => a + (+b.qty || 0), 0);
+  }
+  function goCheckout() {
+    close();
+    try {
+      if (window.P3 && P3.prep) P3.prep().then(() => route('checkout'));
+      else route('checkout');
+    } catch (_) { location.href = '/checkout'; }
+  }
+  function refreshPlan(plan) {
+    plan.sub = (plan.lines || []).reduce((a, l) => a + l.line, 0);
+    plan.fee = feeOf(plan.shop, plan.fulfilment, plan.sub);
+    plan.total = plan.sub + plan.fee;
+    plan.matched = (plan.lines || []).length;
+    return plan;
+  }
+  function showPlan(plan) {
+    state.review = plan;
+    state.lastShop = plan.shop || state.lastShop;
+    say(reviewHTML(plan));
+    speak(summarySpeech(plan));
+    chips([]);
+  }
+  function lineMatch(line, name) {
+    if (!name) return true;
+    const n = Vox().norm(name);
+    return Vox().norm(line.name).includes(n) || n.includes(Vox().norm(line.name)) || Vox().scoreName(name, line.name, '') >= 3;
+  }
+  function adjustReview(mode, qty, name) {
+    const plan = state.review;
+    if (!plan || !(plan.lines || []).length) {
+      say('I do not have a proposed basket to change yet. Tell me what you need.');
+      return true;
+    }
+    const targets = plan.lines.filter((l) => lineMatch(l, name));
+    if (!targets.length) {
+      say('I could not find that item in the basket I suggested.');
+      return true;
+    }
+    targets.forEach((l) => {
+      const next = mode === 'set' ? Math.max(1, +qty || 1) : Math.max(1, (+l.qty || 1) + (+qty || 1));
+      l.qty = next;
+      l.line = l.price * l.qty;
+    });
+    refreshPlan(plan);
+    showPlan(plan);
+    return true;
+  }
+  function removeFromReview(name) {
+    const plan = state.review;
+    if (!plan || !(plan.lines || []).length) {
+      say('There is nothing in the suggested basket to remove.');
+      return true;
+    }
+    const before = plan.lines.length;
+    plan.lines = plan.lines.filter((l) => !lineMatch(l, name));
+    if (plan.lines.length === before) {
+      say('I could not find that item in the basket I suggested.');
+      return true;
+    }
+    if (!plan.lines.length) {
+      state.review = null;
+      say('Removed. The suggested basket is empty now. What would you like instead?');
+      chips(contextChips());
+      return true;
+    }
+    refreshPlan(plan);
+    showPlan(plan);
+    return true;
+  }
+  function suggestionsFor(parsed) {
+    const queries = ((parsed && parsed.items) || []).map((i) => i.name).filter(Boolean);
+    const q = queries.join(' ') || '';
+    const names = [];
+    listings().forEach((l) => {
+      const sc = q ? Vox().scoreName(q, l.name, l.category) : 0;
+      if (sc >= 2 && !names.includes(l.name)) names.push(l.name);
+    });
+    const cats = [];
+    listings().forEach((l) => {
+      const c = l.category || '';
+      if (c && !cats.includes(c)) cats.push(c);
+    });
+    return { names: names.slice(0, 3), cats: cats.slice(0, 4) };
+  }
+  function noMatchCopy(parsed) {
+    const sug = suggestionsFor(parsed);
+    if (sug.names.length) return 'I could not find that nearby. Did you mean ' + sug.names.join(', ') + '?';
+    if (sug.cats.length) return 'I could not find that in nearby shops. I can look for ' + sug.cats.slice(0, 3).join(', ') + '. What should I search for?';
+    return 'I could not find that nearby. Try another name, or tell me the item again.';
+  }
+  async function research(kind) {
+    const last = state.lastParse;
+    if (!last || !(last.items || []).length) {
+      say('Tell me what you need first, then I can look for a cheaper option or another shop.');
+      return;
+    }
+    const parsed = {
+      intent: 'shop',
+      items: last.items,
+      preferences: Object.assign({}, last.preferences || {}),
+      transcript: last.transcript
+    };
+    if (kind === 'cheaper') parsed.preferences.sort = 'cheapest';
+    if (kind === 'othershop') {
+      const sid = state.review && (state.review.shopId || (state.review.shop && state.review.shop.id)) || (state.lastShop && state.lastShop.id);
+      if (sid) parsed.preferences.excludeShop = sid;
+      parsed.preferences.shop = null;
+    }
+    const planned = plan(parsed);
+    state.lastParse = parsed;
+    if (!(planned.lines || []).length) {
+      const msg = kind === 'othershop' ? 'I could not find those items at another nearby shop.' : 'I could not find a cheaper match nearby.';
+      say(esc(msg)); speak(msg);
+      return;
+    }
+    showPlan(planned);
+  }
+  function handleFollowUp(text) {
+    const intent = Vox().detectIntent(text);
+    const hasReview = !!(state.review && (state.review.lines || []).length);
+    if (intent.intent === 'confirm') {
+      if (hasReview) { addReview(false); return true; }
+      return false;
+    }
+    if (intent.intent === 'checkout') {
+      if (hasReview) { addReview(true); return true; }
+      if (basketQty()) {
+        say('Opening checkout so you can confirm and pay. I will not place the order for you.');
+        speak('Opening checkout. Please confirm the order yourself.');
+        goCheckout();
+        return true;
+      }
+      say('Your basket is empty. Tell me what you need and I will find it nearby.');
+      return true;
+    }
+    if (intent.intent === 'more') return adjustReview('add', intent.quantity || 1);
+    if (intent.intent === 'setqty') {
+      const plan = state.review;
+      if (intent.add && plan && (plan.lines || []).length) {
+        plan.lines.forEach((l) => {
+          l.qty = Math.max(1, +intent.quantity || 1);
+          l.line = l.price * l.qty;
+        });
+        refreshPlan(plan);
+        addReview(false);
+        return true;
+      }
+      return adjustReview('set', intent.quantity || 1);
+    }
+    if (intent.intent === 'remove') return removeFromReview(intent.name);
+    if (intent.intent === 'retry') {
+      state.review = null;
+      say('Tell me what you need.');
+      chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+      return true;
+    }
+    if (intent.intent === 'cheaper' || intent.intent === 'othershop') {
+      research(intent.intent);
+      return true;
+    }
+    return false;
   }
 
   function reviewHTML(plan) {
@@ -440,8 +756,8 @@
     return `${split}<div class="sa-cards">${cards}${miss}</div>
       <div class="sa-tot"><b>${esc(shop.name || 'Nearby shop')}</b><br>${(plan.lines || []).length} item${(plan.lines || []).length === 1 ? '' : 's'} · ${gbp(plan.sub)} · ${fee}<br>Total <b>${gbp(plan.total)}</b></div>
       <div class="sa-acts">
-        <button type="button" class="pri" data-a="add" ${(plan.lines || []).length ? '' : 'disabled'}>Add to basket</button>
-        <button type="button" class="sec" data-a="checkout" ${(plan.lines || []).length ? '' : 'disabled'}>Go to checkout</button>
+        <button type="button" class="sa-pri" data-a="add" ${(plan.lines || []).length ? '' : 'disabled'}>Add to basket</button>
+        <button type="button" class="sa-sec" data-a="checkout" ${(plan.lines || []).length ? '' : 'disabled'}>Go to checkout</button>
         <button type="button" class="ghost" data-a="retry">Try again</button>
       </div>`;
   }
@@ -462,17 +778,35 @@
     text = String(text || '').trim();
     if (!text || state.busy) return;
     say(esc(text), true);
+    rememberTurn('user', text);
     chips([]);
-
-    if (state.review) {
-      const intent = Vox().detectIntent(text);
-      if (intent.intent === 'confirm') return addReview(false);
-      if (intent.intent === 'checkout') return addReview(true);
-      if (intent.intent === 'retry') { state.review = null; say('Tell me what you need.'); chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']); return; }
-    }
 
     state.busy = true;
     const wait = typing();
+    try {
+      const agent = await callShopAgent(text);
+      if (agent) {
+        wait.remove();
+        const go = applyAgentActions(agent.actions, agent.cards);
+        const html = esc(agent.reply) + agentCardsHTML(agent.cards);
+        say(html);
+        rememberTurn('assistant', agent.reply);
+        speak(agent.reply);
+        state.busy = false;
+        if (go) goCheckout();
+        else if (basketQty()) chips(['Go to checkout', 'Track my order']);
+        return;
+      }
+    } catch (_) {}
+
+    if (handleFollowUp(text)) {
+      wait.remove();
+      const last = [...logEl().querySelectorAll('.sa-m.bot')].pop();
+      if (last) rememberTurn('assistant', last.textContent);
+      state.busy = false;
+      return;
+    }
+
     try {
       if (!appState().products || !appState().products.length) await new Promise((r) => setTimeout(r, 400));
       const parsed = await parseAny(text);
@@ -489,10 +823,11 @@
         chips(['Weekly groceries', 'Cheapest milk near me', 'How does delivery work?']);
         return;
       }
-      if (parsed.intent === 'confirm' && state.review) return addReview(false);
-      if (parsed.intent === 'checkout' && state.review) return addReview(true);
+      if (parsed.intent === 'confirm' || parsed.intent === 'checkout' || parsed.intent === 'more' || parsed.intent === 'setqty' || parsed.intent === 'remove' || parsed.intent === 'cheaper' || parsed.intent === 'othershop' || parsed.intent === 'retry') {
+        if (handleFollowUp(text)) return;
+      }
       if (!parsed.items.length) {
-        const msg = 'Tell me the items you need, for example: 2 kg basmati rice, a loaf of bread and milk.';
+        const msg = state.review ? 'Say add to basket, or tell me what you want to change.' : 'Tell me the items you need, for example: 2 kg basmati rice, a loaf of bread and milk.';
         say(esc(msg)); speak(msg);
         chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
         return;
@@ -502,15 +837,36 @@
         say('Set your postcode so I can search shops near you. I will still look at live shops on ShopNip.');
       }
       const planned = plan(parsed);
-      state.review = planned;
-      say(reviewHTML(planned));
-      const spoken = summarySpeech(planned);
-      speak(spoken);
-      chips([]);
+      state.lastParse = parsed;
+      if (!(planned.lines || []).length) {
+        state.review = null;
+        const msg = noMatchCopy(parsed);
+        say(esc(msg)); speak(msg);
+        const sug = suggestionsFor(parsed);
+        chips(sug.names.length ? sug.names : contextChips());
+        return;
+      }
+      if (parsed.action === 'add') {
+        if (!(planned.lines || []).length) {
+          state.review = null;
+          const msg = noMatchCopy(parsed);
+          say(esc(msg)); speak(msg);
+          return;
+        }
+        state.review = planned;
+        state.lastShop = planned.shop || state.lastShop;
+        addReview(false);
+        return;
+      }
+      showPlan(planned);
     } catch (e) {
       wait.remove();
       say('Sorry, I could not complete that just now. Please try again.');
     } finally {
+      const last = logEl() && [...logEl().querySelectorAll('.sa-m.bot')].pop();
+      if (last && !last.querySelector('.sa-type') && state.turns.length && state.turns[state.turns.length - 1].role === 'user') {
+        rememberTurn('assistant', last.textContent);
+      }
       state.busy = false;
     }
   }
@@ -537,50 +893,66 @@
     });
     if (!n) { say('I could not add those items. They may be out of stock.'); return; }
     ga(goCheckout ? 'voice_checkout' : 'voice_add_to_basket', { item_count: n });
+    const shop = (plan.shop && plan.shop.name) || 'the shop';
+    const bits = plan.lines.map((l) => l.qty + 'x ' + l.name).join(', ');
     const msg = goCheckout
-      ? 'Added to your basket. Opening checkout so you can confirm and pay. I will not place the order for you.'
-      : 'Added to your basket. You can review it, then confirm at checkout when you are ready.';
+      ? 'Added ' + bits + ' from ' + shop + '. Opening checkout so you can confirm and pay. I will not place the order for you.'
+      : 'Added ' + bits + ' from ' + shop + '. Checkout?';
     say(esc(msg));
-    speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : 'Added to your basket.');
+    speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : msg);
+    state.lastAdded = plan;
+    state.lastShop = plan.shop || state.lastShop;
     state.review = null;
-    if (goCheckout) {
-      close();
-      try {
-        if (window.P3.prep) P3.prep().then(() => route('checkout'));
-        else route('checkout');
-      } catch (_) { location.href = '/checkout'; }
-    } else {
-      chips(['Go to checkout', 'Track my order']);
-    }
+    if (goCheckout) goCheckout();
+    else chips(['Go to checkout', 'Track my order']);
   }
 
-  /* speech */
+  /* speech: dictation fills the box. Send is a separate tap. */
+  const SILENCE_MS = 8000;
+  function armSilence() {
+    clearTimeout(state.silenceTimer);
+    state.silenceTimer = setTimeout(() => { if (state.listening) stopListen(); }, SILENCE_MS);
+  }
+  function fillDictation(text) {
+    const field = inp();
+    if (!field) return;
+    const next = String(text || '').replace(/\s+/g, ' ').trim();
+    field.value = next;
+    field.placeholder = 'Listening…';
+    showLive(next || 'Listening…');
+    armSilence();
+  }
   function startWeb() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return false;
     const rec = new SR();
     rec.lang = 'en-GB';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
-    let finalText = '';
     rec.onresult = (ev) => {
+      let finals = state.dictBase || '';
       let live = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      for (let i = 0; i < ev.results.length; i++) {
         const t = ev.results[i][0].transcript;
-        if (ev.results[i].isFinal) finalText += t;
+        if (ev.results[i].isFinal) finals += (finals && !/\s$/.test(finals) ? ' ' : '') + t;
         else live += t;
       }
-      showLive(finalText || live);
+      state.dictBase = finals.trim();
+      fillDictation((state.dictBase + ' ' + live).trim());
     };
-    rec.onerror = () => { stopListen(); };
+    rec.onerror = (ev) => {
+      if (ev && (ev.error === 'no-speech' || ev.error === 'aborted')) return;
+      if (state.listening) stopListen();
+    };
     rec.onend = () => {
-      const t = finalText.trim();
-      stopListen();
-      if (t) handle(t, true);
+      if (state.listening && !state.stopping) {
+        try { rec.start(); } catch (_) { setTimeout(() => { if (state.listening) startWeb(); }, 180); }
+      }
     };
     state.rec = rec;
     rec.start();
+    armSilence();
     return true;
   }
   function nativeMatch(d) {
@@ -608,10 +980,11 @@
     state.nativeText = '';
     state.listening = false;
     paintMicUi();
+    state.nativeFinishing = false;
     const live = logEl() && logEl().querySelector('.sa-live');
     if (live) live.remove();
-    state.nativeFinishing = false;
-    if (useText && t) handle(t, true);
+    const field = inp();
+    if (field) field.placeholder = canMic() ? 'Ask or type a list' : 'Type items, e.g. milk and bread';
   }
   async function startNative() {
     const plug = nativeSpeech();
@@ -630,25 +1003,32 @@
         if (a && a.available === false) return false;
       }
       state.nativeText = '';
+      if (state.nativeHandles && state.nativeHandles.length) await clearNativeListeners();
       state.nativeHandles = [];
       if (plug.addListener) {
         state.nativeHandles.push(await plug.addListener('partialResults', (d) => {
           const t = nativeMatch(d);
           if (t) {
             state.nativeText = t;
-            showLive(t);
+            fillDictation(((state.dictBase || '') + ' ' + t).trim());
           }
         }));
         state.nativeHandles.push(await plug.addListener('listeningState', (d) => {
-          if (d && d.status === 'stopped' && state.listening) finishNative(true);
+          if (d && d.status === 'stopped' && state.listening && !state.stopping) {
+            const piece = String(state.nativeText || '').trim();
+            if (piece) state.dictBase = ((state.dictBase || '') + ' ' + piece).trim();
+            state.nativeText = '';
+            startNative();
+          }
         }));
       }
-      const started = await plug.start({ language: 'en-GB', maxResults: 1, partialResults: true, popup: false });
+      const started = await plug.start({ language: 'en-GB', maxResults: 5, partialResults: true, popup: false });
       const immediate = nativeMatch(started);
       if (immediate) {
         state.nativeText = immediate;
-        await finishNative(true);
+        fillDictation(((state.dictBase || '') + ' ' + immediate).trim());
       }
+      armSilence();
       return true;
     } catch (_) { return false; }
   }
@@ -660,15 +1040,17 @@
   }
   async function startListenFn() {
     if (state.listening) {
-      if (nativeSpeech()) await finishNative(true);
-      else stopListen();
+      stopListen();
       return;
     }
     ga('voice_start');
     open(false);
     state.listening = true;
+    state.stopping = false;
+    state.dictBase = (inp() && inp().value.trim()) || '';
+    state.nativeText = '';
     paintMicUi();
-    showLive('');
+    fillDictation(state.dictBase);
     if (nativeSpeech()) {
       const ok = await startNative();
       if (ok) return;
@@ -679,16 +1061,26 @@
     }
   }
   function stopListen() {
+    state.stopping = true;
+    clearTimeout(state.silenceTimer);
+    state.silenceTimer = null;
     if (nativeSpeech() && (state.listening || (state.nativeHandles && state.nativeHandles.length))) {
+      const piece = String(state.nativeText || '').trim();
+      if (piece) state.dictBase = ((state.dictBase || '') + ' ' + piece).trim();
+      if (state.dictBase) fillDictation(state.dictBase);
       finishNative(false);
+      state.stopping = false;
       return;
     }
     state.listening = false;
     paintMicUi();
     const live = logEl() && logEl().querySelector('.sa-live');
     if (live) live.remove();
+    const field = inp();
+    if (field) field.placeholder = canMic() ? 'Ask or type a list' : 'Type items, e.g. milk and bread';
     try { if (state.rec) state.rec.stop(); } catch (_) {}
     state.rec = null;
+    state.stopping = false;
   }
 
   root.addEventListener('click', (e) => {
@@ -696,7 +1088,10 @@
     if (chip) {
       const v = chip.dataset.chip;
       if (v === 'Weekly groceries') return handle('milk, bread, rice and eggs, cheapest near me', false);
-      if (v === 'Go to checkout') return addReview(true);
+      if (v === 'Go to checkout') {
+        if (state.review && (state.review.lines || []).length) return addReview(true);
+        if (basketQty()) return goCheckout();
+      }
       return handle(v, false);
     }
     if (e.target.closest('.sa-fab')) { open(false); return; }
@@ -730,6 +1125,7 @@
   });
   $('.sa-in').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (state.listening) stopListen();
     const t = inp().value.trim();
     inp().value = '';
     handle(t, false);

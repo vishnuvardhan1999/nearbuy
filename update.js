@@ -1,10 +1,20 @@
 /* ShopNip in-app update banner. Detects a new deploy via version.json and the service worker.
    Never auto-reloads. The user taps Update. Dismiss hides it for this launch only. */
 (()=>{
-const CURRENT='189';
+const CURRENT='197';
 const POLL_MS=3*60*1000;
 const DISMISS_KEY='nb_upd_dismissed';
 let waiting=null,remote=null,shown=false,applying=false;
+
+function nativeApp(){
+  try{
+    const cap=window.Capacitor;
+    return !!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform());
+  }catch(_){return false}
+}
+function canShowBanner(){
+  return nativeApp()&&!!(remote&&remote.major===true);
+}
 
 function dismissed(ver){
   try{return sessionStorage.getItem(DISMISS_KEY)===String(ver||'')}catch(_){return false}
@@ -30,7 +40,7 @@ async function fetchVersion(){
     if(!r.ok)return null;
     const j=await r.json();
     if(!j||j.version==null)return null;
-    return {version:String(j.version),notes:j.notes?String(j.notes):''};
+    return {version:String(j.version),notes:j.notes?String(j.notes):'',major:j.major===true};
   }catch(_){return null}
 }
 
@@ -77,6 +87,11 @@ function hideBanner(){
 }
 
 function showBanner(){
+  if(!canShowBanner()){
+    hideBanner();
+    document.getElementById('nb-upd-ico')?.remove();
+    return;
+  }
   const ver=(remote&&remote.version)||CURRENT;
   if(dismissed(ver)){
     hideBanner();
@@ -168,6 +183,7 @@ async function applyUpdate(){
 }
 
 function start(){
+  if(!nativeApp())return;
   check().catch(()=>{});
   setInterval(()=>check().catch(()=>{}),POLL_MS);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)check().catch(()=>{})});

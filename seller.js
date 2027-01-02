@@ -163,7 +163,7 @@ for(let i=data.length-1;i>=0;i--)if(cardWait(data[i]))data.splice(i,1); // v139
   async regulars(){const {data,error}=await sb.rpc('shop_regulars');if(error)throw error;return Array.isArray(data)?data:(data||[])},
   async messageRegulars(opts){if(!(window.P33&&P33.messageRegulars))throw new Error('Texts are not set up yet');const res=await P33.messageRegulars({message:opts&&opts.message,listing_id:opts&&opts.listing_id,count:(D.G||[]).length,toast:false});if(res&&res.error)throw new Error(res.error);if(res&&res.reason==='not_configured')throw new Error('Texts are not set up yet');return res||{ok:true}}
 };
-async function catalog(){if(!D.cat)D.cat=await fetch('products.json').then(r=>r.json()).catch(()=>[]);return D.cat}
+async function catalog(){if(!D.cat)D.cat=await fetch('products.json').then(r=>r.json()).catch(()=>[]);if(!MOCK&&sb&&D.user&&D.cat&&!D.catTrade){try{const t=await sb.rpc('catalog_trade_prices');if(!t.error&&Array.isArray(t.data)){const m=Object.fromEntries(t.data.map(x=>[x.sku,x.trade_price]));D.cat.forEach(p=>{if(m[p.sku]!=null)p.trade_price=m[p.sku]});D.catTrade=true}}catch(_){}}return D.cat}
 // ---------- mock seed: Suman Bros ----------
 async function seed(){const c=(await catalog()).filter(p=>p.images?.length),step=Math.max(1,Math.floor(c.length/42)),st0=Q.get('status')||'approved';
   M.shops.push({id:'s1',owner_id:'u1',name:'Suman Bros',address:'Crown House, Otterspool Way, Watford',postcode:'WD25 8HL',lat:51.666787,lng:-0.366431,phone:'01923 000000',
@@ -206,7 +206,7 @@ async function seed(){const c=(await catalog()).filter(p=>p.images?.length),step
   M.O.sort((a,b)=>a.created_at<b.created_at?1:-1)}
 // ---------- boot ----------
 async function load(){const s=await API.session();D.user=s?.user||null;D.shop=null;D.L=[];D.O=[];D.R=null;D.RO=[];D.G=null;D.ui.rb={};D.ui.rm={};
-  if(!D.user)return;D.shop=await API.myShop();
+  if(!D.user)return;await catalog();D.shop=await API.myShop();
   if(D.shop){[D.L,D.O]=await Promise.all([API.listings(),API.orders()]);if(!MOCK)API.live(D.shop.id,onLive);if(window.REL&&REL.startClocks)REL.startClocks(()=>onExpired());else startSellerClocks();try{const r=window.REL&&REL.expireDue?await REL.expireDue():null;if(r&&r.expired){D.O=await API.orders()}}catch(_){}}}
 async function boot(){try{if(MOCK)await seed();await load()}catch(e){console.warn(e);toast(e.message||'Could not load your shop')}
   if(sb)sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'||ev==='SIGNED_IN'){try{window.nbSellerUserCheck&&nbSellerUserCheck(ev)}catch(_){}await load().catch(()=>{});render();if(D.shop&&!MOCK)syncStripeStatus()}});
@@ -274,16 +274,16 @@ function render(){if(window.NBWizard&&NBWizard.takeover())return;if(fromAuth()&&
   const p=page();if(!p){document.body.className='land';document.title='Sell on ShopNip · Put your shop online';$('#app').innerHTML=landing();return}
   document.body.className='dash';TITLE.products=isFood()?'Menu':'Products & stock';$('#app').innerHTML=dash(p);document.title=(TITLE[p]||'Dashboard')+' · ShopNip Seller';if(p==='restock')ensureRestock();if(p==='regulars')ensureRegulars()}
 // =================== LANDING ===================
-const BEN=[['sync','Listed from your wholesale orders','Products you buy wholesale appear in your shop automatically after they ship, with name, category and trade price filled in.'],
+const BEN=[['sync','Listed from your wholesale orders','Suman Bros trade customers: products you buy from Suman Bros can appear in your shop after they ship, with photos and descriptions.'],
  ['camoff','Snap it, list it','Catalogue products come with photos. For anything else, take a photo, the title fills in for you, then add your price.'],
  ['pin','Found by local customers','Shoppers nearby see your shop first, sorted by distance from their postcode. Your high street, online.'],
  ['bag','Click & collect or delivery','Offer collection, local delivery within the radius you choose, or both. You set the delivery fee.'],
  ['bell','Instant order alerts','New orders ping your dashboard with a sound. Accept, mark ready and complete in one tap.'],
- ['pound','Keep every penny','No commission on your orders. Every order is yours to keep in full. The monthly service fee is set out in the seller terms.']];
+ ['pound','Keep every penny','£'+(+(window.APP_CONFIG||{}).SUBSCRIPTION_PRICE||10)+' a month and 0% commission. Every order is yours to keep in full.']];
 const HOW=[['Create your account','Sign up in under a minute with your email on the seller sign-up page.'],['Register your shop','Add your address, opening hours, delivery options and the email you order wholesale with.'],
  ['We approve and list you','We check every shop, usually within a working day. Your wholesale products appear automatically.'],['Set prices, take orders','Fine-tune prices and stock in your seller dashboard, then start receiving local orders.']];
-const FAQ=[['How much does it cost?','There is no commission on your orders, no setup fee and no charge per product. The monthly service fee is set out in the ShopNip seller terms. Cancel any time.'],
- ['How do my products get on ShopNip?','When you register, you tell us the email you use for your wholesale account. Products you order with that account are added to your shop automatically after they ship, with photos and descriptions. You can also add any catalogue product by hand.'],
+const FAQ=[['How much does it cost?','£'+(+(window.APP_CONFIG||{}).SUBSCRIPTION_PRICE||10)+' a month, with 0% commission on your orders, no setup fee and no charge per product. Cancel any time.'],
+ ['How do my products get on ShopNip?','If you are a Suman Bros trade customer, products you order with that account can be added to your shop after they ship, with photos and descriptions. Any shop can also add products by hand or from a photo.'],
  ['Do I need to take photos?','Not for catalogue products: they already have photos and descriptions. To sell something of your own, take a photo with your phone. ShopNip fills in the title, and you add the price and stock.'],
  ['Can I sell alcohol or tobacco?','Yes, if you hold the right licence. Confirm your premises licence in Settings, and mark age-restricted products as 18+. Customers confirm they are 18 or over at checkout, and you check ID using Challenge 25 before handing over.'],
  ['How do customers pay?','Customers pay you directly on collection or delivery, so the money goes straight to you.'],
@@ -306,8 +306,8 @@ function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>
    <nav aria-label="Seller page"><a href="#benefits" data-jump="benefits">Benefits</a><a href="#how" data-jump="how">How it works</a><a href="#fees" data-jump="fees">Pricing</a><a href="#faq" data-jump="faq">FAQ</a></nav><span class="sp"></span>
    ${has?`<a class="btn white sm" href="#dash">Seller dashboard</a>`:signed?`<a class="btn line sm" href="#" data-a="relogin">Seller sign in</a> <a class="btn white sm" href="${RG}">Register shop</a>`:`<a class="btn white sm" href="${LI}">Seller sign in</a>`}</div></header>
   <section class="lhero"><div class="wrap"><div><span class="eyebrow"><i></i>For local shop owners · No commission</span>
-    <h1>Your shop, online in minutes. <em>Your products, already listed.</em></h1>
-    <p class="lead">ShopNip puts independent shops in front of local customers. Products you buy wholesale are listed for you with photos, so you just set your prices and start taking click &amp; collect and delivery orders.</p>
+    <h1>Your shop, online in minutes. <em>£${+(CFG.SUBSCRIPTION_PRICE||10)}/month, 0% commission.</em></h1>
+    <p class="lead">ShopNip puts independent shops in front of local customers. Set your prices and start taking click &amp; collect and delivery orders. Suman Bros trade customers can have products they already buy listed with photos.</p>
     <div class="ctas">${primary}${second}</div>
     <div class="proof"><span>${svg('check')}No commission on orders</span><span>${svg('check')}No setup fee</span><span>${svg('check')}Cancel any time</span></div></div>
    ${card}</div></section>
@@ -315,10 +315,10 @@ function landing(){const signed=!!D.user,has=!!D.shop,cat=(D.cat||[]).filter(p=>
    <div class="ben">${BEN.map(([i,t,p])=>`<div><span class="ic">${svg(i)}</span><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
   <section class="lsec" id="how"><div class="wrap"><span class="kick">How it works</span><h2>Live in four simple steps</h2><p class="sub">Most shops are set up in about ten minutes, then approved within a working day.</p>
    <div class="steps">${HOW.map(([t,p])=>`<div><h3>${t}</h3><p>${p}</p></div>`).join('')}</div></div></section>
-  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>No commission on your orders.</h2><p class="sub">Every order is yours to keep in full.</p>
-   <div class="fees"><div class="plan hot"><h3>ShopNip for shops</h3><small>No commission on orders · No setup fee · Cancel any time</small>
-     <ul><li>${svg('check')}Your own shop page, found by local customers</li><li>${svg('check')}Your usual wholesale products listed for you</li><li>${svg('check')}Add your own products from a photo</li><li>${svg('check')}Click &amp; collect and local delivery</li><li>${svg('check')}Order alerts by sound, text and phone call</li><li>${svg('check')}Unlimited products</li></ul></div></div>
-   <p class="fnote">The monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>.</p></div></section>
+  <section class="lsec alt" id="fees"><div class="wrap"><span class="kick">Pricing</span><h2>£${+(CFG.SUBSCRIPTION_PRICE||10)} a month. 0% commission.</h2><p class="sub">Every order is yours to keep in full.</p>
+   <div class="fees"><div class="plan hot"><h3>ShopNip for shops</h3><small>£${+(CFG.SUBSCRIPTION_PRICE||10)}/month · 0% commission · No setup fee · Cancel any time</small>
+     <ul><li>${svg('check')}Your own shop page, found by local customers</li><li>${svg('check')}Suman Bros trade customers: usual products listed for you</li><li>${svg('check')}Add your own products from a photo</li><li>${svg('check')}Click &amp; collect and local delivery</li><li>${svg('check')}Order alerts by sound, text and phone call</li><li>${svg('check')}Unlimited products</li></ul></div></div>
+   <p class="fnote">The £${+(CFG.SUBSCRIPTION_PRICE||10)} monthly service fee is set out in the <a href="/seller-terms" target="_blank" rel="noopener">ShopNip seller terms</a>.</p></div></section>
   <section class="lsec" id="faq"><div class="wrap"><span class="kick">FAQs</span><h2>Questions from shop owners</h2><p class="sub">Can’t find your answer? Email <a href="mailto:${esc(MAIL)}">${esc(MAIL)}</a>.</p>
    <div class="faq">${FAQ.map(([q,a],i)=>`<details ${i?'':'open'}><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>
   <section class="lsec" style="padding-top:0"><div class="wrap"><div class="lcta"><div><h2>Ready to bring your shop online?</h2><p>There is no commission on your orders. It takes about ten minutes.</p></div>

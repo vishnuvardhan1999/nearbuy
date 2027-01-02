@@ -10,10 +10,24 @@ const MAX_IP_HITS = 40;
 const MAX_LEN = 400;
 
 const SCHEMA = `Return JSON only, no markdown:
-{"intent":"shop"|"help"|"confirm"|"checkout","topic":"delivery"|"collect"|"how"|"track"|null,
+{"intent":"shop"|"help"|"confirm"|"checkout"|"more"|"setqty"|"remove"|"cheaper"|"othershop"|"retry","topic":"delivery"|"collect"|"how"|"track"|null,
  "items":[{"name":string,"quantity":number,"unit":string|null,"size":string|null}],
- "preferences":{"sort":"cheapest"|"fastest"|"nearest"|null,"fulfilment":"delivery"|"collect"|null,"shop":string|null,"when":string|null}}
-UK grocery and convenience shopping. Keep item names short (e.g. "basmati rice", "milk"). Quantity is a number.`;
+ "preferences":{"sort":"cheapest"|"fastest"|"nearest"|null,"fulfilment":"delivery"|"collect"|null,"shop":string|null,"when":string|null},
+ "quantity":number|null,"name":string|null}
+UK grocery, stationery and convenience shopping. Keep item names short (e.g. "basmati rice", "milk", "c4 envelopes"). Quantity is a number.
+This is a conversation. Follow-up phrases are intents, not products:
+- add to basket / add it / add them / yes / ok / okay / do it / go ahead => intent confirm, items []
+- checkout / go to checkout / pay => intent checkout, items []
+- more / add 2 more => intent more, quantity N
+- make it 3 / change to 3 => intent setqty, quantity N
+- remove X / cancel => intent remove or retry
+- cheaper => intent cheaper; different shop / another shop => intent othershop
+Strip filler before naming products: can you, please, I want, add, basket, cart.
+Never treat "add", "basket", "cart", "items" or "checkout" as item names.
+Speech mistakes are common. "search for X and add N items to cart/basket" means product X, quantity N, and the shopper wants it added. cart/card/cut/cat/basket/bucket all mean cart.
+"World Bank Seaford envelopes" is likely "board back envelopes". Return the intended product name, not the misheard filler.
+If the user asked to add, set intent to "shop" and include the product with that quantity. The app adds it.
+Local delivery is card only. Pay at the shop is only for click and collect.`;
 
 function modelCfg() {
   const xai = Deno.env.get("XAI_API_KEY");
@@ -74,8 +88,10 @@ function clean(j: Record<string, unknown>) {
   const sort = ["cheapest", "fastest", "nearest"].includes(String(p.sort)) ? p.sort : null;
   const fulfilment = ["delivery", "collect"].includes(String(p.fulfilment)) ? p.fulfilment : null;
   return {
-    intent: ["shop", "help", "confirm", "checkout"].includes(String(j.intent)) ? j.intent : (items.length ? "shop" : "help"),
+    intent: ["shop", "help", "confirm", "checkout", "more", "setqty", "remove", "cheaper", "othershop", "retry"].includes(String(j.intent)) ? j.intent : (items.length ? "shop" : "help"),
     topic: j.topic ? String(j.topic).slice(0, 24) : null,
+    quantity: j.quantity != null ? Math.max(1, Math.min(99, Number(j.quantity) || 1)) : null,
+    name: j.name ? String(j.name).slice(0, 80) : null,
     items,
     preferences: {
       sort,

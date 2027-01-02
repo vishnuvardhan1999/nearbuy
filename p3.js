@@ -164,7 +164,7 @@ document.addEventListener('click',e=>{
 
 // ---------- product sheet ----------
 async function sheet(p){if(!p)return;let full=p;
-  if(!p.description){const c=await (A.catalog?Promise.resolve(A.catalog):fetch('products.json').then(r=>r.json()).then(j=>A.catalog=j));const cp=c.find(x=>x.sku===p.sku);if(cp)full={...cp,...p,images:(p.images?.length?p.images:cp.images),description:cp.description};if(!full.description){/* descriptions live in pdesc/<n>.json shards so products.json stays small */const k=String(p.sku),n=[...k].reduce((a,c)=>a+c.charCodeAt(0),0)%32;window.PDESC=window.PDESC||{};const m=await (PDESC[n]||(PDESC[n]=fetch('/pdesc/'+n+'.json').then(r=>r.json()).catch(()=>({}))));if(m[k])full={...full,description:m[k]}}}
+  if(!p.description){const k=String(p.sku),n=[...k].reduce((a,c)=>a+c.charCodeAt(0),0)%32;window.PDESC=window.PDESC||{};const m=await (PDESC[n]||(PDESC[n]=fetch('/pdesc/'+n+'.json').then(r=>r.json()).catch(()=>({}))));if(m[k])full={...full,description:m[k]}}
   const imgs=(full.images||[]).filter(Boolean),shop=S.shops.find(s=>s.id===p.shop_id)||A.view;
   let el=$('#sheet');if(!el){el=document.createElement('div');el.id='sheet';document.body.appendChild(el)}
   el.innerHTML=`<div class="sh-bg" data-x="close"></div><div class="sh-card" role="dialog" aria-label="${esc(p.name)}"><div class="grab"></div>
@@ -173,8 +173,8 @@ async function sheet(p){if(!p)return;let full=p;
    <div class="sh-b"><h3>${esc(p.name)}</h3>${shop?`<div class="sh-shop">${svg('store')}Sold by <b>${esc(shop.name)}</b></div>`:''}
     <div class="sh-pr">${gbp(p.price)}${p.stock!=null&&!(window.nbFoodShopId&&nbFoodShopId(p.shop_id))?`<span class="sh-st ${p.stock?'':'out'}">${p.stock?(p.stock<=3?'Only '+p.stock+' left':'In stock'):'Out of stock'}</span>`:''}</div>
     
-    <p class="sh-d">${esc((full.description||'').slice(0,700))}${(full.description||'').length>700?'…':''}</p></div>
-   <div class="sh-f"><div class="qty"><button data-x="dec" aria-label="Less">−</button><span id="sq">1</span><button data-x="inc" aria-label="More">+</button></div>
+    <p class="sh-d">${full.description?esc(String(full.description).slice(0,700))+(String(full.description).length>700?'…':''):'No description listed for this item yet.'}</p></div>
+   <div class="sh-f"><div class="qty" role="group" aria-label="Quantity"><button data-x="dec" aria-label="Less">−</button><span id="sq">1</span><button data-x="inc" aria-label="More">+</button></div>
     <button class="btn" data-x="add" ${p.stock===0&&!(window.nbFoodShopId&&nbFoodShopId(p.shop_id))?'disabled':''}>Add to basket · <span id="stot">${gbp(p.price)}</span></button></div></div>`;
   el.className='on';document.body.style.overflow='hidden';el._p=p;el._q=1}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const el=$('#sheet');e.preventDefault();
@@ -231,8 +231,21 @@ function payHold(r){const due=r.amount_due!=null?+r.amount_due:+r.total,ready=!!
 V.checkout=function(){
   if(CO.paying)return payHold(CO.paying);
   if(!B().length)return V.basket();if(!CO.shop)return '<div class="empty">Loading…</div>';
-  if(!A.user)return `<section class="sec narrow"><div class="sh"><h2>Checkout</h2></div><div class="noshops"><div class="ic">${svg('account')}</div><h4>Log in to place your order</h4><p>We need an account so you can track your order and the shop can contact you.</p><button class="btn" data-o="login">Log in or sign up</button></div></section>`;
   const s=CO.shop,d=s.delivery_options||{},shopFee=+(d.delivery_fee||0),welcome=CO.f==='delivery'&&welcomeOn(),fee=CO.f==='delivery'?(welcome?0:shopFee):0,u=window.CK?CK.get():{};
+  if(!A.user){
+    const due=sub()+fee;
+    return `<section class="sec narrow checkout-pad"><div class="sh"><h2>Checkout</h2><a href="#" data-t="basket">Edit basket</a></div>
+    <div class="checkout-grid"><div class="checkout-main">
+    <div class="panel"><h3 class="ft">How do you want it?</h3>
+     <label class="opt ${d.collect===false?'dis':''}"><input type="radio" name="ful" value="collect" ${CO.f==='collect'?'checked':''} ${d.collect===false?'disabled':''}>${svg('bag')}<span><b>Click &amp; collect</b><small>${d.collect===false?'Not offered':'Free · pay at the shop or by card'}</small></span></label>
+     <label class="opt ${!d.delivery||!CO.deliv?.ok?'dis':''}"><input type="radio" name="ful" value="delivery" ${CO.f==='delivery'?'checked':''} ${!d.delivery||!CO.deliv?.ok?'disabled':''}>${svg('bolt')}<span><b>Local delivery${d.delivery?' · '+gbp(shopFee):''}</b><small>${!d.delivery?'This shop doesn’t deliver':CO.deliv?.ok?'Paid by card':'Set your postcode to check delivery'}</small></span></label>
+     ${d.delivery&&!S.me?'<a href="#" id="setpc2" class="hint">Set your postcode</a>':''}</div>
+    <div class="panel"><h3 class="ft">Sign in to place your order</h3>
+     <p class="hint">Review your basket and collection or delivery first. Sign in is the last step so the shop can contact you and you can track the order.</p>
+     <button class="btn full big" type="button" data-o="login">Sign in or create an account</button></div>
+    </div><aside class="checkout-sum"><div class="panel"><h3 class="ft">Summary · ${esc(s.name)}</h3>${B().map(b=>`<div class="line"><span>${esc(b.name)} × ${b.qty}</span><span>${gbp(b.price*b.qty)}</span></div>`).join('')}
+     <div class="line"><span>Subtotal</span><span>${gbp(sub())}</span></div>${fee?`<div class="line"><span>Delivery</span><span>${gbp(fee)}</span></div>`:''}<div class="line tot"><b>Total</b><b>${gbp(due)}</b></div></div></aside></div></section>`;
+  }
   const wbal=window.WAL&&A.user?+WAL.state.balance||0:0,wuse=CO.useW&&wbal>0?Math.min(wbal,sub()+fee):0,due=Math.max(0,sub()+fee-wuse);
   const eta=CO.f==='delivery'&&CO.deliv?.ok&&CO.deliv.mi!=null?trip(roadOf(),d.prep_minutes):null;
   const slot=eta&&deliveryBy(s)==='shopnip'?deliveryWindows(s).find(w=>w.value===CO.window):null;
