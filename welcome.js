@@ -3,15 +3,6 @@
 const A='/assets/welcome/';
 const SU=h=>window.SELLER_URL?SELLER_URL(h):'seller.html'+(h?'#'+h:'');
 const fmtPc=v=>{v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7);return v.length>3?v.slice(0,-3)+' '+v.slice(-3):v};
-function prettyOpen(label){
-  let s=String(label||'Closed').replace(/^Opens at /i,'Opens ').replace(/\bat\b/ig,'').replace(/\s+/g,' ').trim()||'Closed';
-  if(/tomorrow/i.test(s)){
-    const d=new Date(Date.now()+864e5);
-    const day=d.toLocaleDateString('en-GB',{weekday:'short',timeZone:'Europe/London'});
-    s=s.replace(/tomorrow/ig,day);
-  }
-  return s;
-}
 const escA=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let WERR='',BUSY=false;
 
@@ -28,18 +19,6 @@ V.home=function(){
   const listed=(typeof S!=='undefined'&&Array.isArray(S.L)?S.L:[]).filter(x=>x&&x.active!==false);
   const cats=catsAll.filter(([,slug])=>listed.some(x=>String(x.master_category_slug||'')===slug||String(x.category||'').toLowerCase().includes(slug.split('-')[0])));
   const tile=(hide)=>([l,s,a])=>'<a class="wl-tile" href="/products?cat='+s+'" data-wl-go="/products?cat='+s+'"'+(hide?' tabindex="-1" aria-hidden="true"':'')+'><img src="/img/cats/'+a+'.webp" alt="" loading="lazy" decoding="async"><span>'+escA(l)+'</span></a>';
-  const shops=((typeof S!=='undefined'&&S.shops)||[]).filter(s=>!s.demo).slice(0,4);
-  const products=((typeof S!=='undefined'&&S.products)||[]).filter(p=>p.images&&p.images.length).slice(0,6);
-  const shopCards=shops.map(s=>{
-    const st=window.shopStatus?shopStatus(s):{open:true,label:''};
-    const open=st.unknown||st.open;
-    const when=open?'Open now':prettyOpen(st.label);
-
-    const logo=/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||'');
-    return '<a class="wl-shop" href="/shop/'+escA(s.id)+'" data-wl-go="/shop/'+escA(s.id)+'"><span class="wl-shop-logo">'+(logo?'<img src="'+escA(logo)+'" alt="">':escA((s.name||'?')[0]))+'</span><span><b>'+escA(s.name)+'</b><small>'+escA(when)+(s.postcode?' · '+escA(s.postcode):'')+'</small></span></a>';
-  }).join('');
-  const prodCards=products.map(p=>'<a class="wl-prod" href="/shop/'+escA(p.shop_id)+'" data-wl-go="/shop/'+escA(p.shop_id)+'"><img src="'+escA(p.images[0])+'" alt=""><b>'+escA(p.name)+'</b><span>£'+(+p.price||0).toFixed(2)+'</span></a>').join('');
-  const nearby=(shopCards||prodCards)?'<section class="wl-near" aria-label="Shops and products near you"><div class="wl-near-h"><h2>'+(pc?'Near '+escA(pc):'Shops on ShopNip')+'</h2><a href="/shops" data-wl-shops>See all</a></div>'+(shopCards?'<div class="wl-shops">'+shopCards+'</div>':'')+(prodCards?'<div class="wl-prods">'+prodCards+'</div>':'')+'</section>':'';
   const tick='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   return '<section class="wl" aria-label="Welcome to ShopNip"><div class="wl-stage">'
    +'<div class="wl-aurora" aria-hidden="true"><i></i><i></i><i></i></div>'
@@ -60,7 +39,6 @@ V.home=function(){
    +(WERR?'<p class="wl-err" role="alert">'+escA(WERR)+'</p>':'')
    +'</form>'
    +'<ul class="wl-trust" aria-label="Why ShopNip"><li>'+tick+'30-min collect</li><li>'+tick+'Same-day delivery</li><li>'+tick+'Local prices</li></ul>'
-   +nearby
    +'</div>'
    +'<a class="wl-cue" href="#wl-more" aria-label="See more"><span></span></a>'
    +'</div>'
