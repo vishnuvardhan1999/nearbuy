@@ -1,6 +1,6 @@
 /* shops-browse.js: /shops browse page (competitor-style). Real shops always; on localhost ~50 demo shops are mixed in for layout testing. */
 (()=>{
-const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).get('demo')==='1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=m=>{try{(window.P2&&P2.toast||window.toast||console.log)(m)}catch(_){}};
 const PAGE=12;
@@ -34,6 +34,18 @@ const TICO=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
 function nowMin(){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());const h=+p.find(x=>x.type==='hour').value%24,m=+p.find(x=>x.type==='minute').value;return h*60+m}catch(_){const d=new Date();return d.getHours()*60+d.getMinutes()}}
 const hm=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
 const t12=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=m%60,ap=h>=12?'pm':'am',h12=h%12||12;return h12+(mm?':'+String(mm).padStart(2,'0'):'')+ap};
+function opensText(label){
+  let s=String(label||'Closed').replace(/^Opens at /i,'Opens ').replace(/\bat\b/ig,'').replace(/\s+/g,' ').trim()||'Closed';
+  if(/tomorrow/i.test(s)){
+    const day=new Date(Date.now()+864e5).toLocaleDateString('en-GB',{weekday:'short',timeZone:'Europe/London'});
+    s=s.replace(/tomorrow/ig,day);
+  }
+  return s;
+}
+function fallbackCover(s){
+  const h=HUE[s.type]??168,ini=initials(s.name);
+  return `<span class="sb-fallback" style="--h:${h}"><b>${esc(ini)}</b><i>${ico(TICO[s.type]||TICO.conv,28)}</i></span>`;
+}
 function openState(h){
   if(!h)return {open:true,unknown:true,label:''};
   if(h==='24h')return {open:true,label:'Open 24 hours'};
@@ -82,17 +94,12 @@ function realShops(){
     const dist=S.me&&s.lat!=null&&s.lng!=null&&typeof miles==='function'?Math.round(miles(S.me,s)*10)/10:null;
     const prep=+d.prep_minutes||15,fee=d.delivery_fee??d.fee??s.delivery_fee;
     const type=window.MasterCats&&MasterCats.shopTypeOf?MasterCats.shopTypeOf(s):(/suman|stationer|post office/.test([s.name,s.category,s.shop_type].join(' ').toLowerCase())?'stat':'conv');
-    const thumbs=[];
-    if(!s.cover_url&&Array.isArray(S.L)){
-      const seen=new Set();
-      for(const x of S.L){if(String(x.shop_id)===String(s.id)&&x.image&&!seen.has(x.image)){seen.add(x.image);thumbs.push(x.image);if(thumbs.length>=3)break}}
-    }
     return {id:s.id,real:true,name:s.name,type,tags:TNAME[type],area:(String(s.address||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0])||s.postcode||'Local',
       dist,delRad:+d.delivery_radius_miles||0,rating:null,reviews:0,eta:[prep+10,prep+25],prep,fee:fee!=null&&!isNaN(+fee)?+fee:null,min:+d.min_order||0,
-      st:{open:st.unknown||st.open,unknown:st.unknown,label:st.unknown?'':(st.open?(st.closesAt?'Open until '+st.closesAt:'Open now'):(String(st.label||'Closed').replace(/^Opens at /i,'Opens ')))},
+      st:{open:st.unknown||st.open,unknown:st.unknown,label:st.unknown?'':(st.open?(st.closesAt?'Open until '+st.closesAt:'Open now'):opensText(st.label))},
       offer:d.free_delivery_over?'Free delivery over £'+(+d.free_delivery_over).toFixed(0):'',
       del:window.shopDelivers?shopDelivers(s):false,col:window.shopCollects?shopCollects(s):true,isNew:false,
-      logo:/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||''),art:s.cover_url||(thumbs.length?'':(TART[type]?'/img/cats/'+TART[type]+'.webp':'')),thumbs};
+      logo:/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||''),art:s.cover_url||'',thumbs:[]};
   });
 }
 function all(){
@@ -142,15 +149,14 @@ function card(s,rail){
   const feeTxt=isCol?'Free collection':s.fee==null?'Local delivery':s.fee===0?'Free delivery':'£'+s.fee.toFixed(2)+' delivery';
   const meta=[s.rating?`<span class="sb-rate">${STAR}${s.rating.toFixed(1)}<em>(${s.reviews>999?Math.floor(s.reviews/100)/10+'k':s.reviews}+)</em></span>`:'',s.dist!=null?s.dist.toFixed(1)+' mi':esc(s.area),feeTxt].filter(Boolean).join('<i class="sb-dot"></i>');
   const attrs=s.real?`href="/shop/${esc(s.id)}" data-shop="${esc(s.id)}"`:`href="#" data-sb-demo="${esc(s.name)}"`;
-  const cover=s.art?`<img src="${esc(s.art)}" alt="" loading="lazy" decoding="async">`
-    :(s.thumbs&&s.thumbs.length?`<div style="display:grid;grid-template-columns:repeat(${s.thumbs.length},1fr);gap:6px;width:100%;height:100%;padding:10px;background:#f8fafc;box-sizing:border-box">${s.thumbs.map(u=>`<div style="background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;border:1px solid #eef2f6"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:contain"></div>`).join('')}</div>`
-    :`<span class="sb-cico">${ico(TICO[s.type],54)}</span>`);
+  const cover=s.art?`<img src="${esc(s.art)}" alt="" loading="lazy" decoding="async">`:fallbackCover(s);
   const logo=s.logo?`<img src="${esc(s.logo)}" alt="">`:esc(initials(s.name));
+  const shut=closed?(s.st.label&&!/^closed$/i.test(s.st.label)?s.st.label:'Closed'):'';
   return `<a class="sb-card${rail?' in-rail':''}${closed?' is-closed':''}" ${attrs} style="--h:${h}" aria-label="${esc(s.name)}, ${esc(s.st.label||'open')}">
     <div class="sb-cover">${cover}
       ${s.offer?`<span class="sb-offer">${esc(s.offer)}</span>`:s.isNew?'<span class="sb-offer is-new">New on ShopNip</span>':''}
       <button type="button" class="sb-fav${FAV.has(String(s.id))?' on':''}" data-sb-fav="${esc(s.id)}" aria-label="Save ${esc(s.name)}" aria-pressed="${FAV.has(String(s.id))}">${HEART}</button>
-      ${closed?`<span class="sb-shut"><b>Closed</b>${esc(s.st.label)}${!isCol?'':' · Pre-order'}</span>`:`<span class="sb-eta">${esc(etaTxt)}</span>`}
+      ${closed?`<span class="sb-badge">${esc(shut)}</span>`:`<span class="sb-eta">${esc(etaTxt)}</span>`}
       ${s.demo?'<span class="sb-demo">Demo</span>':''}
     </div>
     <div class="sb-body">
@@ -175,7 +181,8 @@ function rail(id,title,sub,list,more){
 function view(){
   const baseArea=areaShops(),L=filtered(),explore=!F.type&&!F.q&&!F.chips.size&&F.sort==='rec';
   const counts={};baseArea.forEach(s=>counts[s.type]=(counts[s.type]||0)+1);
-  const open=L.filter(s=>s.st.open),rad=+S.radius||5;
+  const open=L.filter(s=>s.st.open),rad=+S.radius||5,few=baseArea.length<4;
+  const typeBtns=TYPES.filter(t=>counts[t[0]]||hubN(t[0]));
   const top=`<div class="sb-top">
     <div class="sb-top-in">
       <div class="sb-mode" role="tablist" aria-label="Order type">
@@ -184,17 +191,18 @@ function view(){
         <i class="sb-mode-k" style="--x:${F.mode==='collect'?1:0}"></i>
       </div>
     </div>
-    <div class="sb-types" role="tablist" aria-label="Shop type">
+    ${few||typeBtns.length<2?'':`<div class="sb-types" role="tablist" aria-label="Shop type">
       <button type="button" data-sb-type="" class="sb-type${!F.type?' on':''}"><span class="sb-tico">${ico('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z')}</span><b>All</b></button>
-      ${TYPES.filter(t=>counts[t[0]]||hubN(t[0])).map(([k,l,d])=>`<button type="button" data-sb-type="${k}" class="sb-type${F.type===k?' on':''}" style="--h:${HUE[k]}"><span class="sb-tico">${ico(d)}</span><b>${l}</b><em>${counts[k]||hubN(k)}</em></button>`).join('')}
-    </div>
-    <div class="sb-filters">
+      ${typeBtns.map(([k,l,d])=>`<button type="button" data-sb-type="${k}" class="sb-type${F.type===k?' on':''}" style="--h:${HUE[k]}"><span class="sb-tico">${ico(d)}</span><b>${l}</b><em>${counts[k]||hubN(k)}</em></button>`).join('')}
+    </div>`}
+    ${few?'':`<div class="sb-filters">
       ${S.me?`<label class="sb-sort">${ico('M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 10a3 3 0 1 0 0 .01',16)}<select id="sb-rad" aria-label="Distance">${RADS.map(r=>`<option value="${r}"${rad===r?' selected':''}>Within ${r} mi</option>`).join('')}</select></label>`:''}
       <label class="sb-sort">${ico('M3 6h18M6 12h12M10 18h4',16)}<select id="sb-sort" aria-label="Sort shops">${SORTS.map(([k,l])=>`<option value="${k}"${F.sort===k?' selected':''}>${l}</option>`).join('')}</select></label>
       ${CHIPS.filter(c=>!(F.mode==='collect'&&c[0]==='free')).map(([k,l])=>`<button type="button" class="sb-chip${F.chips.has(k)?' on':''}" data-sb-chip="${k}" aria-pressed="${F.chips.has(k)}">${l}</button>`).join('')}
-    </div>
+    </div>`}
   </div>`;
-  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${S.me?`Within ${rad} mi · `:''}${open.length} open now · ${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Localhost demo data</span>':''}</p></div>`;
+  const openBit=open.length?`${open.length} open now · `:'';
+  const head=`<div class="sb-h"><h1>${S.pc?'Shops near '+esc(S.pc):'Shops near you'}</h1><p>${S.me?`Within ${rad} mi · `:''}${openBit}${L.length} ${F.mode==='collect'?'for collection':'delivering'}${DEMO?' · <span class="sb-demo-note">Localhost demo data</span>':''}</p></div>`;
   let body='';
   if(explore){
     const favs=L.filter(s=>FAV.has(String(s.id)));

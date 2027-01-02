@@ -13,7 +13,7 @@ function html(opts){
    col('Shop',[['All products','/products'],['Local shops','/#shops'],['Categories','/products']])+
    col('For shops',[['Seller login',sell],['Register your shop',reg]])+
    col('Help & Legal',[['Contact','mailto:sales@sumanbros.com'],['Privacy','/privacy'],['Terms','/terms'],['Refunds','/faq']])+
-   '</div>'+badges+'<div class="sf-bar"><span>© 2026 ShopNip · Operated by Suman Bros (Wholesale) Limited, Watford, UK</span><span class="sf-pay">Payments secured by Stripe</span></div></footer>'}
+   '</div>'+badges+'<div class="sf-bar"><span>© '+new Date().getFullYear()+' ShopNip · Operated by Suman Bros (Wholesale) Limited, Watford, UK</span><span class="sf-pay">Payments secured by Stripe</span></div></footer>'}
 var css=document.createElement('style');css.textContent=
 '.sf{background:#fff;color:#374151;margin-top:32px;border-top:1px solid #e5e7eb;font:inherit;font-size:14px}'+
 '.sf a{color:#374151;text-decoration:none}.sf a:hover{color:#0f766e;text-decoration:underline}'+

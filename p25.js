@@ -86,11 +86,11 @@ function setMeta(title,desc,path){document.title=title;
   const m=(sel,attr,val)=>{let e=document.head.querySelector(sel);if(!e){e=document.createElement(sel.startsWith('link')?'link':'meta');const k=sel.match(/\[(\w+(?::\w+)?)="([^"]+)"\]/);e.setAttribute(k[1],k[2]);document.head.appendChild(e)}e.setAttribute(attr,val)};
   m('meta[name="description"]','content',desc);m('meta[property="og:title"]','content',title);m('meta[property="og:description"]','content',desc);
   m('meta[property="og:url"]','content',SITE+path);m('link[rel="canonical"]','href',SITE+path);m('meta[name="twitter:title"]','content',title)}
-const DEF='Order from independent shops near you. Click & collect or local delivery, pay at the shop.';
+const DEF='Order from independent shops near you. Click & collect or local delivery. Pay at the shop on collection; local delivery is card only.';
 function meta(){const [t,a]=cur,p=location.pathname,T=x=>x+' · ShopNip';
   const sheet=$('#sheet');if(sheet?.classList.contains('on')&&sheet._p&&p.startsWith('/product/')){const q=sheet._p;return setMeta(T(q.name),`${q.name} for ${gbp(q.price)} from a local shop. Click & collect or local delivery on ShopNip.`,p)}
   const names={about:'About',how:'How it works',sell:'Sell on ShopNip',faq:'FAQ',contact:'Contact',terms:'Terms of Use',privacy:'Privacy Policy','seller-terms':'Seller Terms',cookies:'Cookie Notice',basket:'Your basket',checkout:'Checkout',orders:'Your orders',account:'Your account',register:'Register your shop',deals:'Today’s deals',order:'Order details'};
-  if(t==='home')return setMeta('ShopNip · Your local shops, online | Click & collect or delivery','ShopNip: order stationery, party, gift and craft essentials from independent shops near you. Click & collect or local delivery, pay at the shop.','/');
+  if(t==='home')return setMeta('ShopNip · Your local shops, online | Click & collect or delivery','ShopNip: order stationery, party, gift and craft essentials from independent shops near you. Click & collect or local delivery. Pay at the shop on collection; local delivery is card only.','/');
   if(t==='products')return setMeta(T(PF.cat?PF.cat:'All products'),`Browse ${PF.cat||'every product'} from independent shops near you. Filter by shop, price, stock and click & collect or delivery.`,'/products');
   if(t==='search'){const q=$('#q')?.value.trim();return setMeta(T(q?`Search: ${q}`:'Search'),DEF,'/search')}
   if(t==='cat'&&CATS[a])return setMeta(T(CATS[a][0]),`Shop ${CATS[a][0].toLowerCase()} from independent shops near you. ${DEF}`,p);
@@ -194,7 +194,7 @@ function grid(){const r=results(PF).sort(sorters[PF.sort]||sorters.featured),tot
   const body=r.length?`<div class="grid">${r.slice(0,PN).map(pcard).join('')}</div>${r.length>PN?`<div class="pmore"><button class="btn ghost" data-pmore>Show more (${r.length-PN} left)</button></div>`:''}`
     :emptyHTML();
   return {head,body,n:r.length}}
-V.products=function(){const qMiss=PF.q&&!results({...PF0,q:PF.q,sort:'featured'}).length;
+V.products=function(){if(!window.SUBC&&window.NBLoadSubcats){window.NBLoadSubcats().then(()=>{if(typeof cur!=='undefined'&&cur[0]==='products'&&typeof render==='function')render()}).catch(()=>{})}const qMiss=PF.q&&!results({...PF0,q:PF.q,sort:'featured'}).length;
   if(qMiss)return `<section class="sec pp"><div class="pph"><h1>Search</h1><p class="note">From independent shops near you${S.pc?' · '+esc(S.pc):''}</p></div><div class="empty">${svg('search')}<br><b>No products found for “${esc(PF.q)}”</b><br><span class="note">Try a different word, or browse everything.</span><br><a class="btn" href="/products" data-go="/products" style="margin-top:14px">Browse all products</a></div></section>${foot()}`;
   const g=grid(),n=nActive();
   return `<section class="sec pp"><div class="pph"><h1>${esc(PF.cat||'All products')}</h1><p class="note">From independent shops near you${S.pc?' · '+esc(S.pc):''}</p></div>

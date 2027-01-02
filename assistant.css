@@ -7,7 +7,7 @@
 .sa-fab-ico{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center}
 .sa-fab-ico svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sa-fab span.sa-fab-lbl{padding-right:4px}
-.sa-hint{position:fixed;right:18px;bottom:78px;z-index:42;max-width:220px;background:#fff;color:var(--sa-txt);border:1px solid var(--sa-line);border-radius:14px;padding:10px 12px;font:500 13px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 28px rgba(15,23,42,.12)}
+.sa-hint{position:fixed;left:14px;right:auto;bottom:calc(148px + env(safe-area-inset-bottom));z-index:42;max-width:200px;background:#fff;color:var(--sa-txt);border:1px solid var(--sa-line);border-radius:14px;padding:10px 12px;font:500 13px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 28px rgba(15,23,42,.12)}
 .sa-hint button{border:0;background:none;color:var(--sa);font:700 12px inherit;padding:0;margin-top:6px;cursor:pointer}
 
 #nbchat.on .sa-fab{opacity:0;pointer-events:none;transform:scale(.92)}
@@ -84,11 +84,12 @@
 html.is-welcome #nbchat,
 html.is-welcome .sa-fab,
 html.is-welcome .sa-hint{display:none!important}
+body:has(.sp) .sa-hint{display:none!important}
 
 @media(max-width:767px){
   .sa-fab{bottom:calc(78px + env(safe-area-inset-bottom));right:14px;padding:10px}
   .sa-fab-lbl{display:none}
-  .sa-hint{bottom:calc(138px + env(safe-area-inset-bottom));right:14px}
+  .sa-hint{bottom:calc(156px + env(safe-area-inset-bottom));left:14px;right:auto}
   .sa-win{top:0;left:0;right:0;bottom:0;width:auto;height:auto;border-radius:0}
 }
 @media(min-width:768px){

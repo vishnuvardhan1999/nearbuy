@@ -24,7 +24,7 @@ const css=document.createElement('style');css.textContent=`
 const R={pts:null,rows:[],uid:null};
 async function loadPts(){if(!A.user||R.uid===A.user.id||R.busy)return;R.busy=true;await new Promise(r=>setTimeout(r));
   try{if(MOCK){R.rows=(M.orders||[]).filter(o=>o.customer_id==='u1'&&o.status==='completed').map(o=>({points:Math.floor(+o.subtotal||0),shop:o.shops?.name||(M.shops.find(s=>s.id===o.shop_id)||{}).name,at:o.created_at}))}
-   else{const {data,error}=await sb.from('reward_points').select('points,created_at,shops(name)').eq('customer_id',A.user.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;R.rows=data.map(r=>({points:r.points,shop:r.shops?.name,at:r.created_at}))}
+   else{const {data,error}=await sb.from('reward_ledger').select('points,created_at,shops(name)').eq('user_id',A.user.id).eq('audience','shopper').order('created_at',{ascending:false}).limit(50);if(error)throw error;R.rows=(data||[]).filter(r=>+r.points>0).map(r=>({points:r.points,shop:r.shops?.name,at:r.created_at}))}
    R.pts=R.rows.reduce((a,r)=>a+(+r.points||0),0)}catch(e){R.pts=null;R.err=true}
   R.uid=A.user.id;R.busy=false;if(cur[0]==='account')render()}
 function rewardsCard(){if(!A.user)return '';loadPts();if(R.err)return '';

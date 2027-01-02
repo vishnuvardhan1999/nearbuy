@@ -3,6 +3,15 @@
 const A='/assets/welcome/';
 const SU=h=>window.SELLER_URL?SELLER_URL(h):'seller.html'+(h?'#'+h:'');
 const fmtPc=v=>{v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7);return v.length>3?v.slice(0,-3)+' '+v.slice(-3):v};
+function prettyOpen(label){
+  let s=String(label||'Closed').replace(/^Opens at /i,'Opens ').replace(/\bat\b/ig,'').replace(/\s+/g,' ').trim()||'Closed';
+  if(/tomorrow/i.test(s)){
+    const d=new Date(Date.now()+864e5);
+    const day=d.toLocaleDateString('en-GB',{weekday:'short',timeZone:'Europe/London'});
+    s=s.replace(/tomorrow/ig,day);
+  }
+  return s;
+}
 const escA=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let WERR='',BUSY=false;
 
@@ -15,8 +24,22 @@ V.home=function(){
   const img=(n,cls,d)=>'<span class="wl-p '+cls+'" style="--z:'+Z[n]+'"><img src="'+A+n+'.webp" style="--d:'+d+'s" alt="" decoding="async" draggable="false"></span>';
   const words=(ws,i0)=>ws.map((w,i)=>'<span class="wl-w"><span style="--i:'+(i0+i)+'">'+w+'</span></span>').join(' ');
   const mark='<svg viewBox="-6 -6 76 76" aria-hidden="true"><g transform="translate(3 0)"><path class="wl-bag" d="M22 24h34l-2.8 29.5a4 4 0 0 1-4 3.5H28.8a4 4 0 0 1-4-3.5Z"/><g fill="none" stroke="#ff6b4a" stroke-width="6" stroke-linecap="round"><path class="wl-handle" d="M31 24v-4a8 8 0 0 1 16 0v4"/><path class="wl-speed wl-s1" d="M5 34h13"/><path class="wl-speed wl-s2" d="M9 46h11"/></g></g></svg>';
-  const cats=[['Stationery','stationery-office','stationery-office'],['Cards & Party','cards-gifts-party','cards-gifts-party'],['Household','household-cleaning','household-cleaning'],['Snacks','food-cupboard','groceries-snacks'],['Drinks','soft-drinks','drinks-chilled'],['Hardware','hardware-diy','hardware-diy'],['Health & Beauty','health-beauty','health-beauty'],['Pets & Baby','pet-supplies','pet-baby']];
+  const catsAll=[['Stationery','stationery-office','stationery-office'],['Cards & Party','cards-gifts-party','cards-gifts-party'],['Household','household-cleaning','household-cleaning'],['Snacks','food-cupboard','groceries-snacks'],['Drinks','soft-drinks','drinks-chilled'],['Hardware','hardware-diy','hardware-diy'],['Health & Beauty','health-beauty','health-beauty'],['Pets & Baby','pet-supplies','pet-baby']];
+  const listed=(typeof S!=='undefined'&&Array.isArray(S.L)?S.L:[]).filter(x=>x&&x.active!==false);
+  const cats=catsAll.filter(([,slug])=>listed.some(x=>String(x.master_category_slug||'')===slug||String(x.category||'').toLowerCase().includes(slug.split('-')[0])));
   const tile=(hide)=>([l,s,a])=>'<a class="wl-tile" href="/products?cat='+s+'" data-wl-go="/products?cat='+s+'"'+(hide?' tabindex="-1" aria-hidden="true"':'')+'><img src="/img/cats/'+a+'.webp" alt="" loading="lazy" decoding="async"><span>'+escA(l)+'</span></a>';
+  const shops=((typeof S!=='undefined'&&S.shops)||[]).filter(s=>!s.demo).slice(0,4);
+  const products=((typeof S!=='undefined'&&S.products)||[]).filter(p=>p.images&&p.images.length).slice(0,6);
+  const shopCards=shops.map(s=>{
+    const st=window.shopStatus?shopStatus(s):{open:true,label:''};
+    const open=st.unknown||st.open;
+    const when=open?'Open now':prettyOpen(st.label);
+
+    const logo=/suman\s*bros/i.test(s.name||'')?'/img/suman-bros-logo.jpg':(s.logo_url||'');
+    return '<a class="wl-shop" href="/shop/'+escA(s.id)+'" data-wl-go="/shop/'+escA(s.id)+'"><span class="wl-shop-logo">'+(logo?'<img src="'+escA(logo)+'" alt="">':escA((s.name||'?')[0]))+'</span><span><b>'+escA(s.name)+'</b><small>'+escA(when)+(s.postcode?' · '+escA(s.postcode):'')+'</small></span></a>';
+  }).join('');
+  const prodCards=products.map(p=>'<a class="wl-prod" href="/shop/'+escA(p.shop_id)+'" data-wl-go="/shop/'+escA(p.shop_id)+'"><img src="'+escA(p.images[0])+'" alt=""><b>'+escA(p.name)+'</b><span>£'+(+p.price||0).toFixed(2)+'</span></a>').join('');
+  const nearby=(shopCards||prodCards)?'<section class="wl-near" aria-label="Shops and products near you"><div class="wl-near-h"><h2>'+(pc?'Near '+escA(pc):'Shops on ShopNip')+'</h2><a href="/shops" data-wl-shops>See all</a></div>'+(shopCards?'<div class="wl-shops">'+shopCards+'</div>':'')+(prodCards?'<div class="wl-prods">'+prodCards+'</div>':'')+'</section>':'';
   const tick='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   return '<section class="wl" aria-label="Welcome to ShopNip"><div class="wl-stage">'
    +'<div class="wl-aurora" aria-hidden="true"><i></i><i></i><i></i></div>'
@@ -24,7 +47,7 @@ V.home=function(){
    +img('notebook','wl-notebook',.15)+img('giftbag','wl-giftbag',.25)+img('balloons','wl-balloons',.35)
    +img('stationery','wl-stationery',.45)+img('parcel-box','wl-parcel',.3)+img('mailing-bag','wl-mailer',.5)+img('candles','wl-candles',.4)+img('disposables','wl-disposables',.55)+img('art-craft','wl-art',.6)
    +'</div>'
-   +'<div class="wl-band wl-band-top"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+cats.map(tile(true)).join('')+'</div></div></div>'
+   +(cats.length?'<div class="wl-band wl-band-top"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+(cats.length>3?cats.map(tile(true)).join(''):'')+'</div></div></div>':'')
    +'<div class="wl-in">'
    +'<div class="wl-lock"><span class="wl-icon">'+mark+'</span><span class="wl-name">Shop<b>Nip</b></span></div>'
    +'<h1 class="wl-h" aria-label="Local shops to your door"><span class="wl-ln" aria-hidden="true">'+words(['Local','shops'],0)+'</span><span class="wl-ln wl-em" aria-hidden="true">'+words(['to','your','door'],2)+'</span></h1>'
@@ -37,7 +60,7 @@ V.home=function(){
    +(WERR?'<p class="wl-err" role="alert">'+escA(WERR)+'</p>':'')
    +'</form>'
    +'<ul class="wl-trust" aria-label="Why ShopNip"><li>'+tick+'30-min collect</li><li>'+tick+'Same-day delivery</li><li>'+tick+'Local prices</li></ul>'
-   +(window.NBBadges?NBBadges.html({where:'home'}):'')
+   +nearby
    +'</div>'
    +'<a class="wl-cue" href="#wl-more" aria-label="See more"><span></span></a>'
    +'</div>'
@@ -46,6 +69,7 @@ V.home=function(){
    +'<div class="wl-word" aria-hidden="true">Shop<b>Nip</b></div>'
    +'<p class="wl-tag">Shop local. <b>Nip in.</b></p>'
    +'<div class="wl-ctas"><a class="wl-cta1" href="/shops" data-wl-shops>Browse shops</a><a class="wl-cta2" href="'+SU('register')+'">Sell on ShopNip</a></div>'
+   +(window.NBBadges?NBBadges.html({where:'footer'}):'')
    +'</section></section>';
 };
 

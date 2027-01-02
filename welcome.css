@@ -15,13 +15,10 @@ html.is-welcome header.top .mnav,
 html.is-welcome header.top #sn-catbar,
 html.is-welcome #sn-catbar,
 html.is-welcome .mnav,
-html.is-welcome nav.tabs,
-html.is-welcome #tabs,
 html.is-welcome #nbchat,
 html.is-welcome .cb-fab,
 html.is-welcome .sa-fab,
 html.is-welcome .sn-foot,
-html.is-welcome footer,
 html.is-welcome #p28inst,
 html.is-welcome .nb-install{display:none!important}
 html.is-welcome header.top .brand .word{color:#fff!important;text-shadow:none!important;font-size:24px!important;font-weight:800}
@@ -262,6 +259,22 @@ html.is-welcome:not(:has(.wl)) header.top .top-in>:not(.brand),html.is-welcome #
 
 /* remove hero spotlight & dot-grid effects */
 .wl-stage::before,.wl-stage::after{display:none!important}
+
+.wl-near{width:min(920px,calc(100% - 28px));margin:18px auto 0;text-align:left;background:rgba(255,255,255,.96);border-radius:18px;padding:14px 14px 12px;box-shadow:0 16px 40px rgba(2,30,28,.22)}
+.wl-near-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.wl-near-h h2{margin:0;font-size:16px;color:#0f172a}
+.wl-near-h a{color:#0f766e;font-weight:700;font-size:13px;text-decoration:none}
+.wl-shops,.wl-prods{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.wl-shop,.wl-prod{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:210px;padding:10px;border:1px solid #e5e7eb;border-radius:14px;text-decoration:none;color:#0f172a;background:#fff}
+.wl-shop-logo{width:42px;height:42px;border-radius:12px;background:#f0fdfa;display:grid;place-items:center;overflow:hidden;font-weight:800;color:#0f766e}
+.wl-shop-logo img{width:100%;height:100%;object-fit:contain}
+.wl-shop b,.wl-prod b{display:block;font-size:13.5px;line-height:1.25}
+.wl-shop small,.wl-prod span{display:block;margin-top:2px;color:#64748b;font-size:12px}
+.wl-prod{flex-direction:column;align-items:flex-start;min-width:132px;max-width:148px}
+.wl-prod img{width:100%;height:84px;object-fit:contain;background:#f8fafc;border-radius:10px}
+html.is-welcome{padding-bottom:78px!important}
+html.is-welcome nav.tabs,html.is-welcome #tabs{display:flex!important}
+@media (max-width:768px){.wl-h{margin:16px 0 18px!important}.wl-stage{min-height:0}.wl-in{padding-top:108px;padding-bottom:18px}}
 
 /* clean solid hero without glow/shimmer/pulse effects */
 .wl-aurora,.wl-icon::before{display:none!important}

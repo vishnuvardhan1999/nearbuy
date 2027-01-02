@@ -354,10 +354,11 @@
   function maybeHint() {
     try { if (localStorage.getItem(HINT_KEY) === '1') return; } catch (_) {}
     if (document.documentElement.classList.contains('is-welcome')) return;
+    try { if ((typeof cur !== 'undefined' && cur && cur[0] === 'shop') || document.querySelector('.sp, .sp-ful')) { const old = root.querySelector('.sa-hint'); if (old) old.remove(); return; } } catch (_) {}
     if (root.querySelector('.sa-hint')) return;
     const h = document.createElement('div');
     h.className = 'sa-hint';
-    h.innerHTML = 'Ask for items by voice or text. We never place an order until you confirm at checkout.<button type="button">Got it</button>';
+    h.innerHTML = 'Ask for items by voice or text.<button type="button">Got it</button>';
     h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} };
     root.appendChild(h);
     setTimeout(() => { if (h.parentNode) { h.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch (_) {} } }, 9000);
@@ -395,10 +396,27 @@
     stopListen();
     try { speechSynthesis.cancel(); } catch (_) {}
   }
+  function contextChips() {
+    try {
+      const page = (typeof cur !== 'undefined' && cur && cur[0]) || '';
+      if (page === 'shop' && window.P2 && P2.A && P2.A.view) {
+        const s = P2.A.view;
+        const rows = ((appState().L) || []).filter((l) => String(l.shop_id) === String(s.id) && l.active !== false);
+        const cats = [];
+        rows.forEach((l) => {
+          const name = (window.MasterCats && MasterCats.catName && l.master_category_slug) ? MasterCats.catName(l.master_category_slug) : (l.category || '');
+          if (name && !cats.includes(name)) cats.push(name);
+        });
+        if (cats.length) return cats.slice(0, 3).map((c) => 'Show ' + c);
+        return ['Search products', 'What can I collect today?', 'Track my order'];
+      }
+    } catch (_) {}
+    return ['Search products', 'Shops near me', 'Track my order'];
+  }
   function greet() {
     const pc = appState().pc || '';
     say(`Hello. I can find items in nearby shops, compare price and delivery, and fill your basket. You confirm and pay on the normal checkout.${pc ? '' : ' Set your postcode so I can search near you.'}`);
-    chips(['Weekly groceries', 'Cheapest milk near me', 'Track my order']);
+    chips(contextChips());
   }
 
   function helpCopy(topic) {
