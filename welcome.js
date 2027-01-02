@@ -11,7 +11,7 @@ const homeFull=V.home;
 V.shops=function(...a){return homeFull.apply(this,a)};
 V.home=function(){
   const pc=S.pc&&S.pc!=='Current location'?fmtPc(S.pc):'';
-  const Z={notebook:26,giftbag:22,balloons:36,stationery:18,'parcel-box':30,'mailing-bag':20,candles:14,disposables:24,'art-craft':28};
+  const Z={notebook:26,giftbag:22,balloons:36,stationery:18,'parcel-box':30,'mailing-bag':20,candles:14,disposables:24,'art-craft':28,'pizza-slice':20,burger:22,'coffee-cup':16,fries:18};
   const img=(n,cls,d)=>'<span class="wl-p '+cls+'" style="--z:'+Z[n]+'"><img src="'+A+n+'.webp" style="--d:'+d+'s" alt="" decoding="async" draggable="false"></span>';
   const words=(ws,i0)=>ws.map((w,i)=>'<span class="wl-w"><span style="--i:'+(i0+i)+'">'+w+'</span></span>').join(' ');
   const mark='<svg viewBox="-6 -6 76 76" aria-hidden="true"><g transform="translate(3 0)"><path class="wl-bag" d="M22 24h34l-2.8 29.5a4 4 0 0 1-4 3.5H28.8a4 4 0 0 1-4-3.5Z"/><g fill="none" stroke="#ff6b4a" stroke-width="6" stroke-linecap="round"><path class="wl-handle" d="M31 24v-4a8 8 0 0 1 16 0v4"/><path class="wl-speed wl-s1" d="M5 34h13"/><path class="wl-speed wl-s2" d="M9 46h11"/></g></g></svg>';
@@ -25,9 +25,11 @@ V.home=function(){
    +'<div class="wl-props" aria-hidden="true">'
    +img('notebook','wl-notebook',.15)+img('giftbag','wl-giftbag',.25)+img('balloons','wl-balloons',.35)
    +img('stationery','wl-stationery',.45)+img('parcel-box','wl-parcel',.3)+img('mailing-bag','wl-mailer',.5)+img('candles','wl-candles',.4)+img('disposables','wl-disposables',.55)+img('art-craft','wl-art',.6)
+   +img('pizza-slice','wl-pizza',.2)+img('burger','wl-food-burger',.28)+img('coffee-cup','wl-coffee',.38)+img('fries','wl-fries',.48)
    +'</div>'
    +(cats.length?'<div class="wl-band wl-band-top"><div class="wl-mq"><div class="wl-mq-t">'+cats.map(tile(false)).join('')+(cats.length>3?cats.map(tile(true)).join(''):'')+'</div></div></div>':'')
    +'<div class="wl-in">'
+   +(window.NBBadges&&NBBadges.html({where:'header'})?'<div class="wl-appbar">'+NBBadges.html({where:'header'})+'</div>':'')
    +'<div class="wl-lock"><span class="wl-icon">'+mark+'</span><span class="wl-name">Shop<b>Nip</b></span></div>'
    +'<h1 class="wl-h" aria-label="Local shops to your door"><span class="wl-ln" aria-hidden="true">'+words(['Local','shops'],0)+'</span><span class="wl-ln wl-em" aria-hidden="true">'+words(['to','your','door'],2)+'</span></h1>'
    +'<form class="wl-form" id="wl-form" autocomplete="on" novalidate>'
@@ -80,20 +82,10 @@ function closeDrawer(){if(drawer.hidden)return;drawer.classList.remove('on');doc
 document.body.appendChild(drawer);
 
 /* ---------- shell state ---------- */
-function paintHomeBadges(isWelcome){
-  const tin=document.querySelector('header.top .top-in');
-  if(!tin)return;
-  let wrap=document.getElementById('wl-app-badges');
-  const html=isWelcome&&window.NBBadges?NBBadges.html({where:'header'}):'';
-  if(!html){wrap?.remove();return}
-  if(!wrap){wrap=document.createElement('div');wrap.id='wl-app-badges';tin.appendChild(wrap)}
-  if(wrap.innerHTML!==html)wrap.innerHTML=html;
-}
 function syncShell(){
   /* before boot routes, cur is still the default ['home']; trust boot.js's <html> flag until then (e.g. /?view=login opens account) */
   const isWelcome=!!cur&&cur[0]==='home'&&(document.body.classList.contains('nb-ready')||document.documentElement.classList.contains('is-welcome'));
   document.documentElement.classList.toggle('is-welcome',isWelcome);
-  paintHomeBadges(isWelcome);
   if(isWelcome){const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--wl-hh',hd.offsetHeight+'px')}
   if(!isWelcome)closeDrawer();
   const n=S.basket.reduce((a,b)=>a+(+b.qty||0),0);
