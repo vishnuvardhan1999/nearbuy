@@ -46,8 +46,6 @@ V.home=function(){
    +'<section class="wl-brand wl-rv" id="wl-more" aria-label="ShopNip">'
    +'<div class="wl-word" aria-hidden="true">Shop<b>Nip</b></div>'
    +'<p class="wl-tag">Shop local. <b>Nip in.</b></p>'
-   +'<div class="wl-ctas"><a class="wl-cta1" href="/shops" data-wl-shops>Browse shops</a><a class="wl-cta2" href="'+SU('register')+'">Sell on ShopNip</a></div>'
-   +(window.NBBadges?NBBadges.html({where:'footer'}):'')
    +'</section></section>';
 };
 
@@ -82,10 +80,20 @@ function closeDrawer(){if(drawer.hidden)return;drawer.classList.remove('on');doc
 document.body.appendChild(drawer);
 
 /* ---------- shell state ---------- */
+function paintHomeBadges(isWelcome){
+  const tin=document.querySelector('header.top .top-in');
+  if(!tin)return;
+  let wrap=document.getElementById('wl-app-badges');
+  const html=isWelcome&&window.NBBadges?NBBadges.html({where:'header'}):'';
+  if(!html){wrap?.remove();return}
+  if(!wrap){wrap=document.createElement('div');wrap.id='wl-app-badges';tin.appendChild(wrap)}
+  if(wrap.innerHTML!==html)wrap.innerHTML=html;
+}
 function syncShell(){
   /* before boot routes, cur is still the default ['home']; trust boot.js's <html> flag until then (e.g. /?view=login opens account) */
   const isWelcome=!!cur&&cur[0]==='home'&&(document.body.classList.contains('nb-ready')||document.documentElement.classList.contains('is-welcome'));
   document.documentElement.classList.toggle('is-welcome',isWelcome);
+  paintHomeBadges(isWelcome);
   if(isWelcome){const hd=document.querySelector('header.top');if(hd)document.documentElement.style.setProperty('--wl-hh',hd.offsetHeight+'px')}
   if(!isWelcome)closeDrawer();
   const n=S.basket.reduce((a,b)=>a+(+b.qty||0),0);
