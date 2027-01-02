@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   if (window.__NBAssist) return;
+  if (!(window.APP_CONFIG && APP_CONFIG.ASSISTANT_ENABLED)) return;
   window.__NBAssist = true;
 
   const TEAL = '#0b5f58';

@@ -1,5 +1,5 @@
 {
-  "version": "196",
+  "version": "197",
   "major": false,
-  "notes": "Assistant uses a shopping agent with conversation memory and tool calling"
+  "notes": "Chat and voice assistant hidden behind ASSISTANT_ENABLED"
 }
