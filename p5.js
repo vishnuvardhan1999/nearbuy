@@ -13,7 +13,7 @@ const preview=()=>!!S.products[0]?.demo;
 const PD=MOCK||!sb?{async list(){return (M.promos||[]).filter(liveP)},
   async sub(r){const l=JSON.parse(localStorage.nb_subs||'[]');if(l.includes(r.email))return 'dup';l.push(r.email);localStorage.nb_subs=JSON.stringify(l)}}
  :{async list(){const {data,error}=await sb.from('promotions').select('*').eq('active',true).order('priority',{ascending:false}).limit(60);if(error)throw error;return data.filter(liveP)},
-  async sub(r){const {error}=await sb.from('subscribers').insert(r);if(error){if(error.code==='23505')return 'dup';throw error}}};
+  async sub(r){let {error}=await sb.from('subscribers').insert(r);if(error&&/website|column/i.test(error.message||'')){const slim={...r};delete slim.website;({error}=await sb.from('subscribers').insert(slim))}if(error){if(error.code==='23505')return 'dup';throw error}}};
 const of=t=>P.list.filter(p=>p.type===t).sort((a,b)=>(b.priority||0)-(a.priority||0));
 
 // ---------- house promos ----------
@@ -78,7 +78,7 @@ function mid(){const m=of('banner').find(x=>x.placement==='mid');
   return `<section class="mid th-night"><div class="midt"><span class="h5k">ShopNip</span><h2>The high street, in your pocket.</h2><p>Every order goes straight to an independent shop near you. No warehouses, no middlemen.</p><button class="h5c" data-plink="#about">Our story${svg('arrow')}</button></div><div class="midart">${cpick(['balloon','pen','gift bag','notebook','glitter'],5,6).map((p,i)=>`<span class="cut c${i}"><img loading="lazy" decoding="async" src="${esc(p.images[0])}" alt=""></span>`).join('')}</div></section>`}
 const why=()=>`<section class="sec5 why">${head('Why ShopNip')}<div class="whyg">${[['heart','Keep your high street alive','Every penny goes to a local independent, not a warehouse.'],['bolt','Ready when you are','Collect on your way home or get it delivered locally, often the same day.'],['tag','Fair local prices','Shops set their own prices, with deals and multipacks every day.'],['lock','Pay your way','Pay by card when the shop takes cards, or pay at the shop when you collect or on delivery.']].map(([i,t,s],k)=>`<div class="wy w${k}"><span>${svg(i)}</span><b>${t}</b><p>${s}</p></div>`).join('')}</div></section>`;
 const news=()=>`<section class="news"><div class="nwt"><span class="h5k">${svg('mail')}Newsletter</span><h2>Get deals near you</h2><p>The best offers from shops on your street, once a week. No spam, unsubscribe any time.</p></div>
-  <form class="nwf" id="nwf"><div class="nwi"><input type="email" id="nw_e" required placeholder="you@example.com" aria-label="Email address" autocomplete="email"><input id="nw_p" placeholder="Postcode" aria-label="Postcode (optional)" value="${esc(S.pc||'')}" maxlength="8"></div>
+  <form class="nwf" id="nwf"><div class="nwi"><input type="email" id="nw_e" required placeholder="you@example.com" aria-label="Email address" autocomplete="email"><input id="nw_p" placeholder="Postcode" aria-label="Postcode (optional)" value="${esc(S.pc||'')}" maxlength="8"><input id="nw_website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;opacity:0"></div>
   <button class="btn" type="submit">Get deals ${svg('arrow')}</button><small>By subscribing you agree to receive emails from ShopNip. See our <a href="/privacy">Privacy Policy</a>.</small><div class="nwok" id="nwok"></div></form></section>`;
 function rowSec(t,f,s,i,extra=''){const items=pick(f,12,s);if(!items.length)return '';return `<section class="sec5">${head(t,'',`<a href="#" data-sec="${i}" class="more">See all ${svg('arrow')}</a>`)}<div class="row prods">${extra}${items.map(pcard).join('')}</div></section>`}
 const CROWS=[['Top-selling stationery',['pen','pencil','notebook','highlighter','marker','stapler'],'stationery'],['Birthday candles',['candle'],'candle'],['Balloons & party',['balloon','party','banner','confetti'],'balloon'],['Parcel bags & boxes',['parcel','mailing','postal','padded','box'],'parcel']];
@@ -120,9 +120,9 @@ route=function(...a){_route(...a);const v=$('#view');v.classList.remove('vin');v
 render=function(){_render();if(cur[0]==='home')wire()};
 
 // ---------- newsletter ----------
-document.addEventListener('submit',async e=>{if(e.target.id!=='nwf')return;e.preventDefault();e.stopImmediatePropagation();const em=$('#nw_e').value.trim().toLowerCase(),pc=$('#nw_p').value.trim().toUpperCase()||null,ok=$('#nwok'),b=e.target.querySelector('button');
+document.addEventListener('submit',async e=>{if(e.target.id!=='nwf')return;e.preventDefault();e.stopImmediatePropagation();const em=$('#nw_e').value.trim().toLowerCase(),pc=$('#nw_p').value.trim().toUpperCase()||null,ok=$('#nwok'),b=e.target.querySelector('button'),honey=($('#nw_website')&&$('#nw_website').value)||'';
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ok.textContent='Please enter a valid email address.';ok.className='nwok err';return}
-  b.disabled=true;try{const r=await PD.sub({email:em,postcode:pc,source:'home',consent:true});ok.textContent=r==='dup'?"You're already on the list. Thanks!":"You're in! Look out for deals near you.";ok.className='nwok on';e.target.classList.add('done')}
+  b.disabled=true;try{const r=await PD.sub({email:em,postcode:pc,source:'home',consent:true,website:honey||null});ok.textContent=r==='dup'?"You're already on the list. Thanks!":"You're in! Look out for deals near you.";ok.className='nwok on';e.target.classList.add('done')}
   catch(err){ok.textContent='Sorry, that didn’t work. Please try again later.';ok.className='nwok err';console.warn(err)}b.disabled=false},true);
 
 // ---------- ticker + glassy header + mega menu ----------

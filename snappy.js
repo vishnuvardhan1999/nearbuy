@@ -177,8 +177,9 @@ async function importSuman(){
   let rows=[];
   if(MOCK)rows=(NB.M.L||[]).filter(l=>l.shop_id==='s1');
   else if(sb){
-    const {data,error}=await sb.from('shop_listings').select('sku,name,image,category,trade_price,retail_price,master_category_slug,subcategory_slug,barcode').eq('shop_id',SUMAN).eq('active',true).gt('retail_price',0).limit(400);
+    const {data,error}=await sb.from('shop_listings').select('id,sku,name,image,category,retail_price,master_category_slug,subcategory_slug,barcode').eq('shop_id',SUMAN).eq('active',true).gt('retail_price',0).limit(400);
     if(error)throw error;rows=data||[];
+    try{const t=await sb.rpc('my_trade_prices');if(!t.error&&Array.isArray(t.data)){const m=Object.fromEntries(t.data.map(x=>[x.listing_id,x.trade_price]));rows.forEach(r=>{if(m[r.id]!=null)r.trade_price=m[r.id]})}}catch(_){}
   }
   SUMAN_ROWS=rows.filter(r=>!have.has(r.sku));
   closeImp();

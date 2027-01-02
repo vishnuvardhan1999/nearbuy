@@ -2,10 +2,11 @@
 // Uses xAI (OpenAI-compatible) when XAI_API_KEY is set, otherwise OPENAI_API_KEY.
 // If neither secret is set, returns { fallback: true } so the browser uses the rule-based parser.
 // Rate-limited per device_id. verify_jwt is off so guests can shop by voice; the anon key is still required by the gateway.
-import { CORS, json, admin } from "../_shared/http.ts";
+import { corsHeaders, json, admin } from "../_shared/http.ts";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_HITS = 20;
+const MAX_IP_HITS = 40;
 const MAX_LEN = 400;
 
 const SCHEMA = `Return JSON only, no markdown:
@@ -34,9 +35,14 @@ function modelCfg() {
   return null;
 }
 
-async function rateLimit(device: string) {
+function clientIp(req: Request) {
+  const forwarded = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "";
+  return forwarded.split(",")[0].trim().slice(0, 80);
+}
+
+async function rateLimit(key: string, maxHits: number) {
   const db = admin();
-  const id = device.slice(0, 80) || "anon";
+  const id = key.slice(0, 80) || "anon";
   const { data } = await db.from("voice_parse_hits").select("device_id,window_start,hits").eq("device_id", id).maybeSingle();
   const now = Date.now();
   if (!data) {
@@ -48,7 +54,7 @@ async function rateLimit(device: string) {
     await db.from("voice_parse_hits").update({ window_start: new Date(now).toISOString(), hits: 1 }).eq("device_id", id);
     return true;
   }
-  if ((data.hits || 0) >= MAX_HITS) return false;
+  if ((data.hits || 0) >= maxHits) return false;
   await db.from("voice_parse_hits").update({ hits: (data.hits || 0) + 1 }).eq("device_id", id);
   return true;
 }
@@ -81,23 +87,25 @@ function clean(j: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   try {
     const body = await req.json().catch(() => ({}));
     const transcript = String(body.transcript || "").trim().slice(0, MAX_LEN);
-    const device = String(body.device_id || req.headers.get("x-forwarded-for") || "anon");
-    if (!transcript) return json({ error: "transcript required" }, 400);
+    const device = String(body.device_id || "anon").slice(0, 80);
+    const ip = clientIp(req);
+    if (!transcript) return json(req, { error: "transcript required" }, 400);
 
     try {
-      const ok = await rateLimit(device);
-      if (!ok) return json({ error: "rate limited", fallback: true }, 429);
+      const deviceOk = await rateLimit("dev:" + device, MAX_HITS);
+      const ipOk = ip ? await rateLimit("ip:" + ip, MAX_IP_HITS) : true;
+      if (!deviceOk || !ipOk) return json(req, { error: "rate limited", fallback: true }, 429);
     } catch (_) {
       // Table may not exist yet; still parse.
     }
 
     const cfg = modelCfg();
-    if (!cfg) return json({ fallback: true, reason: "no_llm_key" });
+    if (!cfg) return json(req, { fallback: true, reason: "no_llm_key" });
 
     const r = await fetch(cfg.url, {
       method: "POST",
@@ -112,13 +120,13 @@ Deno.serve(async (req) => {
         ],
       }),
     });
-    if (!r.ok) return json({ fallback: true, reason: "llm_http_" + r.status });
+    if (!r.ok) return json(req, { fallback: true, reason: "llm_http_" + r.status });
     const out = await r.json();
     const text = out?.choices?.[0]?.message?.content || "";
     let parsed: Record<string, unknown> = {};
-    try { parsed = JSON.parse(text); } catch { return json({ fallback: true, reason: "bad_json" }); }
-    return json(clean(parsed));
+    try { parsed = JSON.parse(text); } catch { return json(req, { fallback: true, reason: "bad_json" }); }
+    return json(req, clean(parsed));
   } catch (e) {
-    return json({ fallback: true, reason: String((e as Error).message || e) });
+    return json(req, { fallback: true, reason: String((e as Error).message || e) });
   }
 });
