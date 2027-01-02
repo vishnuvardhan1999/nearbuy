@@ -1,5 +1,5 @@
 {
-  "version": "194",
+  "version": "195",
   "major": false,
-  "notes": "Assistant remembers the last basket and follow-up replies"
+  "notes": "Assistant dictation fills the box and understands add-to-cart speech"
 }

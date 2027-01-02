@@ -45,6 +45,17 @@ assert.strictEqual(V.parse('track my order').topic, 'track');
 
 assert.ok(V.scoreName('milk', 'Semi-skimmed milk 2 litres', 'Dairy') >= 3);
 assert.ok(V.scoreName('envelopes', 'Envelopes - Board Back, 229 x 324mm, C4 Size', 'Envelopes') >= 3);
+const speech = V.parse('World Bank Seaford envelopes and add two items to cut');
+assert.strictEqual(speech.action, 'add');
+assert.strictEqual(speech.items.length, 1);
+assert.strictEqual(speech.items[0].quantity, 2);
+assert.ok(/envelope/.test(speech.items[0].name));
+assert.ok(!speech.items.some((i) => /cut|items|cart/.test(i.name)));
+assert.ok(V.scoreName(speech.items[0].name, 'Envelopes - Board Back, 229 x 324mm, C4 Size', 'Envelopes') >= 3);
+assert.ok(V.scoreName('world bank', 'Board Back', '') >= 3);
+const spoken = V.parse('search for board back envelopes and add two items to cart');
+assert.strictEqual(spoken.action, 'add');
+assert.strictEqual(spoken.items[0].quantity, 2);
 assert.ok(V.scoreName('basmati rice', 'Tilda Basmati Rice 2kg', 'Rice') >= 3);
 assert.strictEqual(V.qtyFor({ quantity: 2, unit: 'kg' }, 'Tilda Basmati Rice 2kg'), 1);
 assert.strictEqual(V.qtyFor({ quantity: 2, unit: 'kg' }, 'Tilda Basmati Rice 1kg'), 2);

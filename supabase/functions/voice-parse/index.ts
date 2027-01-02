@@ -23,7 +23,10 @@ This is a conversation. Follow-up phrases are intents, not products:
 - remove X / cancel => intent remove or retry
 - cheaper => intent cheaper; different shop / another shop => intent othershop
 Strip filler before naming products: can you, please, I want, add, basket, cart.
-Never treat "add", "basket", "cart" or "checkout" as item names.
+Never treat "add", "basket", "cart", "items" or "checkout" as item names.
+Speech mistakes are common. "search for X and add N items to cart/basket" means product X, quantity N, and the shopper wants it added. cart/card/cut/cat/basket/bucket all mean cart.
+"World Bank Seaford envelopes" is likely "board back envelopes". Return the intended product name, not the misheard filler.
+If the user asked to add, set intent to "shop" and include the product with that quantity. The app adds it.
 Local delivery is card only. Pay at the shop is only for click and collect.`;
 
 function modelCfg() {

@@ -262,7 +262,7 @@
 
   async function parseAny(transcript) {
     const local = Vox().parse(transcript);
-    if (local.intent !== 'shop') return local;
+    if (local.intent !== 'shop' || local.action === 'add') return local;
     const remote = await remoteParse(transcript);
     if (remote && remote.intent && remote.intent !== 'shop') {
       return {
@@ -343,6 +343,8 @@
   }
   function paintMicUi() {
     const mic = $('.sa-mic');
+    const form = $('.sa-in');
+    if (form) form.classList.toggle('is-listening', !!state.listening);
     const searchMic = document.querySelector('.sa-search-mic');
     if (!canMic()) {
       if (mic) mic.hidden = true;
@@ -350,7 +352,12 @@
       const field = inp();
       if (field) field.placeholder = 'Type items, e.g. milk and bread';
     } else {
-      if (mic) { mic.hidden = false; mic.classList.toggle('on', state.listening); }
+      if (mic) {
+        mic.hidden = false;
+        mic.classList.toggle('on', state.listening);
+        mic.setAttribute('aria-label', state.listening ? 'Stop listening' : 'Speak');
+        mic.setAttribute('aria-pressed', state.listening ? 'true' : 'false');
+      }
       if (searchMic) { searchMic.hidden = false; searchMic.classList.toggle('on', state.listening); }
     }
   }
@@ -694,6 +701,18 @@
         chips(sug.names.length ? sug.names : contextChips());
         return;
       }
+      if (parsed.action === 'add') {
+        if (!(planned.lines || []).length) {
+          state.review = null;
+          const msg = noMatchCopy(parsed);
+          say(esc(msg)); speak(msg);
+          return;
+        }
+        state.review = planned;
+        state.lastShop = planned.shop || state.lastShop;
+        addReview(false);
+        return;
+      }
       showPlan(planned);
     } catch (e) {
       wait.remove();
@@ -726,9 +745,10 @@
     if (!n) { say('I could not add those items. They may be out of stock.'); return; }
     ga(goCheckout ? 'voice_checkout' : 'voice_add_to_basket', { item_count: n });
     const shop = (plan.shop && plan.shop.name) || 'the shop';
+    const bits = plan.lines.map((l) => l.qty + 'x ' + l.name).join(', ');
     const msg = goCheckout
-      ? 'Added ' + n + ' item' + (n === 1 ? '' : 's') + ' from ' + shop + '. Opening checkout so you can confirm and pay. I will not place the order for you.'
-      : 'Added ' + n + ' item' + (n === 1 ? '' : 's') + ' from ' + shop + '. Go to checkout?';
+      ? 'Added ' + bits + ' from ' + shop + '. Opening checkout so you can confirm and pay. I will not place the order for you.'
+      : 'Added ' + bits + ' from ' + shop + '. Checkout?';
     say(esc(msg));
     speak(goCheckout ? 'Opening checkout. Please confirm the order yourself.' : msg);
     state.lastAdded = plan;
@@ -738,33 +758,52 @@
     else chips(['Go to checkout', 'Track my order']);
   }
 
-  /* speech */
+  /* speech: dictation fills the box. Send is a separate tap. */
+  const SILENCE_MS = 8000;
+  function armSilence() {
+    clearTimeout(state.silenceTimer);
+    state.silenceTimer = setTimeout(() => { if (state.listening) stopListen(); }, SILENCE_MS);
+  }
+  function fillDictation(text) {
+    const field = inp();
+    if (!field) return;
+    const next = String(text || '').replace(/\s+/g, ' ').trim();
+    field.value = next;
+    field.placeholder = 'Listening…';
+    showLive(next || 'Listening…');
+    armSilence();
+  }
   function startWeb() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return false;
     const rec = new SR();
     rec.lang = 'en-GB';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
-    let finalText = '';
     rec.onresult = (ev) => {
+      let finals = state.dictBase || '';
       let live = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      for (let i = 0; i < ev.results.length; i++) {
         const t = ev.results[i][0].transcript;
-        if (ev.results[i].isFinal) finalText += t;
+        if (ev.results[i].isFinal) finals += (finals && !/\s$/.test(finals) ? ' ' : '') + t;
         else live += t;
       }
-      showLive(finalText || live);
+      state.dictBase = finals.trim();
+      fillDictation((state.dictBase + ' ' + live).trim());
     };
-    rec.onerror = () => { stopListen(); };
+    rec.onerror = (ev) => {
+      if (ev && (ev.error === 'no-speech' || ev.error === 'aborted')) return;
+      if (state.listening) stopListen();
+    };
     rec.onend = () => {
-      const t = finalText.trim();
-      stopListen();
-      if (t) handle(t, true);
+      if (state.listening && !state.stopping) {
+        try { rec.start(); } catch (_) { setTimeout(() => { if (state.listening) startWeb(); }, 180); }
+      }
     };
     state.rec = rec;
     rec.start();
+    armSilence();
     return true;
   }
   function nativeMatch(d) {
@@ -792,10 +831,11 @@
     state.nativeText = '';
     state.listening = false;
     paintMicUi();
+    state.nativeFinishing = false;
     const live = logEl() && logEl().querySelector('.sa-live');
     if (live) live.remove();
-    state.nativeFinishing = false;
-    if (useText && t) handle(t, true);
+    const field = inp();
+    if (field) field.placeholder = canMic() ? 'Ask or type a list' : 'Type items, e.g. milk and bread';
   }
   async function startNative() {
     const plug = nativeSpeech();
@@ -814,25 +854,32 @@
         if (a && a.available === false) return false;
       }
       state.nativeText = '';
+      if (state.nativeHandles && state.nativeHandles.length) await clearNativeListeners();
       state.nativeHandles = [];
       if (plug.addListener) {
         state.nativeHandles.push(await plug.addListener('partialResults', (d) => {
           const t = nativeMatch(d);
           if (t) {
             state.nativeText = t;
-            showLive(t);
+            fillDictation(((state.dictBase || '') + ' ' + t).trim());
           }
         }));
         state.nativeHandles.push(await plug.addListener('listeningState', (d) => {
-          if (d && d.status === 'stopped' && state.listening) finishNative(true);
+          if (d && d.status === 'stopped' && state.listening && !state.stopping) {
+            const piece = String(state.nativeText || '').trim();
+            if (piece) state.dictBase = ((state.dictBase || '') + ' ' + piece).trim();
+            state.nativeText = '';
+            startNative();
+          }
         }));
       }
-      const started = await plug.start({ language: 'en-GB', maxResults: 1, partialResults: true, popup: false });
+      const started = await plug.start({ language: 'en-GB', maxResults: 5, partialResults: true, popup: false });
       const immediate = nativeMatch(started);
       if (immediate) {
         state.nativeText = immediate;
-        await finishNative(true);
+        fillDictation(((state.dictBase || '') + ' ' + immediate).trim());
       }
+      armSilence();
       return true;
     } catch (_) { return false; }
   }
@@ -844,15 +891,17 @@
   }
   async function startListenFn() {
     if (state.listening) {
-      if (nativeSpeech()) await finishNative(true);
-      else stopListen();
+      stopListen();
       return;
     }
     ga('voice_start');
     open(false);
     state.listening = true;
+    state.stopping = false;
+    state.dictBase = (inp() && inp().value.trim()) || '';
+    state.nativeText = '';
     paintMicUi();
-    showLive('');
+    fillDictation(state.dictBase);
     if (nativeSpeech()) {
       const ok = await startNative();
       if (ok) return;
@@ -863,16 +912,26 @@
     }
   }
   function stopListen() {
+    state.stopping = true;
+    clearTimeout(state.silenceTimer);
+    state.silenceTimer = null;
     if (nativeSpeech() && (state.listening || (state.nativeHandles && state.nativeHandles.length))) {
+      const piece = String(state.nativeText || '').trim();
+      if (piece) state.dictBase = ((state.dictBase || '') + ' ' + piece).trim();
+      if (state.dictBase) fillDictation(state.dictBase);
       finishNative(false);
+      state.stopping = false;
       return;
     }
     state.listening = false;
     paintMicUi();
     const live = logEl() && logEl().querySelector('.sa-live');
     if (live) live.remove();
+    const field = inp();
+    if (field) field.placeholder = canMic() ? 'Ask or type a list' : 'Type items, e.g. milk and bread';
     try { if (state.rec) state.rec.stop(); } catch (_) {}
     state.rec = null;
+    state.stopping = false;
   }
 
   root.addEventListener('click', (e) => {
@@ -917,6 +976,7 @@
   });
   $('.sa-in').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (state.listening) stopListen();
     const t = inp().value.trim();
     inp().value = '';
     handle(t, false);
